@@ -6,7 +6,7 @@ give facts: a new kind of fact is a function added to it, and the block and its
 template stay as they are.
 """
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import NamedTuple
 
 from django.contrib.auth.models import AbstractUser
@@ -18,7 +18,8 @@ from reststroke.calls.argument_text import (
     names_in_order,
 )
 from reststroke.calls.precedents import Precedents
-from reststroke.models import AuditEntry, Call, Rule, RuleVersion
+from reststroke.models import Call, Rule
+from reststroke.pages.cited_versions import cited_versions
 from reststroke.pages.precedent_texts import (
     accepted_parts,
     no_main_argument_text,
@@ -101,7 +102,7 @@ def _trial_facts(call: Call, context: FactContext) -> list[Fact]:
         for entry in call.audit_entries.all()
         if entry.reason_code == OBSERVED_REFUSE
     ]
-    versions = _cited_versions(entries)
+    versions = cited_versions(entries)
     sentence = Part(gettext("A rule on trial would have refused this call."))
     facts = []
     for entry in entries:
@@ -115,27 +116,6 @@ def _trial_facts(call: Call, context: FactContext) -> list[Fact]:
             Fact([*condition, *([Part(".")] if stop else []), Part(" "), sentence])
         )
     return facts
-
-
-def _cited_versions(
-    entries: Iterable[AuditEntry],
-) -> dict[tuple[str, int | None], RuleVersion]:
-    """Return the version that each entry cites, in one query, when it is stored."""
-    cited = {
-        (entry.rule, entry.rule_version)
-        for entry in entries
-        if entry.rule_version is not None
-    }
-    if not cited:
-        return {}
-    return {
-        (row.rule, row.number): row
-        for row in RuleVersion.objects.filter(
-            rule__in={rule for rule, _ in cited},
-            number__in={number for _, number in cited},
-        )
-        if (row.rule, row.number) in cited
-    }
 
 
 def _quoted_name_facts(call: Call, context: FactContext) -> list[Fact]:

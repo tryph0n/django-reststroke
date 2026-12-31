@@ -3,7 +3,6 @@
 The calls of a tool are a view of the page Follow-up (``pages.follow_up``), which links here.
 """
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 
 from django.contrib.auth.decorators import login_required
@@ -15,7 +14,8 @@ from django.urls import reverse
 from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 
-from reststroke.models import AuditEntry, Rule, RuleText, RuleVersion, Tool
+from reststroke.models import AuditEntry, Rule, RuleText, Tool
+from reststroke.pages.cited_versions import cited_versions
 from reststroke.pages.decision_view import (
     rule_text,
 )
@@ -108,28 +108,6 @@ def tool_links(user: AbstractUser, tool: Tool) -> list[ToolLink]:
     return links
 
 
-def _ask_versions(
-    entries: Iterable[AuditEntry],
-) -> dict[tuple[str, int | None], RuleVersion]:
-    """Return each "ask" version that the entries cite, in one query.
-
-    The key is the rule as the entry cites it and the version number. A version
-    of another effect, and a version that is gone, are left out.
-    """
-    cited = {(entry.rule, entry.rule_version) for entry in entries}
-    rules = {rule for rule, version in cited if version is not None}
-    versions = {version for rule, version in cited if version is not None}
-    if not rules:
-        return {}
-    return {
-        (row.rule, row.number): row
-        for row in RuleVersion.objects.filter(
-            rule__in=rules, number__in=versions, effect=RuleText.Effect.ASK
-        )
-        if (row.rule, row.number) in cited
-    }
-
-
 OBSERVATION_CODES = (
     OBSERVED_ACCEPT,
     OBSERVED_ACCEPT_WAITS,
@@ -169,17 +147,18 @@ def tool_observation(request: HttpRequest, tool_id: int) -> HttpResponse:
         .order_by("-created_at", "-pk")
     )
     page = Paginator(entries, ROWS_PER_PAGE).get_page(request.GET.get("page"))
-    versions = _ask_versions(page)
+    versions = cited_versions(page)
     rows = []
     for entry in page:
         version = versions.get((entry.rule, entry.rule_version))
+        asks = version is not None and version.effect == RuleText.Effect.ASK
         rows.append(
             ObservedRow(
                 entry=entry,
                 rule=rule_text(show_hidden(entry.rule), entry.rule_version),
                 given=reason_label(entry.reason_code),
-                level=None if version is None else version.level,
-                approvals=None if version is None else version.approvals_needed,
+                level=version.level if asks else None,
+                approvals=version.approvals_needed if asks else None,
             )
         )
     tabs = inbox_tabs(request.user, HISTORY_TAB, len(decidable_calls(request.user)))
