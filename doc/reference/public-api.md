@@ -77,7 +77,7 @@ Each class that the sheet styles, a template sets, the Python code writes or the
 - A class built from a value (one pattern each):
   - `reststroke-status-<status>`: the status of a call. The values are `pending`, `accepted`, `forwarded`, `refused` and `expired`, and `succeeded` for a call that its tool ran with success. The script `refresh.js` changes this class when the status changes.
   - `reststroke-banner-<level>`: the level of a Django message (`debug`, `info`, `success`, `warning` or `error`). The sheet gives `warning` and `error` their own look; the other levels show as `reststroke-banner` alone.
-  - `reststroke-cell-<column>`: a cell of the list of the calls to decide, or of the decisions of the day. The values are `tick`, `action`, `flags`, `requester`, `expires`, `decision` and `tool`.
+  - `reststroke-cell-<column>`: a cell of a table of the inbox (the list of the calls to decide and the decisions of the day, Follow-up, the rules, a rule on trial, a proposal, the page that refuses several calls). The values are `tick`, `action`, `flags`, `requester`, `expires`, `decision`, `tool`, `date` and `number`.
 - The class `reststroke-status` goes with each `reststroke-status-<status>`.
 
 ### Custom properties
