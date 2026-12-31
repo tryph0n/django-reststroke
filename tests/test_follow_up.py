@@ -6,11 +6,11 @@ from django.urls import reverse
 from inbox_helpers import arrive
 from proposal_calls import decided_call
 from requesters import make_known
-from rules import activate, two_authors, waiting_rule
+from rules import activate, rule_in_force, two_authors, waiting_rule
 from tools import allow_decisions, client_of, person, search_tool, superuser
 
 from reststroke.calls.decisions import decide
-from reststroke.models import AuditEntry, Call, Decision, Rule, RuleRight, TeamManager
+from reststroke.models import Call, Decision, Rule, RuleRight, TeamManager
 from reststroke.pages.follow_up import call_sight
 from reststroke.rights import CallAccess
 from reststroke.statuses import CallStatus
@@ -227,38 +227,22 @@ def test_a_call_that_a_level_rule_closed_to_the_decider_shows_no_link_value_or_d
     assert known.get_username() in response.content.decode()
 
 
-@pytest.mark.parametrize(
-    ("setup", "labels"),
-    [
-        ("nothing", []),
-        ("observed", ["Rules on trial"]),
-        ("proposed", []),
-    ],
-)
-def test_the_page_of_a_tool_links_its_rules_on_trial_only_when_there_are_some(
-    tool, known, setup, labels
-):
+@pytest.mark.parametrize("setup", ["nothing", "observed", "proposed"])
+def test_the_page_of_a_tool_lists_a_rule_only_while_it_is_on_trial(tool, known, setup):
     reader = person("reader")
     allow_decisions(reader, tool)
     group = Group.objects.create(name="reader-writers")
     RuleRight.objects.create(tool=tool, group=group)
     reader.groups.add(group)
     if setup == "observed":
-        AuditEntry.objects.create(
-            call=arrive(),
-            reason_code="observed_ask",
-            rule="7",
-            rule_version=1,
-            old_status="pending",
-            new_status="pending",
-        )
+        rule_in_force(tool, Rule.Effect.ASK, mode=Rule.Mode.OBSERVATION)
     if setup == "proposed":
         decided_call(tool, {"q": "a"}, "refuse", by=reader, minutes=0)
         decided_call(tool, {"q": "a"}, "refuse", by=reader, minutes=5)
 
     response = client_of(reader).get(tool_url(tool))
 
-    assert [link.label for link in response.context["links"]] == labels
+    assert len(response.context["trials"]) == (setup == "observed")
 
 
 def test_the_calls_of_one_request_are_in_one_group_with_the_message_once(tool, known):

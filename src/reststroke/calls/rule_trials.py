@@ -15,6 +15,8 @@ For such a person, the calls that they may open are found by groups
 several hundred values, makes too many groups to answer in a second: they then get
 no numbers, and the table holds the ones that they may open among the
 ``NEWEST_READ`` newest calls to the tool during the trial.
+When the version that came next was purged, the end of the trial is not known and
+this cut looks further, at the newest calls since the activation.
 
 What a person who only decides gets must not depend on whether a hidden call met
 the condition of the rule: not a number, a place in the table, a number of pages,
@@ -46,7 +48,13 @@ from reststroke.models import (
     RuleVersion,
     Tool,
 )
-from reststroke.rights import call_access, calls_open_to, can_decide, can_write_rules
+from reststroke.rights import (
+    CallAccess,
+    call_access,
+    calls_open_to,
+    can_decide,
+    can_write_rules,
+)
 from reststroke.rules.evaluation import (
     ALL_OBSERVATION_CODES,
     OBSERVATION_CODES,
@@ -87,8 +95,8 @@ def _is_opposite(code: str, closed: str) -> bool:
 
 
 @dataclass(frozen=True)
-class TrialCounts:
-    """The numbers of one version of a rule on trial, for one reader.
+class TrialNumbers:
+    """The two numbers of the line of a rule on trial.
 
     Attributes:
         total: The calls to the tool that arrived while the version was on trial,
@@ -98,6 +106,19 @@ class TrialCounts:
             deleted the rule.
         matched: The calls on which the rule alone gives its effect. For an
             "accept" rule, only those that would have passed with no person.
+    """
+
+    total: int | None
+    matched: int
+
+
+@dataclass(frozen=True)
+class TrialCounts(TrialNumbers):
+    """The numbers of one version of a rule on trial, for one reader.
+
+    Attributes:
+        total: As ``TrialNumbers.total``.
+        matched: As ``TrialNumbers.matched``.
         decided: The calls of ``matched`` that a person closed.
         opposite: The calls of ``decided`` where the person did the opposite: an
             acceptance for a "refuse" rule, a refusal for an "accept" rule.
@@ -107,8 +128,6 @@ class TrialCounts:
         failed: The calls on which the rule could not compare its argument.
     """
 
-    total: int | None
-    matched: int
     decided: int
     opposite: int
     waits: int
@@ -118,7 +137,7 @@ class TrialCounts:
 
 @dataclass(frozen=True)
 class RuleTrial:
-    """One version of a rule on trial, and its numbers.
+    """One rule on trial now, with the numbers of its line.
 
     Attributes:
         version: The version: its text, and its activation in ``created_at``.
@@ -126,13 +145,13 @@ class RuleTrial:
             it is not known: the rule was deleted, and the purge of the audit
             removed the record of that, or raw SQL wrote none. Nothing here names
             the person.
-        counts: The numbers. None when they would take too long for this reader,
-            who does not write the rules.
+        numbers: The total and the calls that the rule matched. None when they
+            would take too long for this reader, who does not write the rules.
     """
 
     version: RuleVersion
     personal: bool | None
-    counts: TrialCounts | None
+    numbers: TrialNumbers | None
 
 
 @dataclass(frozen=True)
@@ -145,20 +164,36 @@ class TrialCall:
         code: What the rule alone would have done, one of
             ``ALL_OBSERVATION_CODES``.
         opposite: Whether a person decided the opposite.
-        may_open: Whether the reader may open the call.
+        access: The right of the reader to the call (``call_access()``), None when
+            the reader may not open it.
     """
 
     call: Call
     code: str
     opposite: bool
-    may_open: bool
+    access: CallAccess | None
+
+    @property
+    def may_open(self) -> bool:
+        """Whether the reader may open the call."""
+        return self.access is not None
 
 
 @dataclass(frozen=True)
-class TrialPage(RuleTrial):
-    """One version of a rule on trial, with a page of its calls.
+class TrialPage:
+    """One version of a rule on trial, with its numbers and a page of its calls.
 
     Attributes:
+        version: The version: its text, and its activation in ``created_at``.
+        personal: As ``RuleTrial.personal``.
+        counts: The numbers. None when they would take too long for this reader,
+            who does not write the rules.
+        started_at: When the trial began: the later of the activation and the
+            start date of the rule.
+        ended: Whether the trial is over: the version was replaced or its rule
+            deleted.
+        ended_at: When it ended, None while it runs and when the end is not known
+            (the purge of the audit removed it).
         tool: The tool of the rule.
         only_open_calls: Whether the numbers and the table hold only the calls
             that the reader may open. When ``counts`` is None too, the table
@@ -168,6 +203,12 @@ class TrialPage(RuleTrial):
             opposite, then the others, each newest first.
     """
 
+    version: RuleVersion
+    personal: bool | None
+    counts: TrialCounts | None
+    started_at: datetime
+    ended: bool
+    ended_at: datetime | None
     tool: Tool
     only_open_calls: bool
     page: Page
@@ -184,7 +225,9 @@ def rules_on_trial(reader: AbstractUser, tool: Tool) -> list[RuleTrial]:
 
     A rule outside its dates is on trial too. Four queries for a person who writes
     the rules, whatever the number of rules and calls, and those of
-    ``calls_open_to()`` for the others.
+    ``calls_open_to()`` for the others. It reads only what the lines of the page of
+    the tool show, the total and the calls that each rule matched: the calls that a
+    person closed are left to ``read_trial()``, which costs most of the time.
 
     Args:
         reader: The person who reads the page.
@@ -212,19 +255,17 @@ def rules_on_trial(reader: AbstractUser, tool: Tool) -> list[RuleTrial]:
     for version, window in windows.items():
         cited |= _cited_with(version) & window
     found: dict[tuple[str, int], Counter] = {}
-    for rule, number, code, closed, count in (
+    for rule, number, code, count in (
         calls.filter(cited)
         .order_by()
-        .annotate(closed=closed_by_person())
         .values_list(
             "audit_entries__rule",
             "audit_entries__rule_version",
             "audit_entries__reason_code",
-            "closed",
         )
         .annotate(Count("pk"))
     ):
-        found.setdefault((rule, number), Counter())[code, closed] = count
+        found.setdefault((rule, number), Counter())[code] = count
     # Read after the calls that match, so a call that arrives in between cannot
     # make them more than the total.
     totals = calls.aggregate(
@@ -234,10 +275,11 @@ def rules_on_trial(reader: AbstractUser, tool: Tool) -> list[RuleTrial]:
         RuleTrial(
             version=rule.in_force,
             personal=_is_personal(rule),
-            counts=_counts(
-                rule.in_force,
-                totals[f"of_{rule.in_force.pk}"],
-                found.get((rule.in_force.rule, rule.in_force.number), Counter()),
+            numbers=TrialNumbers(
+                total=totals[f"of_{rule.in_force.pk}"],
+                matched=found.get(
+                    (rule.in_force.rule, rule.in_force.number), Counter()
+                )[OBSERVATION_CODES[rule.in_force.effect]],
             ),
         )
         for rule in rules
@@ -306,10 +348,20 @@ def read_trial(
         version=version,
         personal=_is_personal(rule or removal),
         counts=counts,
+        started_at=_started_at(version),
+        ended=not runs,
+        ended_at=ended_at if end_known and not runs else None,
         tool=tool,
         only_open_calls=not writes,
         page=_page_of(reader, _opposite_first(matches, found), page, per_page),
     )
+
+
+def _started_at(version: RuleVersion) -> datetime:
+    """Return when the version began its trial: the activation or the start date."""
+    if version.start_date is None:
+        return version.created_at
+    return max(version.created_at, midnight_of(version.start_date))
 
 
 def _is_personal(known: Rule | RuleRemoval | None) -> bool | None:
@@ -502,7 +554,7 @@ def _page_of(
             call=calls[pk],
             code=code,
             opposite=_is_opposite(code, closed),
-            may_open=access[pk] is not None,
+            access=access[pk],
         )
         for pk, code, closed in page.object_list
         # The purge can remove a call between the two reads.

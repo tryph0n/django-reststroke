@@ -17,7 +17,7 @@ from reststroke.pages import (
     inbox,
     proposal_page,
     refuse_calls,
-    tool_history,
+    rule_trial_page,
 )
 
 app_name = "reststroke_inbox"
@@ -63,8 +63,15 @@ urlpatterns = [
     ),
     path(
         "history/<int:tool_id>/observation/",
-        tool_history.tool_observation,
+        RedirectView.as_view(
+            pattern_name="reststroke_inbox:follow_up_tool", permanent=True
+        ),
         name="tool_observation",
+    ),
+    path(
+        "follow-up/rules/<int:version_id>/",
+        rule_trial_page.rule_trial_page,
+        name="rule_trial",
     ),
     path(
         "history/<int:tool_id>/proposals/",

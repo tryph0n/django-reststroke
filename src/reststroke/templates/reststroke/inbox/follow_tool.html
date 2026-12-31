@@ -3,9 +3,9 @@
 {% block follow_body %}
 {% if what %}<p>{{ what|marked }}</p>{% endif %}
 {% block tool_links %}
-{% if links %}
+{% if trials %}
 <ul>
-  {% for link in links %}<li><a href="{{ link.url }}">{{ link.label }}</a></li>
+  {% for line in trials %}<li>{% sentence line.sentence %} <a href="{{ line.url }}">{% translate "See it" %}</a></li>
   {% endfor %}
 </ul>
 {% endif %}

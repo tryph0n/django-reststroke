@@ -51,7 +51,7 @@ from reststroke.pages.team_counts import (
     counts_visible,
     person_counts,
 )
-from reststroke.pages.tool_history import tool_links
+from reststroke.pages.trial_lines import trial_lines
 from reststroke.rights import (
     CallAccess,
     call_access,
@@ -474,7 +474,7 @@ def _tools_body(request: HttpRequest) -> tuple[str, dict[str, Any]]:
 def _tool_body(request: HttpRequest, tool_id: int) -> tuple[str, dict[str, Any]] | None:
     """Build the page of one tool, or return None for the not-found page.
 
-    A person who only writes the rules of the tool gets the links to its rules and
+    A person who only writes the rules of the tool gets its rules on trial and
     no call, because that right opens no call. The queries do not grow with the
     number of rows: the decisions and the audit entries are loaded at once,
     ``refusals_of()`` reads the lists of the agents of all the rows in one query,
@@ -487,7 +487,7 @@ def _tool_body(request: HttpRequest, tool_id: int) -> tuple[str, dict[str, Any]]
     context: dict[str, Any] = {
         "title": tool_name(tool),
         "what": tool_sentence(tool),
-        "links": tool_links(request.user, tool),
+        "trials": trial_lines(request.user, tool),
         "proposals": proposals,
         "query": "" if proposals is None else proposals.calls_query,
         "rows": None,
@@ -521,7 +521,7 @@ class FollowView:
         count: The number that follows the label, or None for no number.
         build_tool: For a view with one page for each tool: the template and the
             context of the page of the tool of this pk, or None for the not-found
-            page. Its page then holds ``tool_links()``, where the pages about the
+            page. Its page then holds ``trial_lines()``, where the pages about the
             rules of the tool are linked.
     """
 

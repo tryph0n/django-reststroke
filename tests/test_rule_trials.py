@@ -24,7 +24,12 @@ from tools import allow_decisions, person, search_tool, staff
 from reststroke.audit_purge import purge_audit
 from reststroke.calls import rule_trials
 from reststroke.calls.decisions import decide
-from reststroke.calls.rule_trials import TrialCounts, read_trial, rules_on_trial
+from reststroke.calls.rule_trials import (
+    TrialCounts,
+    TrialNumbers,
+    read_trial,
+    rules_on_trial,
+)
 from reststroke.models import Call, Decision, Rule, RuleRight, RuleVersion, Tool
 from reststroke.models.base import _allow_purge
 from reststroke.rules.personal import make_personal_rule
@@ -182,6 +187,7 @@ def test_each_version_has_the_calls_that_arrived_during_its_own_trial(
     assert [calls_of(trial) for trial in trials] == [[first], [second[0]]]
     assert [trial.counts.total for trial in trials] == [1, 2]
     assert [trial.counts.matched for trial in trials] == [1, 1]
+    assert [trial.ended for trial in trials] == [True, True]
     assert read(writer, three) is None
     assert rules_on_trial(writer, tool) == []
 
@@ -192,7 +198,7 @@ def test_a_call_refused_at_the_arrival_is_not_in_the_total(tool, known, writer):
     refused_at_arrival(known, tool, None)
 
     assert read(writer, rule.in_force).counts.total == 1
-    assert rules_on_trial(writer, tool)[0].counts.total == 1
+    assert rules_on_trial(writer, tool)[0].numbers.total == 1
 
 
 def test_the_total_holds_the_calls_of_the_first_day_to_the_last_one(
@@ -344,7 +350,9 @@ def test_a_person_who_only_decides_finds_nothing_of_a_call_above_their_level(
     ]
     assert not for_writer.only_open_calls
     for user, one in ((reader, trial), (writer, for_writer)):
-        assert [found.counts for found in rules_on_trial(user, tool)] == [one.counts]
+        assert [found.numbers for found in rules_on_trial(user, tool)] == [
+            TrialNumbers(one.counts.total, one.counts.matched)
+        ]
 
 
 def test_a_person_who_neither_decides_nor_writes_the_rules_gets_nothing(tool, known):
@@ -396,7 +404,7 @@ def test_too_many_groups_leave_the_numbers_out_and_a_hidden_match_tells_nothing(
     trial = read(reader, rule.in_force)
 
     assert (trial.counts, calls_of(trial)) == (None, [calls[2], calls[1]])
-    assert [found.counts for found in rules_on_trial(reader, tool)] == [None]
+    assert [found.numbers for found in rules_on_trial(reader, tool)] == [None]
     assert read(writer, rule.in_force).counts.total == 4
 
 
