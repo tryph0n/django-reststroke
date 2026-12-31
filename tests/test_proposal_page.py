@@ -445,6 +445,27 @@ def test_the_page_of_a_tool_links_each_proposal_by_its_sentence_with_no_value_in
     assert "2 rules are proposed from past decisions." in page.content.decode()
 
 
+@pytest.mark.parametrize(
+    ("effect", "source"),
+    [
+        ("accept", "D’après 2 appels acceptés par des personnes"),
+        ("refuse", "D’après 2 appels refusés par des personnes"),
+    ],
+)
+def test_the_french_sentences_with_a_count_agree_with_it(
+    tool, settings, effect, source
+):
+    settings.LANGUAGE_CODE = "fr"
+    decide_twice(tool, effect, {"q": "a"})
+    client = client_of(reader(tool))
+
+    listed = client.get(reverse(TOOL_PAGE, args=[tool.pk])).content.decode()
+    page = client.get(address(tool, effect)).content.decode()
+
+    assert "2 règles sont proposées d’après les décisions passées." in listed
+    assert source in page
+
+
 def test_the_proposals_beyond_the_first_page_have_a_page_of_their_own(tool):
     decide_twice(tool, "refuse", {f"k{i}": "v" for i in range(ROWS_PER_PAGE + 1)})
     client = client_of(reader(tool))
