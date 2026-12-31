@@ -14,13 +14,10 @@ from reststroke.calls.decisions import (
     FINGERPRINT_MISMATCH,
     DecisionRefused,
     approvers_of,
-)
-from reststroke.models import Call, Decision, Rule
-from reststroke.pages.decision_view import (
-    approval_state,
-    approvals_missing,
     closing_decision,
 )
+from reststroke.models import Call, Decision, Rule
+from reststroke.pages.decision_view import approval_state, approvals_missing
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,

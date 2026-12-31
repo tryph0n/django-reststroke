@@ -9,6 +9,7 @@ from django.db.models import prefetch_related_objects
 from django.utils import timezone
 from django.utils.translation import gettext, ngettext
 
+from reststroke.calls.decisions import decisions_with_persons
 from reststroke.models import Call
 from reststroke.pages.chosen_kind import inbox_url
 from reststroke.pages.decision_view import (
@@ -17,7 +18,6 @@ from reststroke.pages.decision_view import (
     above_rights_mark,
     approval_state,
     call_sentence,
-    decisions_with_persons,
     listed_target,
     listed_value,
     sends_data_out_mark,

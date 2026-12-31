@@ -28,6 +28,7 @@ from reststroke.calls.decisions import (
     DecisionRefused,
     InvalidReason,
     approved_by,
+    closing_decision,
     decide,
 )
 from reststroke.calls.group_refusal import MOST_CALLS
@@ -63,7 +64,6 @@ from reststroke.pages.decision_view import (
     SHOW_NEW_CONTENT,
     approvals_missing,
     call_sentence,
-    closing_decision,
     deciders_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm

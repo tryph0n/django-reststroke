@@ -5,13 +5,18 @@ from datetime import datetime
 from typing import NamedTuple
 
 from django.contrib.auth.models import AbstractUser
-from django.db.models import Prefetch, Q, prefetch_related_objects
+from django.db.models import Q, prefetch_related_objects
 from django.utils import formats, timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import refusals_of
-from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
+from reststroke.calls.decisions import (
+    FINGERPRINT_MISMATCH,
+    closing_decision,
+    decisions_with_persons,
+    is_approval,
+)
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule, Tool
 from reststroke.pages.long_values import (
     LARGE_MAIN_CHARACTERS,
@@ -567,41 +572,6 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
         )
         for code, moment, earlier in refusals
     ]
-
-
-_CLOSING_OUTCOME = {
-    CallStatus.ACCEPTED: Decision.Outcome.ACCEPTED,
-    CallStatus.FORWARDED: Decision.Outcome.ACCEPTED,
-    CallStatus.REFUSED: Decision.Outcome.REFUSED,
-}
-
-
-def decisions_with_persons() -> Prefetch:
-    """Return the prefetch of the decisions of calls, each with who decided.
-
-    With it, ``closing_decision()`` and ``deciders_text()`` make no query.
-    """
-    return Prefetch("decisions", Decision.objects.select_related("decided_by"))
-
-
-def closing_decision(call: Call) -> Decision | None:
-    """Return the decision that gave the status of the call, or None.
-
-    It is the last decision of the call when its outcome gave the status: an
-    acceptance for an accepted or forwarded call, a refusal for a refused call.
-    A pending or expired call has none. Nor has a call refused at arrival or
-    before the forward, which no rule and no person decided: an accepted call
-    that changes waits again and keeps its acceptance, so the last decision of
-    such a call can be an acceptance that did not close it.
-
-    Args:
-        call: The call, with its ``decisions`` readable.
-    """
-    decisions = list(call.decisions.all())
-    last = decisions[-1] if decisions else None
-    if last is not None and last.outcome == _CLOSING_OUTCOME.get(call.status):
-        return last
-    return None
 
 
 def outcome_text(call: Call) -> str:

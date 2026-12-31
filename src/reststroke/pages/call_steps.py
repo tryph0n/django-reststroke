@@ -15,14 +15,9 @@ from django.utils.translation import gettext, pgettext
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.calls.arrivals import ARGUMENTS_TOO_DEEP, refusal_entry, refusals_of
-from reststroke.calls.decisions import WRONG_VALUE
+from reststroke.calls.decisions import WRONG_VALUE, closing_decision
 from reststroke.models import Call, Decision
-from reststroke.pages.decision_view import (
-    ApprovalState,
-    closing_decision,
-    decider_names,
-    time_text,
-)
+from reststroke.pages.decision_view import ApprovalState, decider_names, time_text
 from reststroke.pages.reasons import page_reason, person_reason
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden

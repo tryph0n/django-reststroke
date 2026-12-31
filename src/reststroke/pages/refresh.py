@@ -18,7 +18,12 @@ from django.utils.http import urlencode
 from django.utils.translation import gettext
 
 from reststroke.calls.arrivals import refusals_of
-from reststroke.calls.decisions import ALREADY_DECIDED, acceptance_blocker
+from reststroke.calls.decisions import (
+    ALREADY_DECIDED,
+    acceptance_blocker,
+    closing_decision,
+    decisions_with_persons,
+)
 from reststroke.models import Call, Decision
 from reststroke.pages.decision_messages import DECISION_MESSAGES
 from reststroke.pages.decision_view import (
@@ -27,9 +32,7 @@ from reststroke.pages.decision_view import (
     approval_lines,
     approval_state,
     approvals_missing,
-    closing_decision,
     decided_by_text,
-    decisions_with_persons,
     hour_text,
     time_text,
 )

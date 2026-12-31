@@ -10,11 +10,15 @@ from django.contrib import messages
 from django.db.models import prefetch_related_objects
 from django.http import HttpRequest
 
-from reststroke.calls.decisions import acceptance_blocker, approved_by
+from reststroke.calls.decisions import (
+    acceptance_blocker,
+    approved_by,
+    decisions_with_persons,
+)
 from reststroke.models import Call
 from reststroke.pages.call_steps import call_steps
 from reststroke.pages.decision_messages import DECISION_MESSAGES
-from reststroke.pages.decision_view import build_decision_view, decisions_with_persons
+from reststroke.pages.decision_view import build_decision_view
 from reststroke.pages.reason_form import ReasonForm, reason_form
 from reststroke.pages.rule_link import rule_url
 from reststroke.rules.personal import offers_personal_rule
