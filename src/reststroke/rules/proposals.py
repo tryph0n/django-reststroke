@@ -46,6 +46,10 @@ class Proposal:
         varied: For an "accept" proposal on one argument, the names of the other
             arguments whose value differs among the calls or is missing from
             some, sorted; empty otherwise.
+        has_others: For an "accept" proposal on one argument, whether the calls
+            hold any other argument. It tells "none differed" (``varied`` empty
+            and ``has_others`` true) from "no other argument" (``has_others``
+            false). False for every other proposal.
     """
 
     effect: str
@@ -53,6 +57,7 @@ class Proposal:
     value: str
     calls: tuple[ProposalCall, ...]
     varied: tuple[str, ...]
+    has_others: bool = False
 
 
 @dataclass(frozen=True)
@@ -240,20 +245,25 @@ def _held_by_rules(tool: Tool, rules: list[Rule]) -> set[tuple[str, str, str]]:
 
 def _proposal(effect: str, name: str, value: str, items: list[_Counted]) -> Proposal:
     ordered = sorted(items, key=lambda i: (i.decided_at, i.call.pk), reverse=True)
-    varied = ()
+    varied: tuple[str, ...] = ()
+    has_others = False
     if effect == Rule.Effect.ACCEPT and name:
-        varied = _varied_arguments(name, [item.call for item in items])
+        varied, has_others = _varied_arguments(name, [item.call for item in items])
     return Proposal(
         effect,
         name,
         value,
         tuple(ProposalCall(i.call.pk, i.decided_at) for i in ordered),
         varied,
+        has_others,
     )
 
 
-def _varied_arguments(name: str, calls: list[Call]) -> tuple[str, ...]:
-    """Return the other argument names whose value differs or is missing in some call."""
+def _varied_arguments(name: str, calls: list[Call]) -> tuple[tuple[str, ...], bool]:
+    """Return the other argument names whose value differs or is missing in some call.
+
+    The second item tells whether the calls hold any other argument.
+    """
     values: dict[str, set[Any]] = defaultdict(set)
     names = {key for call in calls for key in call.arguments if key != name}
     for call in calls:
@@ -262,4 +272,5 @@ def _varied_arguments(name: str, calls: list[Call]) -> tuple[str, ...]:
             values[key].add(
                 "missing" if found is _MISSING else json.dumps(found, sort_keys=True)
             )
-    return tuple(sorted(key for key, seen in values.items() if len(seen) > 1))
+    varied = tuple(sorted(key for key, seen in values.items() if len(seen) > 1))
+    return varied, bool(names)
