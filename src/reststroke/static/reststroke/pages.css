@@ -1200,9 +1200,12 @@
   font-weight: 700;
 }
 
+/* More than the focus ring of the field, which goes 5px out of it. */
 .reststroke-inbox .reststroke-copyout .reststroke-error,
-.reststroke-admin .reststroke-copyout .reststroke-error {
-  margin-top: 4px;
+.reststroke-admin .reststroke-copyout .reststroke-error,
+.reststroke-inbox .reststroke-copyout .reststroke-note,
+.reststroke-admin .reststroke-copyout .reststroke-note {
+  margin-top: 10px;
 }
 
 /* The decision: two buttons, the same size, always level. */
