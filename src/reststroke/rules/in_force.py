@@ -13,7 +13,7 @@ from reststroke.rules.evaluation import (
     call_requirements,
     rule_decides,
 )
-from reststroke.utils.days import day_of
+from reststroke.utils.days import day_of, has_ended
 
 
 def rules_in_force(
@@ -155,4 +155,33 @@ def levels_given(rules: Sequence[Rule], today: date) -> list[int]:
             for rule in rules
             if rule.in_force.asks_with_a_level() and rule_decides(rule, today)
         }
+    )
+
+
+def arguments_of_levels(rules: Sequence[Rule], today: date, *, above: int) -> list[str]:
+    """Return the names of the arguments that can put a call above a level.
+
+    For two calls to one tool with the same stored level and the same values of
+    these arguments, ``requirements_now()`` gives a level above ``above`` to both
+    or to none. A rule that starts later counts too, so the answer still holds
+    when the day changes before the level is read.
+
+    Args:
+        rules: The rules in force of one tool (``rules_in_force()``).
+        today: The day in the default time zone.
+        above: The level. A rule that gives this level or less names nothing.
+
+    Returns:
+        Each name once, in order. A rule on every call reads no argument.
+    """
+    return sorted(
+        {
+            rule.in_force.argument
+            for rule in rules
+            if rule.in_force.asks_with_a_level()
+            and rule.in_force.level > above
+            and rule.in_force.mode == Rule.Mode.ACTIVE
+            and not has_ended(rule.in_force.end_date, today)
+        }
+        - {""}
     )

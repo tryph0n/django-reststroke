@@ -1,10 +1,21 @@
-"""The decision of a person on a call that waits."""
+"""The decision of a person on a call that waits, and the one that closed a call."""
 
 from collections.abc import Iterable, Mapping
 
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import (
+    Case,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+    Subquery,
+    Value,
+    When,
+)
+from django.db.models.functions import Coalesce
+from django.db.models.lookups import Exact
 from django.http import HttpRequest
 from django.views.decorators.debug import sensitive_variables
 
@@ -53,6 +64,68 @@ _STATUS_OF_OUTCOME = {
     Decision.Outcome.ACCEPTED: CallStatus.ACCEPTED,
     Decision.Outcome.REFUSED: CallStatus.REFUSED,
 }
+
+# The outcome of the decision that gives each status.
+_CLOSING_OUTCOME = {
+    CallStatus.ACCEPTED: Decision.Outcome.ACCEPTED,
+    CallStatus.FORWARDED: Decision.Outcome.ACCEPTED,
+    CallStatus.REFUSED: Decision.Outcome.REFUSED,
+}
+
+
+def decisions_with_persons() -> Prefetch:
+    """Return the prefetch of the decisions of calls, each with who decided.
+
+    With it, ``closing_decision()`` and a text that names who decided make no
+    query.
+    """
+    return Prefetch("decisions", Decision.objects.select_related("decided_by"))
+
+
+def closing_decision(call: Call) -> Decision | None:
+    """Return the decision that gave the status of the call, or None.
+
+    It is the last decision of the call when its outcome gave the status: an
+    acceptance for an accepted or forwarded call, a refusal for a refused call.
+    A pending or expired call has none. Nor has a call refused at arrival or
+    before the forward, which no rule and no person decided: an accepted call
+    that changes waits again and keeps its acceptance, so the last decision of
+    such a call can be an acceptance that did not close it.
+
+    Args:
+        call: The call, with its ``decisions`` readable.
+    """
+    decisions = list(call.decisions.all())
+    last = decisions[-1] if decisions else None
+    if last is not None and last.outcome == _CLOSING_OUTCOME.get(call.status):
+        return last
+    return None
+
+
+def closed_by_person() -> Coalesce:
+    """Return, for a query of calls, the outcome that a person closed each call with.
+
+    It is the outcome of ``closing_decision()`` when a person made that decision,
+    for calls that are too many to load; "" for every other call: one that a rule
+    decided, one that waits or expired, and one that reststroke refused.
+    """
+    gave_the_status = Q()
+    for status, outcome in _CLOSING_OUTCOME.items():
+        gave_the_status |= Q(Exact(OuterRef("status"), status), outcome=outcome)
+    # One subquery: with one for each status, the cost that PostgreSQL estimates
+    # made it compile the query for longer than it ran.
+    last = (
+        Decision.objects.filter(call=OuterRef("pk"))
+        .order_by("-decided_at", "-pk")
+        .annotate(
+            by_person=Case(
+                When(gave_the_status, decided_by__isnull=False, then="outcome"),
+                default=Value(""),
+            )
+        )
+        .values("by_person")[:1]
+    )
+    return Coalesce(Subquery(last), Value(""))
 
 
 def acceptance_refusal(call: Call, computed: str) -> str | None:

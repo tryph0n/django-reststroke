@@ -17,14 +17,13 @@ from django.utils.safestring import SafeString
 from django.utils.translation import gettext, ngettext
 from django.views.decorators.http import require_http_methods
 
-from reststroke.calls.decisions import ALREADY_DECIDED
+from reststroke.calls.decisions import ALREADY_DECIDED, decisions_with_persons
 from reststroke.calls.group_refusal import MOST_CALLS, GroupResult, refuse_calls
 from reststroke.models import Call, Decision
 from reststroke.pages.call_rows import listed_calls
 from reststroke.pages.call_sort import choice_of
 from reststroke.pages.chosen_kind import asked_kind, inbox_url, is_identifier
 from reststroke.pages.decision_messages import add_message_once, already_done
-from reststroke.pages.decision_view import decisions_with_persons
 from reststroke.pages.inbox import decidable_calls, inbox_tabs, refusable_calls
 from reststroke.pages.reason_form import ReasonForm
 from reststroke.pages.sign_in_bound import sign_in_refused

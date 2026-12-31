@@ -11,7 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
 from inbox_helpers import arrive, url
-from requesters import make_known
+from requesters import make_known, make_requester
 from rules import activate, rule_in_force, two_authors, waiting_rule
 from tools import (
     allow_decisions,
@@ -36,6 +36,7 @@ from reststroke.pages.reasons import page_reason
 from reststroke.rights import (
     CallAccess,
     call_access,
+    calls_open_to,
     decidable_calls_of,
     decision_refusals,
 )
@@ -202,6 +203,107 @@ def test_the_number_of_queries_is_the_same_for_calls_of_several_tools_and_levels
     assert count(known, *calls)[1] == count(known, low)[1]
 
 
+def inactive_member(tool, known):
+    user = member(tool, 5)
+    user.is_active = False
+    user.save()
+    return user
+
+
+def member_above_every_level(tool, known):
+    return member(tool, 2)
+
+
+def staff_who_views_the_calls(tool, known):
+    return staff("viewer", ("view_call",))
+
+
+@pytest.mark.parametrize(
+    ("reader", "expected"),
+    [
+        (member_below_the_level, {"other text", "number as a text", "own"}),
+        (member_above_every_level, None),
+        (staff_who_views_the_calls, None),
+        (the_requester, {"own"}),
+        (inactive_member, set()),
+    ],
+)
+def test_the_query_of_the_calls_that_open_reads_the_level_of_the_rules_today(
+    tool, known, reader, expected
+):
+    """The rule compares a text, so a number and a missing argument give its level."""
+    others = make_requester(tool, "someone")
+    given = {
+        "own": {"query": "low"},
+        "text of the rule": {"query": "high"},
+        "other text": {"query": "low"},
+        "number": {"query": 1},
+        "number as a text": {"query": "1"},
+        "null": {"query": None},
+        "missing": {},
+    }
+    calls = {
+        arrive(
+            arguments=arguments,
+            requester="requester" if name == "own" else others.get_username(),
+        ).pk: name
+        for name, arguments in given.items()
+    }
+    rule_in_force(tool, ASK, **ON_HIGH, level=2)
+
+    found = calls_open_to(reader(tool, known), tool, most_groups=20)
+
+    assert {calls[call.pk] for call in found} == (
+        set(given) if expected is None else expected
+    )
+
+
+def test_the_query_of_the_calls_that_open_gives_up_above_its_number_of_groups(
+    tool, known
+):
+    rule_in_force(tool, ASK, **ON_HIGH, level=2)
+    reader = member(tool, 0)
+    low, _ = (arrive(arguments={"query": query}) for query in ("low", "high"))
+
+    assert calls_open_to(reader, tool, most_groups=1) is None
+    assert calls_open_to(reader, tool, most_groups=2).get() == low
+
+
+@pytest.mark.parametrize(
+    "reader", [member_above_every_level, staff_who_views_the_calls]
+)
+def test_an_argument_makes_no_groups_for_a_person_from_whom_no_rule_hides_a_call(
+    tool, known, reader
+):
+    calls = {arrive(arguments={"query": query}) for query in ("low", "high")}
+    rule_in_force(tool, ASK, **ON_HIGH, level=2)
+
+    found = calls_open_to(reader(tool, known), tool, most_groups=1)
+
+    assert found is not None
+    assert set(found) == calls
+
+
+def test_the_query_of_the_calls_that_open_takes_no_more_queries_for_more_groups(
+    tool, known
+):
+    rule_in_force(tool, ASK, **ON_HIGH, level=2)
+    reader = member(tool, 0)
+
+    def queries():
+        user = type(reader).objects.get(pk=reader.pk)
+        with CaptureQueriesContext(connection) as captured:
+            list(calls_open_to(user, tool, most_groups=20))
+        return len(captured)
+
+    arrive(arguments={"query": "low"})
+    for_one = queries()
+    for value in ("high", "a", "b"):
+        arrive(arguments={"query": value})
+
+    assert queries() == for_one
+
+
 def refused_by(user, reason_code, details):
     call = arrive(arguments={"query": "high"})
     decide(
@@ -262,7 +364,7 @@ def member_who_decides_two_tools(tool, reserved):
     return user
 
 
-def inactive_member(tool, reserved):
+def inactive_member_of_two_tools(tool, reserved):
     user = member_who_decides_two_tools(tool, reserved)
     user.is_active = False
     user.save()
@@ -277,7 +379,7 @@ def superuser_with_no_right(tool, reserved):
     ("make_reader", "some"),
     [
         (member_who_decides_two_tools, True),
-        (inactive_member, False),
+        (inactive_member_of_two_tools, False),
         (superuser_with_no_right, True),
     ],
 )

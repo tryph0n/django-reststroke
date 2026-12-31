@@ -24,13 +24,12 @@ from django.utils.translation import gettext, gettext_lazy, pgettext
 from django.views.decorators.http import require_http_methods
 
 from reststroke.calls.arrivals import refusals_of
+from reststroke.calls.decisions import closing_decision, decisions_with_persons
 from reststroke.models import Call, Decision, Tool
 from reststroke.pages.call_steps import call_again_advice, tool_text
 from reststroke.pages.decision_view import (
     ListedValue,
     call_sentence,
-    closing_decision,
-    decisions_with_persons,
     listed_value,
     status_text,
     tool_sentence,

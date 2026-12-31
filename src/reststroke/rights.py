@@ -11,7 +11,22 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
-from django.db.models import Count, Max, Q, QuerySet
+from django.db.models import (
+    BooleanField,
+    Count,
+    Expression,
+    ExpressionWrapper,
+    F,
+    Func,
+    JSONField,
+    Max,
+    Min,
+    Q,
+    QuerySet,
+    TextField,
+    Value,
+)
+from django.db.models.functions import Cast, Coalesce
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
@@ -27,7 +42,12 @@ from reststroke.models import (
     Tool,
 )
 from reststroke.rules.evaluation import call_requirements
-from reststroke.rules.in_force import levels_given, requirements_now, rules_in_force
+from reststroke.rules.in_force import (
+    arguments_of_levels,
+    levels_given,
+    requirements_now,
+    rules_in_force,
+)
 from reststroke.utils.days import day_of
 from reststroke.utils.declaration import target_arguments, target_values
 from reststroke.utils.log_fields import (
@@ -720,7 +740,9 @@ class CallAccess(Enum):
 
 
 def call_access(
-    user: AbstractUser, calls: Collection[Call]
+    user: AbstractUser,
+    calls: Collection[Call],
+    rules_of_tools: Mapping[int | None, Sequence[Rule]] | None = None,
 ) -> dict[int, CallAccess | None]:
     """Return, for each call, the right by which the user may open it, or None.
 
@@ -744,13 +766,14 @@ def call_access(
     Args:
         user: The reader.
         calls: The calls, as stored, with their ``tool`` loaded.
+        rules_of_tools: The one of ``decision_refusals()``.
 
     Returns:
         The right or None, by pk of the call.
     """
     if not user.is_active:
         return {call.pk: None for call in calls}
-    refusals = decision_refusals(user, calls)
+    refusals = decision_refusals(user, calls, rules_of_tools)
     other = CallAccess.STAFF if may_view_calls(user) else None
 
     def access(call: Call) -> CallAccess | None:
@@ -772,6 +795,85 @@ def opens_in_inbox(access: CallAccess | None) -> bool:
         access: The right of the reader to the call (``call_access()``).
     """
     return access in (CallAccess.DECIDES, CallAccess.REQUESTER)
+
+
+def _json_text(argument: str) -> Expression:
+    """Return the JSON text of an argument of a call, empty when the call has none.
+
+    The JSON text keeps the number 1 and the text "1" apart, as the rules do. It
+    is never empty for a value, and has no raw line break: JSON escapes them.
+    """
+    # Not a key transform of Django: it reads a name of digits as an index.
+    found = Func(
+        F("arguments"),
+        Value(argument, TextField()),
+        function="jsonb_extract_path",
+        output_field=JSONField(),
+    )
+    return Coalesce(Cast(found, TextField()), Value(""))
+
+
+def calls_open_to(
+    user: AbstractUser, tool: Tool, *, most_groups: int
+) -> QuerySet[Call] | None:
+    """Return the calls to the tool that the user may open, for a query over many calls.
+
+    The answer is the one of ``call_access()``, which decides here too. It reads
+    few facts of a call that can close it: its stored level, whether the user is
+    its requester, and the arguments that a rule reads today to give a level above
+    the one that the user covers (``arguments_of_levels()``). Staff who may view
+    the calls open each of them, so no argument counts for them. The class of a
+    call changes the right by which its requester opens it, not whether it opens.
+    So this groups the calls by these facts, asks ``call_access()`` for one call
+    of each group, and keeps the groups that open. When one more fact of a call
+    can close it, the fact goes in the groups too. A call that arrives after the
+    groups were read is left out when its facts are in none of them.
+
+    The number of queries does not grow with the calls. The time grows with the
+    number of groups, so with the different values of an argument that such a
+    rule reads: an amount can make one group for each call.
+
+    Args:
+        user: The reader.
+        tool: The tool.
+        most_groups: The number of groups above which it gives up.
+
+    Returns:
+        The calls, or None when there are more groups than ``most_groups``.
+    """
+    # One read of the rules: with a second one, a rule activated in between could
+    # give a level by an argument that the groups do not hold.
+    rules_of_tools = rules_in_force([tool.pk])
+    names = []
+    if not may_view_calls(user):
+        names = arguments_of_levels(
+            rules_of_tools[tool.pk],
+            day_of(timezone.now()),
+            above=_highest_levels(user, [tool.pk]).get(tool.pk, 0),
+        )
+    # One line for each fact. A JSON array of them takes twice the time.
+    facts = Func(
+        Value("\n"),
+        F("level"),
+        ExpressionWrapper(Q(requester=user.pk), BooleanField()),
+        *map(_json_text, names),
+        function="concat_ws",
+        output_field=TextField(),
+    )
+    calls = Call.objects.filter(tool=tool)
+    groups = calls.annotate(facts=facts).order_by().values("facts")
+    examples_of = groups.annotate(pk=Min("pk")).values_list("pk", "facts")
+    facts_of = dict(examples_of[: most_groups + 1])
+    if len(facts_of) > most_groups:
+        return None
+    examples = calls.filter(pk__in=facts_of).defer(
+        "requester_message", "justification", "evidence"
+    )
+    for call in examples:
+        call.tool = tool
+    access = call_access(user, examples, rules_of_tools)
+    opened = [facts_of[pk] for pk, right in access.items() if right is not None]
+    return calls.alias(facts=facts).filter(facts__in=opened)
 
 
 def may_stop_agent(user: AbstractUser, call: Call) -> bool:
