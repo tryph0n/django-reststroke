@@ -14,11 +14,9 @@ from django.db import transaction
 from django.db.models import (
     BooleanField,
     Count,
-    Expression,
     ExpressionWrapper,
     F,
     Func,
-    JSONField,
     Max,
     Min,
     Q,
@@ -26,7 +24,7 @@ from django.db.models import (
     TextField,
     Value,
 )
-from django.db.models.functions import Cast, Coalesce
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
@@ -50,6 +48,7 @@ from reststroke.rules.in_force import (
 )
 from reststroke.utils.days import day_of
 from reststroke.utils.declaration import target_arguments, target_values
+from reststroke.utils.json_text import argument_json_text
 from reststroke.utils.log_fields import (
     Event,
     log_fields,
@@ -797,22 +796,6 @@ def opens_in_inbox(access: CallAccess | None) -> bool:
     return access in (CallAccess.DECIDES, CallAccess.REQUESTER)
 
 
-def _json_text(argument: str) -> Expression:
-    """Return the JSON text of an argument of a call, empty when the call has none.
-
-    The JSON text keeps the number 1 and the text "1" apart, as the rules do. It
-    is never empty for a value, and has no raw line break: JSON escapes them.
-    """
-    # Not a key transform of Django: it reads a name of digits as an index.
-    found = Func(
-        F("arguments"),
-        Value(argument, TextField()),
-        function="jsonb_extract_path",
-        output_field=JSONField(),
-    )
-    return Coalesce(Cast(found, TextField()), Value(""))
-
-
 def calls_open_to(
     user: AbstractUser, tool: Tool, *, most_groups: int
 ) -> QuerySet[Call] | None:
@@ -851,12 +834,13 @@ def calls_open_to(
             day_of(timezone.now()),
             above=_highest_levels(user, [tool.pk]).get(tool.pk, 0),
         )
-    # One line for each fact. A JSON array of them takes twice the time.
+    # One line for each fact: a JSON array of the facts takes twice the time. The
+    # line of an argument that the call lacks is empty: concat_ws() drops a NULL.
     facts = Func(
         Value("\n"),
         F("level"),
         ExpressionWrapper(Q(requester=user.pk), BooleanField()),
-        *map(_json_text, names),
+        *(Coalesce(argument_json_text(name), Value("")) for name in names),
         function="concat_ws",
         output_field=TextField(),
     )
