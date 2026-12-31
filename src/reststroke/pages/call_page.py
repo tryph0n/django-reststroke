@@ -43,8 +43,8 @@ def call_context(
     pending = call.status == CallStatus.PENDING
     fingerprint = call.compute_fingerprint()
     acceptance = acceptance_blocker(call, request.user, fingerprint) or ""
-    decision_view = build_decision_view(call, request.user)
     prefetch_related_objects([call], decisions_with_persons(), "audit_entries")
+    decision_view = build_decision_view(call, request.user)
     return {
         "call": call,
         "call_label": show_hidden(str(call)),

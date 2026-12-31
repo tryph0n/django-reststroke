@@ -5,6 +5,7 @@ from django.utils.html import format_html, format_html_join
 
 from reststroke.pages.decision_view import approval_lines
 from reststroke.pages.long_values import reminder_text
+from reststroke.pages.text_parts import Part
 from reststroke.sign_in_ways import sign_out_url
 from reststroke.utils.characters import SHOWN_ESCAPE, show_hidden
 
@@ -51,3 +52,22 @@ def marked(text: str) -> str:
 
 
 register.filter("reminder", reminder_text)
+
+
+@register.simple_tag
+def sentence(parts: list[Part]) -> str:
+    """Return a sentence as safe HTML: each value in code type, apart from the words.
+
+    Each visible escape of a value, and of a word, gets its own span as with the
+    filter ``marked``.
+    """
+    return format_html_join(
+        "",
+        "{}",
+        (
+            (format_html("<code>{}</code>", marked(part.text)),)
+            if part.is_value
+            else (marked(part.text),)
+            for part in parts
+        ),
+    )

@@ -13,6 +13,12 @@ from django.utils.translation import gettext_lazy as _
 from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
+from reststroke.pages.argument_text import (
+    argument_text,
+    main_argument_of,
+    names_in_order,
+)
+from reststroke.pages.call_facts import Fact, facts_of
 from reststroke.pages.long_values import (
     LARGE_MAIN_CHARACTERS,
     is_long,
@@ -221,6 +227,8 @@ class DecisionView:
             first ones).
         more_later_calls: True when later calls of the session exist that the
             list does not show.
+        facts: What reststroke noticed about the call, for the block "Noted by
+            reststroke" (see `call_facts`); empty for no block.
 
     Each text has its hidden characters shown as visible escapes, and keeps its
     line feeds.
@@ -255,6 +263,7 @@ class DecisionView:
     content_emptied: bool
     later_calls: list[EarlierCall]
     more_later_calls: bool
+    facts: list[Fact]
 
     @property
     def main_row(self) -> ArgumentRow | None:
@@ -375,17 +384,12 @@ def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
     ]
 
 
-def _names_in_order(arguments: dict | None, main_argument: str) -> list[str]:
-    """Return the names of the arguments, the main one first, the others sorted."""
-    return sorted(arguments or (), key=lambda name: (name != main_argument, name))
-
-
 def argument_names(call: Call) -> list[str]:
     """Return the names of the arguments of a call, in the order of its page.
 
     The names are the stored ones: show them through ``show_hidden()``.
     """
-    return _names_in_order(call.arguments, _main_argument(call))
+    return names_in_order(call.arguments, main_argument_of(call))
 
 
 def argument_rows(arguments: dict | None, main_argument: str = "") -> list[ArgumentRow]:
@@ -408,8 +412,8 @@ def argument_rows(arguments: dict | None, main_argument: str = "") -> list[Argum
     if not arguments:
         return []
     rows = []
-    for key in _names_in_order(arguments, main_argument):
-        text = _shown(_argument_text(arguments[key]))
+    for key in names_in_order(arguments, main_argument):
+        text = _shown(argument_text(arguments[key]))
         is_main = bool(main_argument) and key == main_argument
         rows.append(
             ArgumentRow(
@@ -421,20 +425,6 @@ def argument_rows(arguments: dict | None, main_argument: str = "") -> list[Argum
             )
         )
     return rows
-
-
-def _argument_text(value: object) -> str:
-    """Return one argument value as text, its hidden characters not yet shown."""
-    if value == "":
-        return '""'
-    if isinstance(value, str):
-        return value
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-
-
-def _main_argument(call: Call) -> str:
-    """Return the name of the main argument of the tool of the call, or ""."""
-    return call.tool.main_argument_in_force if call.tool else ""
 
 
 class ListedValue(NamedTuple):
@@ -459,7 +449,7 @@ def listed_value(call: Call) -> ListedValue | None:
     Args:
         call: The call, with its ``tool`` readable.
     """
-    name = _main_argument(call)
+    name = main_argument_of(call)
     if not name or name not in (call.arguments or {}):
         return None
     return _listed_argument(call, name)
@@ -476,7 +466,7 @@ def listed_target(call: Call) -> ListedValue | None:
     """
     if call.tool is None or declaration_errors(call.tool.arguments):
         return None
-    main_argument = _main_argument(call)
+    main_argument = main_argument_of(call)
     for name in target_arguments(call.tool.arguments, call.arguments or {}):
         if name != main_argument:
             return _listed_argument(call, name)
@@ -485,7 +475,7 @@ def listed_target(call: Call) -> ListedValue | None:
 
 def _listed_argument(call: Call, name: str) -> ListedValue:
     return ListedValue(
-        show_hidden(name), *short_text(_argument_text(call.arguments[name]))
+        show_hidden(name), *short_text(argument_text(call.arguments[name]))
     )
 
 
@@ -968,7 +958,7 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         call_name=f"{_shown(call.server_name)}/{_shown(call.tool_name)}",
         justification=_shown(call.justification),
         evidence=_shown(call.evidence),
-        argument_rows=argument_rows(call.arguments, _main_argument(call)),
+        argument_rows=argument_rows(call.arguments, main_argument_of(call)),
         arguments=_shown(
             json.dumps(call.arguments, ensure_ascii=False, indent=2, sort_keys=True)
         ),
@@ -989,4 +979,5 @@ def build_decision_view(call: Call, reader: AbstractUser) -> DecisionView:
         content_emptied=call.content_emptied_at is not None,
         later_calls=later_calls,
         more_later_calls=more_later_calls,
+        facts=facts_of(call, reader),
     )

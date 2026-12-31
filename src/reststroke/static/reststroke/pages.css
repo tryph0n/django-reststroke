@@ -2621,3 +2621,28 @@ html:has(.reststroke-admin .reststroke-reasons) {
     font-size: 0.8125rem;
   }
 }
+
+/* What reststroke noticed: a block with a frame, so it reads as a different voice than the agent. */
+.reststroke-inbox .reststroke-facts,
+.reststroke-admin .reststroke-facts {
+  margin-top: 14px;
+  padding: 8px 12px 9px;
+  border: 1.5px solid var(--reststroke-line);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-facts code,
+.reststroke-admin .reststroke-facts code {
+  font: 600 0.9375rem/1.4 var(--reststroke-mono);
+}
+
+.reststroke-inbox .reststroke-facts p + p,
+.reststroke-admin .reststroke-facts p + p {
+  margin-top: 3px;
+}
+
+.reststroke-inbox .reststroke-facts .reststroke-proof,
+.reststroke-admin .reststroke-facts .reststroke-proof {
+  font-weight: 400;
+}

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 19:50+0000\n"
+"POT-Creation-Date: 2026-12-31 06:11+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1055,6 +1055,16 @@ msgstr "relectures d’outils"
 msgid "See it again"
 msgstr "Le revoir"
 
+msgid "A rule on trial would have refused this call."
+msgstr "Une règle à l’essai aurait refusé cet appel."
+
+msgid "The text that the agent quotes contains the name of this tool:"
+msgstr "Le texte que cite l’agent contient le nom de cet outil :"
+
+#, python-format
+msgid "%(arg)s, line %(n)s: a hidden character."
+msgstr "%(arg)s, ligne %(n)s : un caractère caché."
+
 msgid "May send data out"
 msgstr "Peut envoyer des données à l’extérieur"
 
@@ -1964,6 +1974,53 @@ msgstr ""
 "Lue par les demandeurs et par les personnes qui peuvent ouvrir ces appels, "
 "avec votre nom."
 
+msgid "Every call to this tool."
+msgstr "Tout appel à cet outil."
+
+#, python-format
+msgid "is exactly %(a)s"
+msgstr "est exactement %(a)s"
+
+#, python-format
+msgid "is at most %(a)s"
+msgstr "est au plus %(a)s"
+
+#, python-format
+msgid "is at least %(a)s"
+msgstr "est au moins %(a)s"
+
+#, python-format
+msgid "is between %(a)s and %(b)s"
+msgstr "est entre %(a)s et %(b)s"
+
+#, python-format
+msgid "ends with %(a)s"
+msgstr "finit par %(a)s"
+
+#, python-format
+msgid "ends with %(a)s or %(b)s"
+msgstr "finit par %(a)s ou %(b)s"
+
+#, python-format
+msgid "ends with %(head)s or %(last)s"
+msgstr "finit par %(head)s ou %(last)s"
+
+#, python-format
+msgid "does not end with %(a)s"
+msgstr "ne finit pas par %(a)s"
+
+#, python-format
+msgid "ends with neither %(a)s nor %(b)s"
+msgstr "ne finit ni par %(a)s ni par %(b)s"
+
+#, python-format
+msgid "ends with neither %(head)s nor %(last)s"
+msgstr "ne finit ni par %(head)s, ni par %(last)s"
+
+msgctxt "separator in a list of what a text does not end with"
+msgid ", "
+msgstr ", ni par "
+
 msgid "First day"
 msgstr "Premier jour"
 
@@ -2267,6 +2324,9 @@ msgstr "Date limite passée"
 #, python-format
 msgid "Expires on %(date)s, <strong>in %(time)s</strong>"
 msgstr "Expire le %(date)s, <strong>dans %(time)s</strong>"
+
+msgid "Noted by reststroke"
+msgstr "Relevé par reststroke"
 
 msgid "How to check?"
 msgstr "Comment vérifier ?"
