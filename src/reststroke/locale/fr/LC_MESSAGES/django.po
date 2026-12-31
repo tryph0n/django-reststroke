@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 07:18+0000\n"
+"POT-Creation-Date: 2026-12-31 07:22+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2383,6 +2383,9 @@ msgstr ""
 #, python-format
 msgid "To accept, copy <code>%(name)s</code>"
 msgstr "Pour accepter, recopiez <code>%(name)s</code>"
+
+msgid "This is the value of the call. “Accept” sends your answer."
+msgstr "C’est la valeur de l’appel. « Accepter » envoie votre réponse."
 
 msgid "Deadline passed"
 msgstr "Date limite passée"

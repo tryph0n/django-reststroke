@@ -1,5 +1,6 @@
 """The field that asks for the copy of the value, in the inbox and in the admin."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -155,7 +156,12 @@ def test_the_key_enter_checks_the_copy_and_never_accepts(reader, call, accept_ur
     assert gettext("This is not the value of the call.") not in page
     assert f'value="{VALUE}"' in page
     assert 'data-reststroke-outcome="accepted" aria-describedby' in page
-    assert 'aria-describedby="reststroke-accept-help" autofocus>' in page
+    assert re.findall(r"<[^>]* autofocus[^>]*>", page) == [
+        re.search(r'<input[^>]*name="copied_value"[^>]*>', page).group()
+    ]
+    assert 'aria-describedby="reststroke-copied-value_right"' in page
+    assert 'id="reststroke-copied-value_right"' in page
+    assert gettext("This is the value of the call. “Accept” sends your answer.") in page
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
     assert not Decision.objects.exists()

@@ -24,6 +24,7 @@ COPY_FIELD = "copied_value"
 CHECK_COPY = "check_copy"
 FIELD_ID = "reststroke-copied-value"
 ERROR_ID = "reststroke-copied-value_error"
+VERIFIED_ID = "reststroke-copied-value_right"
 
 NOT_THE_VALUE = "not_the_value"
 NOT_CHECKED = "not_checked"
@@ -64,8 +65,10 @@ class CopyField:
 
     @property
     def described_by(self) -> str:
-        """The id of the error that describes the field, "" for no error."""
-        return ERROR_ID if self.error else ""
+        """The id of the text under the field (error or right copy), "" for none."""
+        if self.error:
+            return ERROR_ID
+        return VERIFIED_ID if self.verified else ""
 
 
 @sensitive_variables("typed")
