@@ -247,5 +247,5 @@ def test_the_review_record_shows_a_hidden_character_as_an_escape(
     assert '<pre class="reststroke-wrap">' in html
     assert "Finds\\u200ba text." in html
     assert "\u200b" not in html
-    assert 'reststroke/reststroke.css"' in html
+    assert 'reststroke/pages.css"' in html
     assert re.search(r'<body class="[^"]*\breststroke-admin\b', html)

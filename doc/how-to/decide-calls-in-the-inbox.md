@@ -173,7 +173,7 @@ Tick the box only if you will accept every later call to the tool unread: once a
 
 The tab "My rules" lists your personal rules with their state today. A rule shows "Waits for activation" until another person activates it, then "Active" while it decides your calls. The other states are in [The states of a rule](write-and-activate-rules.md#check-that-it-works).
 
-Each rule has a button "Remove the rule", for a rule that waits or is in force. After the removal, your later calls to the tool go by its other rules, and wait for a person when no rule decides them.
+Each rule has a button "Remove this rule", for a rule that waits or is in force. After the removal, your later calls to the tool go by its other rules, and wait for a person when no rule decides them.
 
 ## 6. Go on with the next call
 
@@ -194,10 +194,10 @@ The line at the top of the page, "To decide", goes back to the list.
 If you think that an agent is misused, you can {term}`stop it <stop an agent>`. The page shows "Stop the agent" only when the agent is active and you may stop agents. Who may stop them is in [Run the gate and add an agent, step 8](gate-and-agent.md#8-disable-an-agent).
 
 1. Open "Details of the call", and follow the link "Stop the agent ...".
-2. Read the page that asks to confirm. To leave it without a change, follow "Back to the call".
+2. Read the page that asks to confirm. To leave it without a change, follow "Back to call" and its number.
 3. Press "Stop the agent". You come back to the call with the message that the agent is stopped and its open calls are refused.
 
-The agent stops at once. All its open calls are refused for good, also the calls that you cannot see. The inbox has no restart: an administrator enables the agent again.
+The agent stops at once. Its open calls are refused for good: the page does not count them, because the stop also refuses the calls that you cannot see and the accepted calls that did not leave. Every new call is refused at entry. The inbox has no restart: only an administrator can start the agent again.
 
 ## 8. The other tabs
 
@@ -353,13 +353,13 @@ Do not ask me again for this tool
 My rules
 Waits for activation
 Active :: rule
-Remove the rule
+Remove this rule
 Skip
 See it again
 Next call
 Stop the agent
 Stop the agent %(agent)s
-Back to the call
+Back to call %(n)s
 Follow-up
 Decided by me
 In my name

@@ -1,11 +1,12 @@
 {% extends "admin/base_site.html" %}
 {% load i18n static %}
 
-{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'reststroke/reststroke.css' %}">{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 
 {% block bodyclass %}{{ block.super }} reststroke-admin{% endblock %}
 
 {% block content %}
+<div class="reststroke-page reststroke-review">
 <p>{% blocktranslate with server=server_name name=tool_name %}Tool {{ name }} of the server {{ server }}. No "accept" rule applies to its calls until a person reviews it.{% endblocktranslate %}</p>
 <p>{% translate "Read the whole definition. The tool server wrote it, and the tool can change it at any time. Its annotations, such as a hint that the tool only reads, are not trusted: reststroke shows them and never acts on them." %}</p>
 {% if not known %}
@@ -32,7 +33,8 @@
 <form method="post">
   {% csrf_token %}
   <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
-  <input type="submit" class="default" value="{% translate 'I read the definition: mark the tool reviewed' %}">
+  <button type="submit" class="reststroke-button">{% translate 'I read the definition: mark the tool reviewed' %}</button>
 </form>
 {% endif %}
+</div>
 {% endblock %}

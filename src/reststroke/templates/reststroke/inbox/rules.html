@@ -1,38 +1,31 @@
 {% extends "reststroke/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "My rules" %}{% endblock %}
+{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block content %}
+<div class="reststroke-beside">
+<div>
 <h1 id="rules-title">{% translate "My rules" %}</h1>
-<p>{% translate 'The rules that you made with the box "Do not ask me again". A rule decides your calls to its tool only after another person activates it. Remove a rule, waiting or in force, and your next calls to the tool go by its other rules, and wait for a person when no rule decides them.' %}</p>
+<p class="reststroke-note">{% translate "They accept your own calls, once another person activates them." %}</p>
 {% if rows %}
-<div class="reststroke-table-box" role="region" aria-labelledby="rules-title" tabindex="0">
-<table class="reststroke-calls">
-  <thead>
-    <tr>
-      <th>{% translate "tool" %}</th>
-      <th>{% translate "state" %}</th>
-      <th>{% translate "made at" %}</th>
-      <th>{% translate "remove" %}</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for row in rows %}
-    <tr>
-      <td>{{ row.tool }}</td>
-      <td>{{ row.rule.state }}</td>
-      <td>{{ row.rule.created_at }}</td>
-      <td>
-        <form method="post" action="{{ row.remove_url }}">
-          {% csrf_token %}
-          <input type="submit" class="reststroke-button" value="{% translate "Remove the rule" %}">
-        </form>
-      </td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-</div>
+<ul class="reststroke-rules" aria-labelledby="rules-title">
+  {% for row in rows %}
+  <li>
+    <span><b>{{ row.tool }}</b> <span>{{ row.rule.state }}</span> <span class="reststroke-note">{% blocktranslate with date=row.rule.created_at %}Made on {{ date }}{% endblocktranslate %}</span></span>
+    <form method="post" action="{{ row.remove_url }}">
+      {% csrf_token %}
+      <button type="submit" class="reststroke-button">{% translate "Remove this rule" %}<span class="reststroke-sr-only"> {{ row.tool }}</span></button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
 {% else %}
-<p>{% translate "You have no personal rule." %}</p>
+<p class="reststroke-apart">{% translate "You have no personal rule." %}</p>
 {% endif %}
+</div>
+<section aria-labelledby="happens-title">
+  <h2 id="happens-title">{% translate "What happens" %}</h2>
+  <p class="reststroke-note">{% translate "Remove a rule, waiting or in force: your next calls to its tool go by its other rules, or wait for a person." %}</p>
+</section>
+</div>
 {% endblock %}

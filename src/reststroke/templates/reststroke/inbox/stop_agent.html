@@ -1,18 +1,26 @@
 {% extends "reststroke/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "Stop the agent" %}{% endblock %}
+{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block content %}
-<nav aria-label="{% translate "Breadcrumb" %}">
-  <ol class="reststroke-breadcrumb">
-    <li><a href="{{ page_url }}">{{ call.pk }}</a></li>
-    <li aria-current="page">{% translate "Stop the agent" %}</li>
-  </ol>
-</nav>
+<div class="reststroke-line">
+  <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{{ page_url }}">{% blocktranslate with n=call.pk %}Call {{ n }}{% endblocktranslate %}</a> / </span>{% translate "Stop the agent" %}</p></nav>
+</div>
+<div class="reststroke-beside">
+<div>
 <h1>{% blocktranslate with agent=agent_name %}Stop the agent {{ agent }}{% endblocktranslate %}</h1>
-<p>{% translate "The agent stops at once: its next calls are refused at entry. All its open calls are refused for good, also the calls that you cannot see, and the agent cannot send them again until it is restarted. Only an administrator restarts an agent." %}</p>
-<form method="post" action="{{ stop_url }}">
+<p>{% translate "Its open calls are refused." %}</p>
+<p class="reststroke-note">{% translate "That includes the calls that you cannot see and the accepted calls that did not leave. The refusals are final." %}</p>
+<form class="reststroke-choices" method="post" action="{{ stop_url }}">
   {% csrf_token %}
-  <input type="submit" class="reststroke-button" value="{% translate "Stop the agent" %}">
+  <button type="submit" class="reststroke-button">{% translate "Stop the agent" %}</button>
 </form>
-<p><a href="{{ page_url }}">{% translate "Back to the call" %}</a></p>
+<p class="reststroke-apart"><a href="{{ page_url }}">{% blocktranslate with n=call.pk %}Back to call {{ n }}{% endblocktranslate %}</a></p>
+</div>
+<section aria-labelledby="happens-title">
+  <h2 id="happens-title">{% translate "What happens" %}</h2>
+  <p class="reststroke-note">{% translate "Every new call is refused at entry." %}</p>
+  <p class="reststroke-note">{% translate "Only an administrator can start it again." %}</p>
+</section>
+</div>
 {% endblock %}

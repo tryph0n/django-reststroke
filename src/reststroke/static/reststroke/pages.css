@@ -3049,3 +3049,68 @@ html:has(.reststroke-admin .reststroke-reasons) {
     padding: 10px 0;
   }
 }
+
+/* The rules of a person: one row for each rule, with the button that removes it. A rule
+   shows its tool, its state and its date, which wrap under each other on a narrow screen. */
+.reststroke-inbox .reststroke-rules {
+  max-width: 47.5rem;
+  margin-top: 14px;
+  list-style: none;
+}
+
+.reststroke-inbox .reststroke-rules li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--reststroke-rule);
+}
+
+.reststroke-inbox .reststroke-rules li > span {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-rules b {
+  font-weight: 600;
+}
+
+/* The page of a sign-in way that is not allowed: a title and one sentence, no more. */
+.reststroke-inbox .reststroke-barred {
+  max-width: 47.5rem;
+  padding-top: 20px;
+}
+
+.reststroke-inbox .reststroke-barred p {
+  margin-top: 8px;
+}
+
+.reststroke-inbox .reststroke-beside > div > p {
+  margin-top: 8px;
+}
+
+/* The review page of a tool in the admin: the text of the definition keeps its line
+   feeds and breaks anywhere, and the blocks of the page are set apart. */
+.reststroke-admin .reststroke-wrap {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.reststroke-admin .reststroke-review > * + * {
+  margin-top: 12px;
+}
+
+.reststroke-admin .reststroke-review h2 {
+  margin-top: 24px;
+}
+
+.reststroke-admin .reststroke-review pre {
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--darkened-bg);
+}

@@ -1,9 +1,12 @@
 {% extends "reststroke/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "This sign-in way does not open these pages" %}{% endblock %}
+{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block help %}{% endblock %}
 {% block messages %}{% endblock %}
 {% block content %}
+<div class="reststroke-barred">
 <h1>{% translate "This sign-in way does not open these pages" %}</h1>
 <p>{% translate "You signed in in a way that this organization does not allow for the pages of reststroke. Sign out, then sign in again in an allowed way." %}</p>
+</div>
 {% endblock %}
