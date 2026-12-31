@@ -57,7 +57,16 @@ urlpatterns = [
         {"slug": "mine"},
         name="mine",
     ),
-    path("team-counts/", inbox.team_counts, name="team_counts"),
+    path(
+        "team-counts/",
+        RedirectView.as_view(
+            pattern_name="reststroke_inbox:follow_up_view",
+            query_string=True,
+            permanent=True,
+        ),
+        {"slug": "counts"},
+        name="team_counts",
+    ),
     path("notifications/", inbox.notification_choices, name="notifications"),
     path(
         "notifications/<int:person_id>/",

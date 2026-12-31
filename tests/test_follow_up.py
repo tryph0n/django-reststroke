@@ -212,6 +212,7 @@ def test_the_calls_of_one_request_are_in_one_group_with_the_message_once(tool, k
         ("decided", "?page=2", "decided"),
         ("mine", "", "mine"),
         ("mine", "?page=3", "mine"),
+        ("team_counts", "?first=2026-03-01&last=2026-03-10&page=2", "counts"),
     ],
 )
 def test_an_old_address_leads_to_its_view_and_keeps_the_page_number(old, query, slug):

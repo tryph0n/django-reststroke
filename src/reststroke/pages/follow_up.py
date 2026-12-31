@@ -20,6 +20,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.functional import Promise
+from django.utils.http import urlencode
 from django.utils.translation import gettext, gettext_lazy, pgettext
 from django.views.decorators.http import require_http_methods
 
@@ -43,7 +44,12 @@ from reststroke.pages.inbox import (
 )
 from reststroke.pages.reasons import page_reason, split_reason
 from reststroke.pages.sign_in_bound import sign_in_bound
-from reststroke.pages.team_counts import counts_visible
+from reststroke.pages.team_counts import (
+    PeriodForm,
+    count_decisions,
+    counts_visible,
+    person_counts,
+)
 from reststroke.rights import CallAccess, call_access, can_decide_any, history_tools
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
@@ -358,6 +364,33 @@ def _named_body(request: HttpRequest) -> tuple[str, dict[str, Any]]:
     }
 
 
+def _counts_body(request: HttpRequest) -> tuple[str, dict[str, Any]]:
+    """Build the view "Decisions by person".
+
+    The reader gives a first and a last day in the query (``first`` and ``last``,
+    as ``YYYY-MM-DD``); without a valid period the view shows the form with its
+    errors and no figure. A row shows a person with at least one decision in the
+    period.
+    """
+    form = PeriodForm(request.GET)
+    rows, page, query, period = [], None, "", None
+    if form.is_valid():
+        period = form.cleaned_data
+        counts = count_decisions(request.user, period["first"], period["last"])
+        page = Paginator(counts, ROWS_PER_PAGE).get_page(request.GET.get("page"))
+        rows = person_counts(list(page))
+        query = urlencode(
+            {"first": period["first"].isoformat(), "last": period["last"].isoformat()}
+        )
+    return "reststroke/inbox/follow_counts.html", {
+        "form": form,
+        "rows": rows,
+        "page": page,
+        "query": query,
+        "period": period,
+    }
+
+
 @dataclass(frozen=True)
 class FollowView:
     """One view of the page "Follow-up".
@@ -400,7 +433,7 @@ VIEWS = (
         slug="counts",
         label=gettext_lazy("Decisions by person"),
         shown_to=counts_visible,
-        elsewhere="reststroke_inbox:team_counts",
+        build=_counts_body,
     ),
     FollowView(
         slug="tools",

@@ -17,7 +17,7 @@ pytestmark = pytest.mark.django_db
 
 ACCEPTED = Decision.Outcome.ACCEPTED
 REFUSED = Decision.Outcome.REFUSED
-URL = reverse("reststroke_inbox:team_counts")
+URL = reverse("reststroke_inbox:follow_up_view", args=["counts"])
 
 
 @pytest.fixture(autouse=True)
@@ -75,7 +75,7 @@ def rows_of(reader, **period):
         pytest.param("False", id="text-false"),
     ],
 )
-def test_with_the_setting_not_true_a_superuser_and_a_manager_get_not_found_and_no_tab(
+def test_with_the_setting_not_true_a_superuser_and_a_manager_get_not_found(
     value, settings, boss, call
 ):
     if value is None:
@@ -86,24 +86,12 @@ def test_with_the_setting_not_true_a_superuser_and_a_manager_get_not_found_and_n
 
     for reader in (boss, admin):
         assert shown(reader).status_code == 404
-        tabs = (
-            client_of(reader)
-            .get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
-            .context["tabs"]
-        )
-        assert URL not in [tab.url for tab in tabs]
 
 
-def test_a_reader_who_manages_no_team_gets_not_found_and_no_tab_even_as_a_member(team):
+def test_a_reader_who_manages_no_team_gets_not_found_and_no_page_even_as_a_member(team):
     member = person("member", groups=[team])
 
     assert shown(member).status_code == 404
-    tabs = (
-        client_of(member)
-        .get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
-        .context["tabs"]
-    )
-    assert URL not in [tab.url for tab in tabs]
 
 
 @pytest.mark.parametrize("kind", ["manager", "superuser"])
@@ -195,7 +183,7 @@ def test_a_user_name_shows_its_hidden_characters_as_visible_escapes(boss, team, 
 
     page = shown(boss).content.decode()
 
-    assert "<td>a\\u202eb</td>" in page
+    assert '<th scope="row" role="rowheader">a\\u202eb</th>' in page
 
 
 def test_the_number_of_queries_does_not_grow_with_the_number_of_persons(

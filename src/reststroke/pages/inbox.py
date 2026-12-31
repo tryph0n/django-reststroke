@@ -18,7 +18,6 @@ from django.http import (
 )
 from django.shortcuts import render
 from django.urls import reverse
-from django.utils.http import urlencode
 from django.utils.translation import gettext
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
@@ -75,12 +74,6 @@ from reststroke.pages.sign_in_bound import (
     refused_for_sign_in,
     sign_in_bound,
     sign_in_refused,
-)
-from reststroke.pages.team_counts import (
-    PeriodForm,
-    count_decisions,
-    counts_visible,
-    person_counts,
 )
 from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
@@ -493,17 +486,6 @@ class InboxTab:
     current: bool
 
 
-# The pages that the tab "Follow-up" holds: its views, and the pages that a view
-# leads to until it is built into the page.
-FOLLOW_UP_PAGES = frozenset(
-    {
-        "reststroke_inbox:follow_up",
-        "reststroke_inbox:team_counts",
-        "reststroke_inbox:history",
-    }
-)
-
-
 def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTab]:
     """Return the tabs that the user sees, for the nav block of the base template.
 
@@ -533,7 +515,7 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
         InboxTab(
             label=gettext("Follow-up"),
             url=reverse("reststroke_inbox:follow_up"),
-            current=current in FOLLOW_UP_PAGES,
+            current=current == "reststroke_inbox:follow_up",
         )
     )
     tabs.append(
@@ -668,52 +650,6 @@ def help_page(request: HttpRequest) -> HttpResponse:
         request.user, "reststroke_inbox:help", len(decidable_calls(request.user))
     )
     return render(request, "reststroke/inbox/help.html", {"tabs": tabs})
-
-
-@login_required
-@sign_in_bound
-@require_http_methods(["GET", "HEAD"])
-def team_counts(request: HttpRequest) -> HttpResponse:
-    """Show how many calls each person of the teams of the reader accepted and refused.
-
-    The page answers "not found" while the setting ``RESTSTROKE_DECISION_COUNTS``
-    is off, and to a reader to whom ``persons_with_visible_counts()`` gives
-    nobody, so it does not show that it exists. The reader gives a first and a
-    last day in the query (``first`` and ``last``, as ``YYYY-MM-DD``); without a
-    valid period the page shows the form with its errors and no figure. A row
-    shows a person with at least one decision in the period.
-
-    Args:
-        request: The request of a logged-in person. ``page`` gives the page of
-            ``ROWS_PER_PAGE`` rows, and a wrong value gives the nearest page.
-    """
-    if not counts_visible(request.user):
-        return _not_found(request)
-    form = PeriodForm(request.GET)
-    rows, page, query, period = [], None, "", None
-    if form.is_valid():
-        period = form.cleaned_data
-        counts = count_decisions(request.user, period["first"], period["last"])
-        page = Paginator(counts, ROWS_PER_PAGE).get_page(request.GET.get("page"))
-        rows = person_counts(list(page))
-        query = urlencode(
-            {"first": period["first"].isoformat(), "last": period["last"].isoformat()}
-        )
-    tabs = inbox_tabs(
-        request.user, "reststroke_inbox:team_counts", len(decidable_calls(request.user))
-    )
-    return render(
-        request,
-        "reststroke/inbox/team_counts.html",
-        {
-            "form": form,
-            "rows": rows,
-            "page": page,
-            "query": query,
-            "period": period,
-            "tabs": tabs,
-        },
-    )
 
 
 @dataclass(frozen=True)

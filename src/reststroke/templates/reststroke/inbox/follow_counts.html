@@ -1,8 +1,6 @@
-{% extends "reststroke/base.html" %}
+{% extends "reststroke/inbox/follow.html" %}
 {% load i18n reststroke_text %}
-{% block title %}{% translate "Decision counts" %}{% endblock %}
-{% block content %}
-<h1 id="counts-title">{% translate "Decision counts" %}</h1>
+{% block follow_body %}
 <p>{% translate "The calls that each person of your teams accepted and refused over a period. A decision by a rule, and a call that expired, do not count." %}</p>
 <form method="get">
   {{ form.as_p }}
@@ -11,21 +9,21 @@
 {% if period %}
 <p>{% blocktranslate with first=period.first|date:"Y-m-d" last=period.last|date:"Y-m-d" %}Period: from {{ first }} to {{ last }}, both days included.{% endblocktranslate %}</p>
 {% if rows %}
-<div class="reststroke-table-box" role="region" aria-labelledby="counts-title" tabindex="0">
-<table class="reststroke-calls">
-  <thead>
-    <tr>
-      <th>{% translate "person" %}</th>
-      <th>{% translate "accepted" %}</th>
-      <th>{% translate "refused" %}</th>
+<div class="reststroke-table-box" role="region" aria-labelledby="follow-title" tabindex="0">
+<table class="reststroke-list reststroke-follow" role="table" aria-labelledby="follow-title">
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader">{% translate "person" %}</th>
+      <th scope="col" role="columnheader">{% translate "accepted" %}</th>
+      <th scope="col" role="columnheader">{% translate "refused" %}</th>
     </tr>
   </thead>
-  <tbody>
+  <tbody role="rowgroup">
     {% for row in rows %}
-    <tr>
-      <td>{{ row.user.get_username|visible }}</td>
-      <td>{{ row.accepted }}</td>
-      <td>{{ row.refused }}</td>
+    <tr role="row">
+      <th scope="row" role="rowheader">{{ row.user.get_username|visible }}</th>
+      <td role="cell">{{ row.accepted }}</td>
+      <td role="cell">{{ row.refused }}</td>
     </tr>
     {% endfor %}
   </tbody>
