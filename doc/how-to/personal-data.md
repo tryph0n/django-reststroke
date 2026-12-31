@@ -172,6 +172,7 @@ Limits:
 
 - A read of a call in the milliseconds when a run removes it can give a server error. The GET answer of the gate interface, and `refusal_of()` in `calls/arrivals.py`, read the call in more than one query. The next read answers as for an unknown call.
 - A call whose arrival read the rules before the cut and commits after a run can cite a removed version. Only the versions replaced after the cut stay, so it needs one arrival open from before the cut until the run.
+- A removed call is no longer a precedent: a value that it alone had shows "no precedent" again on the page of a later call ([Noted by reststroke](decide-calls-in-the-inbox.md#2-read-the-call)). The command `empty_content` has the same effect for the calls that it empties.
 - The content of the calls that stay is not touched. The command `empty_content` empties the content of finished calls and keeps the calls: see [Empty the content fields](#empty-the-content-fields).
 
 ## Show the decision counts

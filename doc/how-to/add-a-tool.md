@@ -95,6 +95,8 @@ The main argument decides which value the later checks read, so the empty choice
 
 A save that changes neither the argument that the check uses nor its mark adds no entry. A change made by code outside the admin writes none, as for the mark and the number of approvals. The entry stays when the tool is deleted, and `purge_audit` removes it with the other records of its kind.
 
+The fact "no precedent" of the main argument reads the accepted calls of the tool, so it slows down with long arguments and with many old calls, and the page of a call slows down with the number of level rules of the tool; keep the retention short ([Empty the content fields](personal-data.md#empty-the-content-fields)) when a page of a call or the list becomes slow.
+
 ### Ask for several approvals
 
 The field "approvals needed" ({py:attr}`~reststroke.models.Tool.approvals_needed`) is the number of different persons who must accept a call to the tool before it is forwarded. It is at least 1, and 1 by default. A person who may change the tool can raise it, and only a superuser can lower it.

@@ -134,6 +134,9 @@ person who decides
 personal rule
   The rule that a person makes with the box "Do not ask me again for this tool". It accepts their later calls to that tool; see [Inbox, step 5](../how-to/decide-calls-in-the-inbox.md#5-do-not-ask-me-again).
 
+precedent
+  An earlier call to the same tool with the same value of an argument. It was accepted before the waiting call arrived, and the person who decides may decide it too; the page of a call says when there is none. Nothing stores it: the calls hold the answer; see [Inbox, step 2](../how-to/decide-calls-in-the-inbox.md#2-read-the-call).
+
 prompt injection
   An instruction hidden in a document that makes the agent act, for example send your data out; see [Security model](../explanation/security-model.md#prompt-injection).
 
