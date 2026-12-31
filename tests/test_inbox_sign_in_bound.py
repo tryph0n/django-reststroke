@@ -9,6 +9,7 @@ from django.views.generic import RedirectView
 from inbox_helpers import arrive, url
 from proposal_calls import decided_call
 from requesters import make_known
+from rules import rule_in_force
 from sign_in_checks import (
     IDP,
     LOCAL,
@@ -88,10 +89,12 @@ def route_url(name, arguments, ids):
 
 
 def ids_of(call, rule, other):
+    on_trial = rule_in_force(call.tool, Rule.Effect.REFUSE, mode=Rule.Mode.OBSERVATION)
     return {
         "call_id": call.pk,
         "tool_id": call.tool_id,
         "rule_id": rule.pk,
+        "version_id": on_trial.in_force_id,
         "person_id": other.pk,
         "slug": "mine",
         "token": "0" * 64,
