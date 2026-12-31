@@ -10,8 +10,8 @@ from reststroke.models import Call, Decision
 from reststroke.pages.call_steps import tool_text
 from reststroke.pages.chosen_kind import inbox_url
 from reststroke.pages.decision_view import ListedValue, call_sentence, listed_value
-from reststroke.pages.reasons import person_reason
-from reststroke.rights import CallAccess, call_access
+from reststroke.pages.reasons import person_reason, split_reason
+from reststroke.rights import call_access, opens_in_inbox
 from reststroke.utils.characters import show_hidden
 from reststroke.utils.days import midnight_of
 
@@ -49,9 +49,10 @@ def decided_today(user: AbstractUser) -> list[DecidedToday]:
 
     Midnight is the one of the current time zone, in which the pages show their dates.
     A call that the user decided twice gives one row, with the last decision. The page
-    of a call opens only while the user may decide it, so any other call shows neither
-    its values nor the words of the refusal, which can repeat them. The number of
-    queries does not grow with the number of decisions.
+    of a call opens while the user may decide it, or when it names them as the
+    requester (``opens_in_inbox()``), so any other call shows neither its values nor
+    the words of the refusal, which can repeat them. The number of queries does not
+    grow with the number of decisions.
 
     Args:
         user: The person who reads the page.
@@ -66,7 +67,7 @@ def decided_today(user: AbstractUser) -> list[DecidedToday]:
         last.setdefault(decision.call_id, decision)
     access = call_access(user, [decision.call for decision in last.values()])
     return [
-        _row(decision, opens=access[pk] is CallAccess.DECIDES)
+        _row(decision, opens=opens_in_inbox(access[pk]))
         for pk, decision in last.items()
     ]
 
@@ -76,9 +77,9 @@ def _row(decision: Decision, *, opens: bool) -> DecidedToday:
     refused = decision.outcome == Decision.Outcome.REFUSED
     reason, details = "", ""
     if refused and opens:
-        reason, _newline, details = person_reason(
-            decision, call.content_emptied_at is not None
-        ).partition("\n")
+        reason, details = split_reason(
+            person_reason(decision, call.content_emptied_at is not None)
+        )
     return DecidedToday(
         action=(
             call_sentence(call)

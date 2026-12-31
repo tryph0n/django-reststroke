@@ -25,13 +25,11 @@ from reststroke.calls.decisions import decide
 from reststroke.calls.forwards import forward_call
 from reststroke.content_emptying import empty_content
 from reststroke.models import (
-    AuditEntry,
     Call,
     CallRight,
     Decision,
     DecisionRight,
     Rule,
-    RuleRight,
     Tool,
 )
 from reststroke.rules.evaluation import REFUSED_BY_RULE
@@ -40,8 +38,8 @@ from reststroke.statuses import CallStatus
 pytestmark = pytest.mark.django_db
 
 REFUSE = Decision.Outcome.REFUSED
-LIST = "reststroke_inbox:history"
-HISTORY = "reststroke_inbox:tool_history"
+LIST = reverse("reststroke_inbox:follow_up_view", args=["tools"])
+HISTORY = "reststroke_inbox:follow_up_tool"
 
 
 @pytest.fixture
@@ -67,39 +65,42 @@ def test_a_person_who_may_decide_a_tool_sees_the_tab_the_tool_and_its_history(
     tool, decider, settings
 ):
     settings.LANGUAGE_CODE = "en"
-    list_url, history_url = reverse(LIST), reverse(HISTORY, args=[tool.pk])
+    history_url = reverse(HISTORY, args=[tool.pk])
 
-    on_list = client_of(decider).get(list_url)
+    on_list = client_of(decider).get(LIST)
     on_history = client_of(decider).get(history_url)
 
     assert on_list.status_code == on_history.status_code == 200
-    assert f'<a href="{history_url}">docs/search</a>' in on_list.content.decode()
+    assert (
+        f'<a href="{history_url}"><code>docs/search</code></a>'
+        in on_list.content.decode()
+    )
     for page in (on_list, on_history):
         assert re.search(
-            rf'<a class="reststroke-tab" href="{list_url}" aria-current="page">'
-            r"History</a>",
+            rf'<a class="reststroke-tab" href="{reverse("reststroke_inbox:follow_up")}"'
+            r' aria-current="page">Follow-up</a>',
             page.content.decode(),
         )
-    assert on_history.context["tool_name"] == "docs/search"
+    assert on_history.context["title"] == "docs/search"
 
 
 def test_a_superuser_with_no_decision_right_sees_the_tool_and_its_history(tool):
     boss = superuser("boss")
 
-    on_list = client_of(boss).get(reverse(LIST))
+    on_list = client_of(boss).get(LIST)
 
     assert on_list.status_code == 200
-    assert [row.name for row in on_list.context["rows"]] == ["docs/search"]
+    assert [name for name, _url in on_list.context["tools"]] == ["docs/search"]
     assert history_of(boss, tool).status_code == 200
 
 
-def test_the_tab_comes_after_decided_and_before_calls_in_my_name(decider, settings):
+def test_the_tab_follow_up_comes_after_to_decide_and_before_my_rules(decider, settings):
     settings.LANGUAGE_CODE = "en"
 
-    page = client_of(decider).get(reverse(LIST)).content.decode()
+    page = client_of(decider).get(LIST).content.decode()
 
     tabs = re.findall(r'class="reststroke-tab"[^>]*>([^<]*)<', page)
-    assert tabs[1:4] == ["Decided", "History", "Calls in my name"]
+    assert tabs[:3] == ["To decide (0)", "Follow-up", "My rules"]
 
 
 def test_without_a_right_the_tool_is_not_listed_and_its_history_is_not_found(
@@ -109,16 +110,18 @@ def test_without_a_right_the_tool_is_not_listed_and_its_history_is_not_found(
     other = reviewed_tool(server="docs", name="other")
     nobody = person("nobody")
 
-    listed = client_of(decider).get(reverse(LIST)).content.decode()
-    no_list = client_of(nobody).get(reverse(LIST))
+    listed = client_of(decider).get(LIST).content.decode()
+    no_list = client_of(nobody).get(LIST)
     no_right = history_of(decider, other)
     missing = client_of(decider).get(reverse(HISTORY, args=[other.pk + 1000]))
-    no_tab = client_of(nobody).get(reverse("reststroke_inbox:mine"))
+    no_tab = client_of(nobody).get(
+        reverse("reststroke_inbox:follow_up_view", args=["mine"])
+    )
 
     assert "docs/other" not in listed
     assert no_list.status_code == no_right.status_code == missing.status_code == 404
     assert no_right.content == missing.content
-    assert ">History</a>" not in no_tab.content.decode()
+    assert ">By tool" not in no_tab.content.decode()
 
 
 def test_the_history_lists_only_the_calls_to_the_tool_newest_first(
@@ -175,12 +178,12 @@ def pending(known, tool, decider):
 @pytest.mark.parametrize(
     ("build", "expected"),
     [
-        (forwarded_by_a_rule, ("rule {rule}, version 1", "")),
-        (forwarded_by_a_rule_with_no_version, ("rule {rule}", "")),
-        (accepted_by_a_person, ("decider", "")),
-        (refused_by_a_person, ("decider", "Other\nToo late")),
-        (refused_at_arrival, ("", "Not allowed, see the audit")),
-        (pending, ("", "")),
+        (forwarded_by_a_rule, ("rule {rule}, version 1", "", "")),
+        (forwarded_by_a_rule_with_no_version, ("rule {rule}", "", "")),
+        (accepted_by_a_person, ("decider", "", "")),
+        (refused_by_a_person, ("decider", "Other", "Too late")),
+        (refused_at_arrival, ("", "Not allowed, see the audit", "")),
+        (pending, ("", "", "")),
     ],
     ids=lambda case: getattr(case, "__name__", None),
 )
@@ -190,20 +193,12 @@ def test_decided_by_gives_the_person_or_the_rule_with_its_version_and_the_reason
     settings.LANGUAGE_CODE = "en"
     build(known, tool, decider)
     rule = Rule.objects.first()
-    by, reason = expected
+    by, *reason = expected
 
-    response = history_of(decider, tool)
-    (row,) = response.context["rows"]
-    cells = re.findall(r"<td>([^<]*(?:<br>[^<]*)?)</td>", response.content.decode())
+    (row,) = history_of(decider, tool).context["rows"]
 
-    assert (row.decided_by, row.reason) == (
-        by.format(rule=rule.pk if rule else ""),
-        reason,
-    )
-    assert cells[2:4] == [
-        row.decided_by or "—",
-        row.reason.replace("\n", "<br>") or "—",
-    ]
+    assert row.by == by.format(rule=rule.pk if rule else "")
+    assert [row.reason, row.details] == reason
 
 
 def test_details_that_equal_the_code_of_a_rule_show_as_written_and_a_rule_shows_its_label(
@@ -223,11 +218,12 @@ def test_details_that_equal_the_code_of_a_rule_show_as_written_and_a_rule_shows_
     by_rule = arrive(answer="no")
 
     rows = {
-        row.call.pk: row.reason for row in history_of(decider, tool).context["rows"]
+        row.call.pk: (row.reason, row.details)
+        for row in history_of(decider, tool).context["rows"]
     }
     assert rows == {
-        by_person.pk: f"Other\n{REFUSED_BY_RULE}",
-        by_rule.pk: "Refused by a rule",
+        by_person.pk: ("Other", REFUSED_BY_RULE),
+        by_rule.pk: ("Refused by a rule", ""),
     }
 
 
@@ -237,30 +233,32 @@ def test_the_history_and_the_calls_in_my_name_show_the_emptied_details_of_a_pers
     settings.LANGUAGE_CODE = "en"
     refused_by_a_person(known, tool, decider)
     refused_at_arrival(known, tool, decider)
-    pages = {
-        "history": history_of(decider, tool),
-        "mine": client_of(known).get(reverse("reststroke_inbox:mine")),
-    }
-    before = {
-        name: [row.reason for row in page.context["rows"]]
-        for name, page in pages.items()
-    }
+
+    def mine_reasons():
+        response = client_of(known).get(
+            reverse("reststroke_inbox:follow_up_view", args=["mine"])
+        )
+        return [
+            (row.reason, row.details)
+            for group in response.context["groups"]
+            for row in group.shown + group.by_rule
+        ]
+
+    def history_reasons():
+        return [
+            (row.reason, row.details)
+            for row in history_of(decider, tool).context["rows"]
+        ]
+
+    before = {"history": history_reasons(), "mine": mine_reasons()}
 
     empty_content(0, now=timezone.now() + timedelta(days=2))
-    after = {
-        "history": [row.reason for row in history_of(decider, tool).context["rows"]],
-        "mine": [
-            row.reason
-            for row in client_of(known)
-            .get(reverse("reststroke_inbox:mine"))
-            .context["rows"]
-        ],
-    }
+    after = {"history": history_reasons(), "mine": mine_reasons()}
 
-    emptied = "Other\nDetails emptied, if there were any."
-    not_allowed = "Not allowed, see the audit"
-    for name in pages:
-        assert sorted(before[name]) == sorted(["Other\nToo late", not_allowed])
+    emptied = ("Other", "Details emptied, if there were any.")
+    not_allowed = ("Not allowed, see the audit", "")
+    for name, reasons in before.items():
+        assert sorted(reasons) == sorted([("Other", "Too late"), not_allowed])
         assert sorted(after[name]) == sorted([emptied, not_allowed])
 
 
@@ -273,10 +271,10 @@ def test_a_tool_name_and_a_user_name_with_a_hidden_character_show_it_as_an_escap
         **sign_in_filter("re" + chr(0x200B) + "q")
     )
 
-    on_list = client_of(decider).get(reverse(LIST)).content.decode()
+    on_list = client_of(decider).get(LIST).content.decode()
     on_history = history_of(decider, tool).content.decode()
 
-    assert "docs/se\\u202earch" in on_list
+    assert '<code>docs/se<span class="reststroke-escape">\\u202e</span>arch' in on_list
     assert "docs/se\\u202earch" in on_history
     assert "re\\u200bq" in on_history
     assert chr(0x202E) not in on_list + on_history
@@ -309,10 +307,10 @@ def test_the_history_has_one_hundred_rows_to_a_page(tool, known, decider):
 def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(
     tool, known, decider
 ):
-    def count(name, *args):
+    def count(url):
         client = client_of(decider)
         with CaptureQueriesContext(connection) as queries:
-            client.get(reverse(name, args=args))
+            client.get(url)
         return len(queries)
 
     def add_calls():
@@ -321,170 +319,10 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(
         accepted_by_a_person(known, tool, decider)
 
     add_calls()
-    one = (count(LIST), count(HISTORY, tool.pk))
+    one = (count(LIST), count(reverse(HISTORY, args=[tool.pk])))
     second = reviewed_tool(server="docs", name="second")
     DecisionRight.objects.create(tool=second, group=decider.groups.get())
     for _ in range(3):
         add_calls()
 
-    assert (count(LIST), count(HISTORY, tool.pk)) == one
-
-
-OBSERVATION = "reststroke_inbox:tool_observation"
-
-
-def observe(call, code, rule="7", version=1):
-    return AuditEntry.objects.create(
-        call=call,
-        reason_code=code,
-        rule=rule,
-        rule_version=version,
-        old_status=call.status,
-        new_status=call.status,
-    )
-
-
-def rule_writer(tool):
-    writer = person("writer")
-    group = Group.objects.create(name="writers")
-    RuleRight.objects.create(tool=tool, group=group)
-    writer.groups.add(group)
-    return writer
-
-
-def test_a_person_who_may_decide_a_tool_also_sees_its_observation_page(
-    tool, known, decider, settings
-):
-    settings.LANGUAGE_CODE = "en"
-    call = arrive()
-    observe(call, "observed_refuse")
-    list_url = reverse(LIST)
-
-    on_list = client_of(decider).get(list_url).content.decode()
-    page = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
-
-    assert f'href="{reverse(OBSERVATION, args=[tool.pk])}"' in on_list
-    assert page.status_code == 200
-    assert re.search(
-        rf'<a class="reststroke-tab" href="{list_url}" aria-current="page">History</a>',
-        page.content.decode(),
-    )
-
-
-def test_a_person_with_only_the_rule_right_sees_the_observation_page_and_no_call(
-    tool, known, settings
-):
-    settings.LANGUAGE_CODE = "en"
-    writer = rule_writer(tool)
-    other = reviewed_tool(server="docs", name="other")
-    observe(arrive(), "observed_ask")
-
-    on_list = client_of(writer).get(reverse(LIST))
-    page = client_of(writer).get(reverse(OBSERVATION, args=[tool.pk]))
-    html = page.content.decode()
-
-    assert on_list.status_code == page.status_code == 200
-    assert [row.name for row in on_list.context["rows"]] == ["docs/search"]
-    assert [row.url for row in on_list.context["rows"]] == [""]
-    assert 'aria-current="page">History</a>' in html
-    assert "/calls/" not in html
-    assert known.get_username() not in html
-    assert history_of(writer, tool).status_code == 404
-    assert (
-        client_of(writer).get(reverse(OBSERVATION, args=[other.pk])).status_code == 404
-    )
-    assert (
-        client_of(person("nobody"))
-        .get(reverse(OBSERVATION, args=[tool.pk]))
-        .status_code
-        == 404
-    )
-
-
-def test_the_observation_page_lists_the_codes_of_this_tool_only_with_the_status_now(
-    tool, known, decider, settings
-):
-    settings.LANGUAGE_CODE = "en"
-    other = reviewed_tool(server="docs", name="other")
-    first, second, third = arrive(), arrive(), arrive()
-    older = observe(first, "observed_accept", rule="3", version=2)
-    newer = observe(second, "observed_failed", rule="9", version=None)
-    waits = observe(arrive(), "observed_accept_waits", rule="4", version=1)
-    observe(third, "tool_to_review")
-    observe(arrive(), "observed_ask")
-    Call.objects.filter(pk=Call.objects.latest("pk").pk).update(tool=other)
-    Call.objects.filter(pk=first.pk).update(status=CallStatus.ACCEPTED)
-
-    page = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
-
-    assert [
-        (row.entry.pk, row.rule, row.given, row.entry.call.status)
-        for row in page.context["rows"]
-    ] == [
-        (
-            waits.pk,
-            "rule 4, version 1",
-            'An "accept" rule on trial matched, but the call would have waited for a person',
-            CallStatus.PENDING,
-        ),
-        (
-            newer.pk,
-            "rule 9",
-            "A rule on trial could not compare its argument",
-            CallStatus.PENDING,
-        ),
-        (
-            older.pk,
-            "rule 3, version 2",
-            "A rule on trial would have accepted the call",
-            CallStatus.ACCEPTED,
-        ),
-    ]
-    assert "accepted" in page.content.decode().lower()
-
-
-def test_the_observation_page_keeps_the_entries_of_a_deleted_rule_and_has_an_empty_state(
-    tool, known, decider, settings
-):
-    settings.LANGUAGE_CODE = "en"
-    empty = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
-    rule = rule_in_force(tool, Rule.Effect.ACCEPT)
-    number = rule.pk
-    observe(arrive(), "observed_accept", rule=str(rule.pk))
-    rule.delete()
-
-    page = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
-
-    assert "No rule on trial matched a call" in empty.content.decode()
-    assert [row.rule for row in page.context["rows"]] == [f"rule {number}, version 1"]
-
-
-def test_the_observation_page_has_one_hundred_rows_and_a_fixed_number_of_queries(
-    tool, known, decider
-):
-    def count():
-        client = client_of(decider)
-        with CaptureQueriesContext(connection) as queries:
-            client.get(reverse(OBSERVATION, args=[tool.pk]))
-        return len(queries)
-
-    call = arrive()
-    observe(call, "observed_ask")
-    one = count()
-    AuditEntry.objects.bulk_create(
-        AuditEntry(
-            call=call,
-            requester=call.requester,
-            reason_code="observed_ask",
-            rule=str(100 + index),
-            rule_version=1,
-            new_status=call.status,
-        )
-        for index in range(100)
-    )
-
-    page_one = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]))
-    page_two = client_of(decider).get(reverse(OBSERVATION, args=[tool.pk]), {"page": 2})
-
-    assert (len(page_one.context["rows"]), len(page_two.context["rows"])) == (100, 1)
-    assert count() == one
+    assert (count(LIST), count(reverse(HISTORY, args=[tool.pk]))) == one

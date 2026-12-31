@@ -1,0 +1,8 @@
+{% load i18n %}
+{# In place of the arguments of a call that has none left: they were emptied, or reststroke never kept them. #}
+{% if emptied_at %}
+<p class="reststroke-strong">{% blocktranslate with date=emptied_at|date:"DATETIME_FORMAT" %}Content emptied on {{ date }}.{% endblocktranslate %}</p>
+<p>{% translate "Empty here does not mean empty when it was sent. The decision and the history stay." %}</p>
+{% else %}
+<p>{% translate "reststroke did not keep the arguments." %}</p>
+{% endif %}

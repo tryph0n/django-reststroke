@@ -75,8 +75,8 @@ def test_a_person_sees_their_own_call_when_they_may_decide_it(
     Call.objects.filter(pk=call.pk).update(rights_class=rights)
 
     assert (call.pk in listed_pks(known)) is shown
-    page = client_of(known).get(url("decision", call))
-    assert (page.status_code == 200) is shown
+    page = client_of(known).get(url("decision", call)).content.decode()
+    assert (url("accept", call) in page) is shown
 
 
 def test_the_mark_is_on_a_call_above_the_rights_of_its_requester(known, tool, decider):

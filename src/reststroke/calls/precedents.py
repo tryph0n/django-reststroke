@@ -35,12 +35,12 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Cast
 
 from reststroke.models import Call, Decision, Rule, Tool
 from reststroke.rights import decidable_calls_of
 from reststroke.statuses import CallStatus
 from reststroke.utils.declaration import is_target
+from reststroke.utils.json_text import argument_json_text
 
 
 @dataclass(frozen=True)
@@ -277,7 +277,7 @@ class Precedents:
                 When(
                     tool=tool_id,
                     then=Func(
-                        *map(_json_text, arguments),
+                        *map(argument_json_text, arguments),
                         function="jsonb_build_array",
                         output_field=JSONField(),
                     ),
@@ -324,21 +324,12 @@ def _before(accepted: _Accepted | None, moment: datetime) -> bool:
     return accepted is not None and accepted.at < moment
 
 
-def _json_text(argument: str) -> Expression:
-    """Return the JSON text of an argument of the call, NULL when the call has none."""
-    # Not a key transform of Django: it reads a name of digits as an index.
-    found = Func(
-        F("arguments"),
-        Value(argument, TextField()),
-        function="jsonb_extract_path",
-        output_field=JSONField(),
-    )
-    return Cast(found, TextField())
-
-
 def _value_of(names: Mapping[int, str]) -> Expression:
     """Return the JSON text of the argument that ``names`` gives for the tool of the call."""
     return Case(
-        *(When(tool=tool_id, then=_json_text(name)) for tool_id, name in names.items()),
+        *(
+            When(tool=tool_id, then=argument_json_text(name))
+            for tool_id, name in names.items()
+        ),
         output_field=TextField(),
     )

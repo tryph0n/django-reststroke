@@ -8,6 +8,7 @@ from django.db import transaction
 from reststroke.models import Rule, RuleText, Tool, WaitingRuleText
 from reststroke.rights import can_write_proposed_rule, covers_proposals
 from reststroke.rules.new_rule import save_new_rule
+from reststroke.rules.proposal_address import find_proposal
 from reststroke.rules.proposals import read_proposals
 
 
@@ -21,7 +22,7 @@ class ProposalWrite(StrEnum):
 
 
 def write_rule_from_proposal(
-    person: AbstractUser, tool_id: int, effect: str, argument: str, value: str
+    person: AbstractUser, tool_id: int, token: str
 ) -> ProposalWrite:
     """Write a rule for every requester from a proposal, in observation mode.
 
@@ -30,7 +31,9 @@ def write_rule_from_proposal(
     function reads again what the page showed: the rights and the permission
     of the person (``can_write_proposed_rule()``), the highest level of the
     calls that the proposals read (``covers_proposals()``) and the proposals.
-    It writes nothing unless the exact proposal is still on the list. The
+    The proposal comes from the token of its address (``find_proposal()``), so
+    the value of the argument never comes back from the browser. It writes
+    nothing unless the exact proposal is still on the list. The
     lock stays while the proposals are computed, because the check that no rule
     holds the same text and the write must not be separated: two presses at the
     same time then write one rule. The rule and its waiting text are written
@@ -42,9 +45,8 @@ def write_rule_from_proposal(
     Args:
         person: The person who presses the button, and the author of the text.
         tool_id: The pk of the tool.
-        effect: The effect of the proposal.
-        argument: The argument name of the proposal, "" for every call.
-        value: The text of the argument, "" for every call.
+        token: The token of the address of the proposal
+            (``proposal_token()``).
 
     Returns:
         ``FORBIDDEN`` when the tool does not exist or the person lacks one of
@@ -60,19 +62,16 @@ def write_rule_from_proposal(
         read = read_proposals(tool)
         if not covers_proposals(person, tool, read.level):
             return ProposalWrite.ABOVE
-        if not any(
-            (proposal.effect, proposal.argument, proposal.value)
-            == (effect, argument, value)
-            for proposal in read.proposals
-        ):
+        proposal = find_proposal(tool_id, token, read)
+        if proposal is None:
             return ProposalWrite.GONE
         rule = Rule(tool=tool)
         waiting = WaitingRuleText(
             rule=rule,
             author=person,
-            effect=effect,
-            argument=argument,
-            value=value,
+            effect=proposal.effect,
+            argument=proposal.argument,
+            value=proposal.value,
             comparison=RuleText.Comparison.EXACT,
             mode=RuleText.Mode.OBSERVATION,
         )

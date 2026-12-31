@@ -155,8 +155,8 @@ Each right is one row for a tool and a group, except the right of an agent. Add 
 | Right | It lets | Notes |
 | --- | --- | --- |
 | {py:class}`~reststroke.models.CallRight` | The members of the group call the tool within their rights | The right to decide includes it |
-| {py:class}`~reststroke.models.DecisionRight` | The members decide the calls to the tool, up to the level of the right | In the inbox, the tab "History" also shows them the history of the calls to the tool and its rules on trial |
-| {py:class}`~reststroke.models.RuleRight` | The members write the rules on the tool | In the inbox, the tab "History" shows them only the rules on trial of the tool: no call, no requester |
+| {py:class}`~reststroke.models.DecisionRight` | The members decide the calls to the tool, up to the level of the right | In the inbox, the view "By tool" of "Follow-up" also shows them the calls to the tool, and gives a line for each of its rules on trial, with a link to its page |
+| {py:class}`~reststroke.models.RuleRight` | The members write the rules on the tool | In the inbox, the view "By tool" shows them the line of each rule on trial of the tool and its page, without the names of persons or the reasons |
 | {py:class}`~reststroke.models.OwnCallRight` | The members decide their own calls to the tool | With no row, a requester who may decide the calls decides their own. With a row, only these groups do |
 | {py:class}`~reststroke.models.AgentToolRight` | An "accept" rule passes the calls of an agent to the tool | One row for each agent and tool. Without it, the call waits for a person, and its audit entry cites the rule and says so |
 

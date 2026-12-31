@@ -11,7 +11,7 @@ from inbox_calls import accepted_by, forwarded_by_the_reader
 from inbox_helpers import arrive, url
 from requesters import make_known
 from rules import rule_in_force
-from tools import client_of, person, search_tool
+from tools import allow_decisions, client_of, person, search_tool
 
 from reststroke.calls.decisions import decide
 from reststroke.calls.outcomes import report_outcome
@@ -162,6 +162,18 @@ def test_a_call_above_the_level_of_the_person_now_shows_no_value_reason_or_link(
     assert "arguments-7f3a" not in page
     assert url("decision", call) not in page
     assert client_of(decider).get(url("decision", call)).status_code == 404
+
+
+def test_a_call_in_the_name_of_a_person_who_lost_its_right_still_opens(known, tool):
+    call = arrive()
+    Call.objects.filter(pk=call.pk).update(rights_class=Call.RightsClass.WITHIN)
+    allow_decisions(known, tool)
+    refuse(Call.objects.get(pk=call.pk), known)
+    rule_in_force(tool, Rule.Effect.ASK, level=1)
+
+    [row] = decided_today(known)
+
+    assert row.url == url("decision", call)
 
 
 def test_the_number_of_queries_does_not_grow_with_the_number_of_decisions(

@@ -1,0 +1,56 @@
+{% extends "reststroke/inbox/follow.html" %}
+{% load i18n reststroke_text %}
+{% block follow_body %}
+{% if what %}<p>{{ what|marked }}</p>{% endif %}
+{% block tool_links %}
+{% if trials %}
+<ul>
+  {% for line in trials %}<li>{% sentence line.sentence %} <a href="{{ line.url }}">{% sentence line.rule %}</a></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}
+{% block tool_proposals %}
+{% if proposals %}
+<p>{{ proposals.lead }}</p>
+<ul>
+  {% for link in proposals.links %}<li><a href="{{ link.url }}">{% sentence link.sentence %}</a></li>
+  {% endfor %}
+</ul>
+{% if proposals.page.paginator.num_pages > 1 %}
+<nav aria-label="{% translate "Pages of proposed rules" %}">{% for number in proposals.page.paginator.page_range %}{% if number == proposals.page.number %}<strong aria-current="page">{{ number }}</strong>{% else %}<a href="?{% if page.number > 1 %}page={{ page.number }}&amp;{% endif %}proposals_page={{ number }}">{{ number }}</a>{% endif %} {% endfor %}</nav>
+{% endif %}
+{% endif %}
+{% endblock %}
+{% if rows is not None %}
+{% if rows %}
+<table class="reststroke-list reststroke-follow" role="table" aria-labelledby="follow-title">
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader">{% translate "No." %}</th>
+      <th scope="col" role="columnheader">{% translate "Action" %}</th>
+      <th scope="col" role="columnheader">{% translate "Decision" %}</th>
+      <th scope="col" role="columnheader">{% translate "Tool" %}</th>
+      <th scope="col" role="columnheader">{% translate "Requester" %}</th>
+      <th scope="col" role="columnheader">{% translate "Date" %}</th>
+    </tr>
+  </thead>
+  <tbody role="rowgroup">
+    {% for row in rows %}
+    <tr role="row">
+      <td role="cell" class="reststroke-cell-number">{{ row.call.pk }}</td>
+      <th scope="row" role="rowheader" class="reststroke-cell-action">{% include "reststroke/inbox/_call_sight.html" with sight=row.sight only %}</th>
+      <td role="cell" class="reststroke-cell-decision">{% include "reststroke/inbox/_decision_cell.html" with row=row only %}</td>
+      <td role="cell" class="reststroke-cell-tool" data-label="{% translate "Tool:" %}">{{ row.status }} <span class="reststroke-by">{{ row.result }}</span></td>
+      <td role="cell" class="reststroke-cell-requester">{{ row.requester }}{% if row.agent %} <span class="reststroke-by">{% include "reststroke/inbox/_requester.html" with proof=row.proof agent=row.agent only %}</span>{% endif %}</td>
+      <td role="cell" class="reststroke-cell-date" data-label="{% translate "Date" %}">{{ row.call.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% include "reststroke/inbox/_pages.html" %}
+{% else %}
+<p>{% translate "No call to this tool yet." %}</p>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "reststroke/inbox/follow.html" %}
+{% load i18n reststroke_text %}
+{% block follow_body %}
+{% if rows %}
+<table class="reststroke-list reststroke-follow" role="table" aria-labelledby="follow-title">
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader">{% translate "No." %}</th>
+      <th scope="col" role="columnheader">{% translate "Action" %}</th>
+      <th scope="col" role="columnheader">{% translate "Decision" %}</th>
+      <th scope="col" role="columnheader">{% translate "Tool" %}</th>
+      <th scope="col" role="columnheader">{% translate "Requester" %}</th>
+      <th scope="col" role="columnheader">{% translate "Date" %}</th>
+    </tr>
+  </thead>
+  <tbody role="rowgroup">
+    {% for row in rows %}
+    <tr role="row">
+      <td role="cell" class="reststroke-cell-number">{{ row.call_id }}</td>
+      <th scope="row" role="rowheader" class="reststroke-cell-action">{% include "reststroke/inbox/_call_sight.html" with sight=row.sight only %}</th>
+      <td role="cell" class="reststroke-cell-decision"><b>{{ row.decision }}</b>{% include "reststroke/inbox/_reason.html" with row=row only %}</td>
+      <td role="cell" class="reststroke-cell-tool" data-label="{% translate "Tool:" %}">{% if row.failed %}<b>{{ row.status }}</b>{% else %}{{ row.status }}{% endif %} <span class="reststroke-by">{{ row.result }}</span></td>
+      <td role="cell" class="reststroke-cell-requester">{{ row.requester }} <span class="reststroke-by">{% include "reststroke/inbox/_requester.html" with proof=row.proof agent=row.agent only %}</span></td>
+      <td role="cell" class="reststroke-cell-date" data-label="{% translate "Date" %}">{{ row.decided_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% include "reststroke/inbox/_pages.html" %}
+{% else %}
+<p>{% translate "You have not decided any call yet." %}</p>
+{% endif %}
+{% endblock %}

@@ -122,7 +122,7 @@ reststroke cannot know these, so write them for your persons, as a short list:
 - how fast to answer a call;
 - whom to call in doubt or in an incident.
 
-Put the list in the message, or behind the link "Help" of the inbox: a template of your project overrides the block `help` of `reststroke/base.html` and puts your own link there ([Blocks of `reststroke/base.html`](../reference/public-api.md#blocks-of-reststrokebasehtml)). Start the block with `{{ block.super }}`: it keeps the link to the help page of reststroke, which says how to judge a call. Give your link another name than "Help".
+Put the list in the message, or behind a link in the inbox: a template of your project overrides the block `help` of `reststroke/base.html` and puts your own link there ([Blocks of `reststroke/base.html`](../reference/public-api.md#blocks-of-reststrokebasehtml)).
 
 Write your own list, not a copy of this page, because a copy goes false after an upgrade.
 

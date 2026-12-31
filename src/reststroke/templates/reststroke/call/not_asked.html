@@ -1,0 +1,6 @@
+{% load i18n %}
+{# For the requester of a call: whom to tell when they did not ask for it. "agent" and "contact" are names in their visible form. #}
+<section class="reststroke-not-mine">
+  <h2>{% translate "You did not ask for this?" %}</h2>
+  <p>{% if contact %}{% blocktranslate with group=contact %}Tell the group {{ group }}, contact of the agent {{ agent }}.{% endblocktranslate %}{% else %}{% blocktranslate %}Tell an administrator: the agent {{ agent }} has no contact.{% endblocktranslate %}{% endif %}{% if pending %} <span data-reststroke-hide="closed">{% translate "As long as the call waits, a person who decides it can still refuse it." %}</span>{% endif %}</p>
+</section>

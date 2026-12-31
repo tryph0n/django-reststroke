@@ -1,17 +1,17 @@
 # Decide calls in the inbox
 
-For a {term}`person who decides`: read a call, compare what the {term}`requester` asked with what the agent sends, then accept or refuse it. This page gives the steps, what a mark or a decision means, and what to do in each case. [The labels in French](#the-labels-in-french) are at the end of the page. To judge a call or to word a refusal, open the link "Help" of the inbox.
+For a {term}`person who decides`: read a call, compare what the {term}`requester` asked with what the agent sends, then accept or refuse it. This page gives the steps, what a mark or a decision means, and what to do in each case. When a call only carries your name, read [A call in your name](#a-call-in-your-name). [The labels in French](#the-labels-in-french) are at the end of the page.
 
 ## Before you start
 
-- A right to decide the calls to the tool. Who may decide which call is in [Give the rights](add-a-tool.md#6-give-the-rights).
+- A right to decide the calls to the tool. Who may decide which call is in [Give the rights](add-a-tool.md#6-give-the-rights). You need no right to read a call in your name.
 - If a page that this guide names does not show for you, you lack its right.
 
 ## 1. Open the list of the calls to decide
 
 Sign in and open the {term}`inbox` at the prefix that your host chose (for example `/inbox/`; see [Install in your project](../getting-started/install.md), step 3).
 
-The tab "To decide" shows the number of calls that wait for you, for example "To decide (3)". A person who may decide no tool does not see it, and is sent to "Calls in my name".
+The tab "To decide" shows the number of calls that wait for you, for example "To decide (3)". A person who may decide no tool does not see it, and is sent to the page "Follow-up", on "In my name". If you need "To decide" and do not see it, ask an administrator for the right to decide.
 
 The list is one table of the calls that you may decide, with one row for each call:
 
@@ -34,11 +34,11 @@ A call can need several approvals, because its tool or a rule asks for them ({te
 
 The list shows the calls as they were when the page loaded.
 
-When no call waits for you, the page says "All done." and shows "Your decisions today": each call that you decided since midnight, with your decision and what the tool did, for example "Succeeded", "Not gone out yet" or "Nothing went out". The table does not show before your first decision of the day. A call that you may no longer decide shows only the exact name of its tool, your decision and what the tool did, with no value and no link. "Change my messages" opens the tab "Notifications" ([The other tabs](#8-the-other-tabs)).
+When no call waits for you, the page says "All done." and shows "Your decisions today": each call that you decided since midnight, with your decision and what the tool did, for example "Succeeded", "Not gone out yet" or "Nothing went out". The table does not show before your first decision of the day. A call that you may no longer decide, and that is not in your name, shows only the exact name of its tool, your decision and what the tool did, with no value and no link. "Change my messages" opens the tab "Notifications" ([The other tabs](#8-the-other-tabs)).
 
 ## 2. Read the call
 
-Open a call with its action. The {term}`decision page` shows, from the top, the tool, the requester and the agent, the exact arguments of the call, the reason why it waits and your decision. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The line under the words of the agent says if the requester is "named by the agent", or gives "Verified sign-in of ...". Next to the deadline, the link "Skip" leaves the call without a decision ([step 6](#6-go-on-with-the-next-call)).
+Open a call with its action. The {term}`decision page` shows, from the top, the tool, the requester and the agent, the exact arguments of the call, the reason why it waits and your decision. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. Be careful when the agent says that the call is urgent, or that somebody already agreed: the agent wrote it, and nobody checked it. The line under the words of the agent says if the requester is "named by the agent", or gives "Verified sign-in of ...". Next to the deadline, the link "Skip" leaves the call without a decision ([step 6](#6-go-on-with-the-next-call)).
 
 - **Marks** under the tool name, when they apply: "May send data out", "Above the rights of the requester" and "Outside the tool list of the agent" ([The marks of a call](#the-marks-of-a-call)).
 - **The tool**: the sentence that says what the tool does ("Description written by an administrator"), next to the exact name of the tool, or the line "Nobody described what this tool does: an administrator can." It is the sentence of today, also for a call that is already decided.
@@ -54,10 +54,21 @@ The arguments are the exact call that goes out: a decision carries the {term}`fi
 
 A value is long when it has 12 lines or more, or more than 480 characters, as the page shows it. The page shows each long value to its end, tells its size ("12 lines, all shown", "481 characters, all shown") and ends it with "End of ..." so that you know that nothing is cut. A long main argument comes first among the long values. On a narrow screen, a reminder just before the buttons gives the request, the main argument when it is not long, and the size of each long value. The decision always comes after the last value.
 
+### Check the call itself
+
+The request and the call can agree and both be wrong, because the agent sent both. When a mistake would do harm, check in your own tools before you accept.
+
+Be careful when:
+
+- the call has a recipient, a quantity or a content that the request does not name;
+- the agent sends a refused call again without a correction.
+
+In doubt, ask the requester, the contact group of the agent (in "Details of the call") or an administrator.
+
 ## 3. Accept or refuse
 
 :::{warning}
-The requester reads the {term}`details` of your refusal in "Calls in my name", with your name. Each person who can open the call reads them too. Write nothing in the details that you want to keep from these persons. The agent gets only the reason.
+The requester reads the {term}`details` of your refusal in "In my name" and on the page of the call, with your name. Each person who can open the call reads them too. Write nothing in the details that you want to keep from these persons. The agent gets only the reason.
 :::
 
 The block "You decide" comes after the values. While the call waits, the top of the page shows the {term}`deadline`. A call that is not accepted by its deadline expires and does not go to its tool, also when it has only a part of its approvals.
@@ -75,7 +86,7 @@ To refuse, press "Refuse": the reasons open, one button each. One click on a rea
 | "Asked for, but not allowed here" | The requester wants it, and a rule of your organisation forbids it. | Optional |
 | "Other (give details)" | None of the others is true. | Needed |
 
-Write the details before you press the reason. The agent gets [the code of the reason](../reference/reason-codes.md#a-person-decides-a-call) and nothing else: not the details, and not the name of the wrong argument. The requester reads both, so say there what a correct value is.
+Write the details before you press the reason. The agent gets [the code of the reason](../reference/reason-codes.md#a-person-decides-a-call) and nothing else: not the details, and not the name of the wrong argument. The requester reads both, so say in the details what you would accept, for example the correct value.
 
 A refusal that lacks its reason or its details is not sent. The page comes back with your text, one line at the top that says what is missing, and a link "Correct it" to the place. The key Enter in the details sends no reason, so it only asks for one. When the call waits no more, or its content changed, the line says that and nothing else.
 
@@ -122,7 +133,8 @@ In the first three cases below, the page has no accept button, and says why. Onl
 | You already accepted it, and it waits for other persons: the page says "You accepted" | If you change your mind, open "Change your mind and refuse". The admin page of the call also shows only the refusal link |
 | The call no longer waits: another person decided it, or it expired | Read how it ended ([step 4](#4-after-the-decision)). The page has no form |
 | The decision came without its fingerprint | Open the call again, then decide |
-| You may not decide the call | The page answers as one that does not exist (404), so it does not show that the call exists. Ask for the right ([Give the rights](add-a-tool.md#6-give-the-rights)) |
+| You may not decide the call, and it is in your name | The page has no decision: you only read the call ([A call in your name](#a-call-in-your-name)) |
+| You may not decide the call, and it is not in your name | The page answers as one that does not exist (404), so it does not show that the call exists. Ask for the right ([Give the rights](add-a-tool.md#6-give-the-rights)) |
 
 ## 4. After the decision
 
@@ -143,7 +155,7 @@ The step of the decision says who decided, and when:
 
 - A person: each person who accepted, or the person who refused, with the reason and its details. The page says what the agent got: the reason alone, or also the text for a refusal from a version that sent it.
 - A rule: its number and its version.
-- Nobody: "by reststroke", when a check of reststroke refused the call on arrival or while it waited. The page then shows the label of the {term}`reason code`, not a text that a person wrote.
+- Nobody: "by reststroke", when a check of reststroke refused the call on arrival or while it waited. The page then shows the label of the {term}`reason code` that the agent gets, not a text that a person wrote.
 
 The times of the departure and of the result come from the audit. A call whose audit entries were [purged](scheduled-jobs.md#purge_audit) keeps its steps without them.
 
@@ -189,11 +201,49 @@ The agent stops at once. All its open calls are refused for good, also the calls
 
 ## 8. The other tabs
 
-- "Decided": the calls that you decided, with their decision and the result of the tool. A person who may decide no tool does not see the tab. A call that you may no longer decide (you lost the right, or a rule raised its level above it) still shows here, but its link answers as if the call did not exist. An accepted call refused before its forward shows the decision "Refused".
-- "History": the calls to each tool that you decide, and the {term}`rules on trial <rule on trial>` of each tool whose calls you decide or whose rules you write ([Give the rights](add-a-tool.md#6-give-the-rights)). If you also write the rules of a tool, you see its {term}`proposed rules <proposed rule>`. A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
-- "Calls in my name": the calls that name you as the requester. If you did not ask for one, tell the contact group of its agent, or an administrator if it has none. You cannot cancel a call here: a person who may decide it can refuse it. Under the refusal of a person, the list says to ask the agent to make the call again after a mistake. When a value was wrong, tell the agent which one: it does not know it.
+- "Follow-up" is one page with a menu of views. The menu of views shows the number of calls that you decided and the number that name you.
+- "Decided by me": the calls that you decided, with your decision, the status of the call now and what the tool did. So a call that reststroke refused after your acceptance shows "Accepted", then "Refused" and "Nothing went out". A person who may decide no tool does not see the view.
+  - A call that you may no longer decide (for example, a rule raised its level above your right) still shows here, but with no link, no value and no details. Its old link answers as if the call did not exist.
+  - If that call is in your name, you keep the link, the value and the details. If you are staff who may view the calls in the admin, you keep the value and the details.
+- "By tool": the tools that you decide or whose rules you write. Open a tool to read its calls, newest first. The page of a tool also gives one line for each {term}`rule on trial <rule on trial>` of the tool, with a first count in a sentence, then the rule as a sentence, which is the link to its page ([The page of a rule on trial](#the-page-of-a-rule-on-trial)), and, if you also write its rules, one link for each of its {term}`proposed rules <proposed rule>`, with the rule as a sentence ([Give the rights](add-a-tool.md#6-give-the-rights)). A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
+- "In my name": the calls that name you as the requester. Open one to read it ([A call in your name](#a-call-in-your-name)). You cannot cancel a call here: a person who may decide it can refuse it. Under the refusal of a person, the list says to ask the agent to make the call again after a mistake. When a value was wrong, tell the agent which one: it does not know it.
+- "Decisions by person": a view of "Follow-up" that shows only when your host turns it on ([Settings](../reference/settings.md#reststroke_decision_counts)) and you may read the counts of a team.
 - "Notifications": choose the events for which you want a message and press "Save the choice". Your host sends the messages, and only for the events that it set up. The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
-- "Decision counts": shows only when your host turns it on ([Settings](../reference/settings.md#reststroke_decision_counts)) and you may read the counts of a team.
+
+## The page of a rule on trial
+
+A {term}`rule on trial <rule on trial>` decides no call: reststroke notes what it would have answered. Open its page from the page of its tool in "Follow-up", "By tool". It shows when the rule is on trial, the rule as one sentence, the counts in sentences, and a table with the number of each call, its arrival, what the rule alone would have done and what happened. The calls that a person decided the other way come first.
+
+- A person who only decides the tool reads the calls that they may open, with the same rights as on the page of the tool. A person who writes the rules sees each call of the rule. A call that they may not open has no link, and shows who decided and the reason only if they also decide the tool.
+- When reststroke cannot check fast enough which calls you may open, the page and the line of the rule on the page of the tool give no number, and the page says that it looked only at the newest 5,000 calls to the tool during the trial, not 5,000 matches.
+- A trial that ended, by a new version, the removal of the rule or its end date, shows "On trial from ... to ..." (the end date counts as the last day) and no longer says that a person can make the rule active. When the end is not known, or the trial never began, the page says "This trial has ended.". A trial that has not begun shows "On trial from ...", with the start date of the rule.
+- The total of a personal rule counts the calls of every person to the tool. The page does not name the person.
+- The page still answers after the rule is deleted. A person with neither right gets the page "not found". The old address "history/.../observation/" leads to the page of the tool.
+
+## A call in your name
+
+When an agent makes a call in your name, you can open it from "Follow-up", "In my name". You need no right for it, and the {term}`sensitivity level` of the call does not matter. If you may also decide the call, its page is the one of [step 2](#2-read-the-call). Else you only read it.
+
+| The page shows | The page does not show |
+| --- | --- |
+| The tool, the agent and the message that it passes on in your name | The reason that the agent gives, the text that it quotes, its other calls and their refusals |
+| The exact arguments | Why the call waits, its level, the texts "To check", the facts "Noted by reststroke" and the field "To accept, copy ..." |
+| Who decided and when, with the reason and the details of a refusal. A rule shows as "a rule" | The number of the rule, who may decide, and the approvals given while the call waits |
+| Whether the tool succeeded, failed or gave no known result | What the tool returned: reststroke does not keep it |
+
+While the call waits, the page follows it: a notice says when a person decides it, when it expires or when its content changes. Load the page again to read the decision.
+
+### You did not ask for this
+
+The agent can name you in a call that you did not ask for. The part "You did not ask for this?" of the page says whom to tell: the contact group of the agent, or an administrator when the agent has none.
+
+You cannot refuse the call yourself, unless you may decide it. As long as it waits, a person who decides it can still refuse it, so tell the contact group or the administrator early.
+
+### A refusal by reststroke
+
+When a check of reststroke refused the call, the page gives the reason that the agent gets. Some of these reasons tell that a person lost a right, or has none at this sensitivity level. They never give the number of the level.
+
+You read such a reason only when the list of the agent names each person whom it is about. Else the page says "Not allowed, see the audit", and an administrator can read the reason there ([The refusal codes about a person](../explanation/security-model.md#the-refusal-codes-about-a-person)).
 
 ## The same call in the admin
 
@@ -230,8 +280,6 @@ The inbox shows these labels in French when the language of the person is French
 
 ```{french-labels}
 To decide
-Calls in my name
-Help
 All
 No kind
 Start with the most urgent
@@ -312,9 +360,14 @@ Next call
 Stop the agent
 Stop the agent %(agent)s
 Back to the call
-Decided
-History
+Follow-up
+Decided by me
+In my name
+By tool
+Decisions by person
+Rule on trial
 Notifications
 Save the choice
-Decision counts
+You did not ask for this?
+Not allowed, see the audit
 ```

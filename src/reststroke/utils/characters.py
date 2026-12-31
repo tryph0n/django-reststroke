@@ -130,3 +130,12 @@ def show_lines(text: str) -> list[str]:
         One string for each line, with no line feed in it.
     """
     return [show_hidden(line) for line in text.split("\n")]
+
+
+def show_text(text: str) -> str:
+    """Return ``text`` with each hidden character as a visible escape.
+
+    A line feed stays a line feed, so a page can show it as a line break
+    (``show_lines()``).
+    """
+    return "\n".join(show_lines(text))

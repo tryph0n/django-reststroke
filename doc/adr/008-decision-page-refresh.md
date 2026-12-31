@@ -29,11 +29,13 @@ The page must show the change by itself, within about 2 s, because a person wait
 - The answer is JSON: the `status`; three texts, `label` for the top of the page, `short` for the place of the decision and `notice` for what changed; the `decisions` still possible; and the flags `content_changed`, `closed` and `final`. An empty text leaves what the page shows.
 - The server holds every rule and every text, in `reststroke.pages.refresh`. The script only puts the texts in their places, turns buttons off, and shows or hides elements. Each element of the page names what it follows, so the script knows no page.
 - The same persons as for the page can read the state, with a GET that only reads the database.
+- The address gives two answers. A person who may decide the call gets the one above. A {term}`requester` who may not decide it gets an answer made for their page: it offers no decision, tells nothing of the approvals, and says "a rule" with no number.
 
 Why:
 
 - The rules are tested and translated with the rest of the package.
 - The script stays small enough to read in one minute.
+- The answer for the requester names each value that it gives. So a value added to the answer for a person who decides does not reach a requester.
 - With htmx, the login page of an ended session would show inside the {term}`decision page`. To ask nothing when hidden, htmx needs code from a string, or a script of the package.
 
 ### The four conditions of ADR-006
@@ -72,18 +74,20 @@ Why:
 ### What the page tells, and what it never takes
 
 - The state URL carries what the page showed: the {term}`fingerprint`, the approvals, and what it said of the acceptance. The answer tells only what changed since then.
+- The state URL of the page of a requester carries a mark of the content that this page shows, and nothing of the approvals.
 - The answer never holds a new fingerprint. When the content of the call changed, the page loses its two decisions and asks the person to read the call again.
 - A page with a refusal form offers the new content as a button of that form, so the typed details come back with it. The button decides nothing.
 
 Why:
 
 - A page that took the new fingerprint could send a decision on a content that nobody read.
+- The fingerprint also covers the justification and the quoted text, which the requester does not read. With it, the requester could check a guess of these texts.
 
 ### When the script asks, and when it stops
 
 - A hidden page asks nothing. When it shows again, it asks at once, also after a stop: the person may have signed in again in another tab.
 - After a server error, a network error or 10 s with no answer, the script asks again 2 s later.
-- After a redirect (the session ended) or a refusal (a lost right, a call that is gone, a 429), it stops with no word.
+- After a redirect (the session ended) or a refusal (a person who may no longer open the call, a call that is gone, a 429), it stops with no word.
 - On a final status (forwarded, refused or expired), it stops for good. The page of a call that does not wait loads no script.
 
 Why:
@@ -116,8 +120,8 @@ htmx is worth a new look when several pages must swap parts of their content: th
 ## Evidence
 
 :::{dropdown} The code, the tests, the runs and the sources
-- Code: `src/reststroke/static/reststroke/refresh.js`, `refresh.html` and `notice.html` in `src/reststroke/templates/reststroke/`, `src/reststroke/pages/refresh.py` (`state_url()`, `refresh_answer()`), `decision_state()` in `src/reststroke/pages/inbox.py` and `CallAdmin.state_view()` in `src/reststroke/admin/calls.py`.
-- Tests: `tests/test_decision_refresh.py` and `tests/test_decision_typed_reason.py` (the state URL, its answer and the typed reason), `tests/test_admin_sign_in_bound.py` (the state URL of the admin), and `tests/test_inbox_base.py`: `test_no_template_holds_what_a_strict_csp_blocks` allows the one script element, in `reststroke/refresh.html`, and fails on any other, and `test_the_script_writes_no_markup_no_style_and_runs_no_code_from_a_string` reads the script.
+- Code: `src/reststroke/static/reststroke/refresh.js`, `refresh.html` and `notice.html` in `src/reststroke/templates/reststroke/`, `src/reststroke/pages/refresh.py` (`state_url()` and `refresh_answer()`; `requester_state_url()` and `requester_answer()` for the requester), `decision_state()` in `src/reststroke/pages/inbox.py` and `CallAdmin.state_view()` in `src/reststroke/admin/calls.py`.
+- Tests: `tests/test_decision_refresh.py` and `tests/test_decision_typed_reason.py` (the state URL, its answer and the typed reason), `tests/test_requester_page.py` (the answer for the requester), `tests/test_admin_sign_in_bound.py` (the state URL of the admin), and `tests/test_inbox_base.py`: `test_no_template_holds_what_a_strict_csp_blocks` allows the one script element, in `reststroke/refresh.html`, and fails on any other, and `test_the_script_writes_no_markup_no_style_and_runs_no_code_from_a_string` reads the script.
 - Runs: the script and the layout were checked with a browser, under the policy of the demo.
 - Sources: [web.dev, Cumulative Layout Shift](https://web.dev/articles/cls); [WCAG 2.2, technique ARIA22](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22); [htmx, documentation](https://htmx.org/docs/).
 :::

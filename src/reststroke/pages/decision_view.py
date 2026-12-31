@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import NamedTuple
 
 from django.contrib.auth.models import AbstractUser
-from django.db.models import Prefetch, Q, prefetch_related_objects
+from django.db.models import Q, prefetch_related_objects
 from django.utils import formats, timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -16,10 +16,15 @@ from reststroke.calls.argument_text import (
     names_in_order,
 )
 from reststroke.calls.arrivals import refusals_of
-from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
+from reststroke.calls.decisions import (
+    FINGERPRINT_MISMATCH,
+    closing_decision,
+    decisions_with_persons,
+    is_approval,
+)
 from reststroke.calls.precedents import Precedents
 from reststroke.calls.value_copy import ValueToCopy, value_to_copy
-from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
+from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule, Tool
 from reststroke.pages.call_facts import Fact, FactContext, facts_of
 from reststroke.pages.long_values import (
     LARGE_MAIN_CHARACTERS,
@@ -42,7 +47,7 @@ from reststroke.rules.evaluation import (
 )
 from reststroke.rules.in_force import requirements_now, rules_in_force
 from reststroke.statuses import CallStatus
-from reststroke.utils.characters import show_hidden, show_lines
+from reststroke.utils.characters import show_hidden, show_text
 from reststroke.utils.declaration import declaration_errors, target_arguments
 
 EARLIER_CALLS_SHOWN = 20
@@ -159,8 +164,35 @@ class ArgumentRow(NamedTuple):
         return bool(self.size)
 
 
+class ArgumentRows:
+    """The parts in which a page shows the arguments of a call.
+
+    Attributes:
+        argument_rows: One row for each argument (``call_argument_rows()``).
+    """
+
+    argument_rows: list[ArgumentRow]
+
+    @property
+    def main_row(self) -> ArgumentRow | None:
+        """The row of the main argument, or None when the call has none."""
+        return next((row for row in self.argument_rows if row.is_main), None)
+
+    @property
+    def short_rows(self) -> list[ArgumentRow]:
+        """The rows that are neither the main argument nor long, in their order."""
+        return [
+            row for row in self.argument_rows if not row.is_main and not row.is_long
+        ]
+
+    @property
+    def long_rows(self) -> list[ArgumentRow]:
+        """The long rows in their order: the main argument first when it is long."""
+        return [row for row in self.argument_rows if row.is_long]
+
+
 @dataclass(frozen=True)
-class DecisionView:
+class DecisionView(ArgumentRows):
     """The content of the decision view of one call.
 
     It holds plain values only, so that any page can render it with the
@@ -269,23 +301,6 @@ class DecisionView:
     value_to_copy: ValueToCopy
 
     @property
-    def main_row(self) -> ArgumentRow | None:
-        """The row of the main argument, or None when the call has none."""
-        return next((row for row in self.argument_rows if row.is_main), None)
-
-    @property
-    def short_rows(self) -> list[ArgumentRow]:
-        """The rows that are neither the main argument nor long, in their order."""
-        return [
-            row for row in self.argument_rows if not row.is_main and not row.is_long
-        ]
-
-    @property
-    def long_rows(self) -> list[ArgumentRow]:
-        """The long rows in their order: the main argument first when it is long."""
-        return [row for row in self.argument_rows if row.is_long]
-
-    @property
     def has_long_value(self) -> bool:
         """Whether a value of the call is long, so the page reminds before the decision."""
         return bool(self.long_rows)
@@ -362,14 +377,6 @@ def above_rights_mark(call: Call) -> str:
     return ""
 
 
-def _shown(text: str) -> str:
-    """Return the text with each hidden character as a visible escape.
-
-    A line feed stays a line feed, so the page shows it as a line break.
-    """
-    return "\n".join(show_lines(text))
-
-
 def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
     """Return the label and the text of each field that the agent did not write.
 
@@ -383,7 +390,8 @@ def _fingerprint_rows(call: Call) -> list[tuple[str, str]]:
         ("deadline", time_text(call.deadline)),
     )
     return [
-        (Call._meta.get_field(name).verbose_name, _shown(text)) for name, text in values
+        (Call._meta.get_field(name).verbose_name, show_text(text))
+        for name, text in values
     ]
 
 
@@ -416,11 +424,11 @@ def argument_rows(arguments: dict | None, main_argument: str = "") -> list[Argum
         return []
     rows = []
     for key in names_in_order(arguments, main_argument):
-        text = _shown(argument_text(arguments[key]))
+        text = show_text(argument_text(arguments[key]))
         is_main = bool(main_argument) and key == main_argument
         rows.append(
             ArgumentRow(
-                _shown(key),
+                show_text(key),
                 text,
                 is_main,
                 size_text(text),
@@ -428,6 +436,20 @@ def argument_rows(arguments: dict | None, main_argument: str = "") -> list[Argum
             )
         )
     return rows
+
+
+def call_argument_rows(call: Call) -> list[ArgumentRow]:
+    """Return the rows of the arguments of a call, the main argument of its tool first.
+
+    Args:
+        call: The call, with its ``tool`` readable.
+    """
+    return argument_rows(call.arguments, main_argument_of(call))
+
+
+def call_name(call: Call) -> str:
+    """Return the server and the tool of a call as ``server/tool``."""
+    return f"{show_text(call.server_name)}/{show_text(call.tool_name)}"
 
 
 class ListedValue(NamedTuple):
@@ -493,15 +515,15 @@ def _identity_rows(call: Call) -> list[tuple[str, str]]:
         (Call._meta.get_field("agent").verbose_name, show_hidden(call.agent.name)),
         (
             Call._meta.get_field("session").verbose_name,
-            _shown(call.session.reference),
+            show_text(call.session.reference),
         ),
         (
             Call._meta.get_field("origin_reference").verbose_name,
-            _shown(call.origin_reference),
+            show_text(call.origin_reference),
         ),
         (
             Call._meta.get_field("kind").verbose_name,
-            _shown(call.kind.name) if call.kind else _("No kind"),
+            show_text(call.kind.name) if call.kind else _("No kind"),
         ),
     ]
 
@@ -560,41 +582,6 @@ def _earlier_refusals(call: Call, reader: AbstractUser) -> list[tuple[str, str]]
         )
         for code, moment, earlier in refusals
     ]
-
-
-_CLOSING_OUTCOME = {
-    CallStatus.ACCEPTED: Decision.Outcome.ACCEPTED,
-    CallStatus.FORWARDED: Decision.Outcome.ACCEPTED,
-    CallStatus.REFUSED: Decision.Outcome.REFUSED,
-}
-
-
-def decisions_with_persons() -> Prefetch:
-    """Return the prefetch of the decisions of calls, each with who decided.
-
-    With it, ``closing_decision()`` and ``deciders_text()`` make no query.
-    """
-    return Prefetch("decisions", Decision.objects.select_related("decided_by"))
-
-
-def closing_decision(call: Call) -> Decision | None:
-    """Return the decision that gave the status of the call, or None.
-
-    It is the last decision of the call when its outcome gave the status: an
-    acceptance for an accepted or forwarded call, a refusal for a refused call.
-    A pending or expired call has none. Nor has a call refused at arrival or
-    before the forward, which no rule and no person decided: an accepted call
-    that changes waits again and keeps its acceptance, so the last decision of
-    such a call can be an acceptance that did not close it.
-
-    Args:
-        call: The call, with its ``decisions`` readable.
-    """
-    decisions = list(call.decisions.all())
-    last = decisions[-1] if decisions else None
-    if last is not None and last.outcome == _CLOSING_OUTCOME.get(call.status):
-        return last
-    return None
 
 
 def outcome_text(call: Call) -> str:
@@ -694,7 +681,9 @@ def rule_text(rule: str, version: int | None) -> str:
     }
 
 
-def decided_by_text(decision: Decision, user: AbstractUser | None) -> str:
+def decided_by_text(
+    decision: Decision, user: AbstractUser | None, *, names_rule: bool = True
+) -> str:
     """Return who made the decision: the user name, or the rule with its version.
 
     A rule shows as "rule N, version V" with the version stored on the
@@ -704,8 +693,12 @@ def decided_by_text(decision: Decision, user: AbstractUser | None) -> str:
         decision: The decision, with ``decided_by`` readable.
         user: The reader, whose own name is followed by "(you)"; None for the
             plain user name.
+        names_rule: False for a requester who may not decide the call: they read
+            "a rule", because the rule tells which calls pass.
     """
     if decision.decided_by_id is None:
+        if not names_rule:
+            return gettext("a rule")
         return rule_text(decision.rule, decision.rule_version)
     name = show_hidden(decision.decided_by.get_username())
     if user is not None and decision.decided_by_id == user.pk:
@@ -726,7 +719,19 @@ def _agent_tools(call: Call) -> tuple[list[str], bool]:
     outside = call.tool_id is not None and all(
         tool.pk != call.tool_id for tool in tools
     )
-    return [_shown(name) for name in names], outside
+    return [show_text(name) for name in names], outside
+
+
+def tool_sentence(tool: Tool) -> str:
+    """Return what the tool does, as an administrator wrote it, or "" when none.
+
+    Each hidden character shows as a visible escape and the final full stop goes,
+    so that a list reads it as a phrase.
+
+    Args:
+        tool: The tool.
+    """
+    return show_text(tool.what_it_does).removesuffix(".") if tool.what_it_does else ""
 
 
 def call_sentence(call: Call) -> str:
@@ -739,8 +744,8 @@ def call_sentence(call: Call) -> str:
         call: The call, with its ``tool`` readable.
     """
     if call.tool and call.tool.what_it_does:
-        return _shown(call.tool.what_it_does).removesuffix(".")
-    return f"{_shown(call.server_name)}/{_shown(call.tool_name)}"
+        return tool_sentence(call.tool)
+    return call_name(call)
 
 
 def level_text(level: int, rule: str, version: int | None) -> str:
@@ -799,7 +804,7 @@ def _deciding_groups(call: Call, rules: Sequence[Rule]) -> list[str]:
     if call.tool_id is None:
         return []
     names = covering_rights(call, rules).values_list("group__name", flat=True)
-    return [_shown(name) for name in sorted(names)]
+    return [show_text(name) for name in sorted(names)]
 
 
 def _session_calls(
@@ -850,7 +855,7 @@ def _session_calls(
                 requester=(
                     ""
                     if other.requester_id == call.requester_id
-                    else _shown(other.requester.get_username())
+                    else show_text(other.requester.get_username())
                 ),
                 refused=other.status == CallStatus.REFUSED,
                 hour=hour_text(other.created_at, call.created_at),
@@ -966,21 +971,21 @@ def build_decision_view(
         above_rights=above_rights_mark(call),
         identity_rows=_identity_rows(call),
         rows=_fingerprint_rows(call),
-        requester_message=_shown(call.requester_message),
-        call_name=f"{_shown(call.server_name)}/{_shown(call.tool_name)}",
-        justification=_shown(call.justification),
-        evidence=_shown(call.evidence),
-        argument_rows=argument_rows(call.arguments, main_argument_of(call)),
-        arguments=_shown(
+        requester_message=show_text(call.requester_message),
+        call_name=call_name(call),
+        justification=show_text(call.justification),
+        evidence=show_text(call.evidence),
+        argument_rows=call_argument_rows(call),
+        arguments=show_text(
             json.dumps(call.arguments, ensure_ascii=False, indent=2, sort_keys=True)
         ),
         earlier_calls=earlier_calls,
         more_earlier_calls=more_earlier_calls,
-        agent_purpose=_shown(call.agent.purpose),
-        agent_contact=_shown(contact.name) if contact else "",
-        tool_what_to_check=_shown(call.tool.what_to_check) if call.tool else "",
-        tool_what_it_does=_shown(call.tool.what_it_does) if call.tool else "",
-        kind_what_to_check=_shown(call.kind.what_to_check) if call.kind else "",
+        agent_purpose=show_text(call.agent.purpose),
+        agent_contact=show_text(contact.name) if contact else "",
+        tool_what_to_check=show_text(call.tool.what_to_check) if call.tool else "",
+        tool_what_it_does=show_text(call.tool.what_it_does) if call.tool else "",
+        kind_what_to_check=show_text(call.kind.what_to_check) if call.kind else "",
         agent_tools=agent_tools,
         tool_outside_list=tool_outside_list,
         tool_removed=call.tool_id is None,

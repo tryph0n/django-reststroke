@@ -14,8 +14,12 @@ from reststroke.pages.inbox import ROWS_PER_PAGE
 pytestmark = pytest.mark.django_db
 
 NAMES = {
-    "en": {"tabs": "Inbox", "path": "Breadcrumb", "pages": "Pages"},
-    "fr": {"tabs": "Boîte de réception", "path": "Fil d’Ariane", "pages": "Pages"},
+    "en": {"tabs": "Inbox", "path": "Breadcrumb", "pages": "Result pages"},
+    "fr": {
+        "tabs": "Boîte de réception",
+        "path": "Fil d’Ariane",
+        "pages": "Pages de résultats",
+    },
 }
 
 

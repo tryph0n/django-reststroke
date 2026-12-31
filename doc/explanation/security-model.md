@@ -59,8 +59,9 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 | No running total | Each call is read alone: an amount split under a threshold passes at the lower level. |
 | One argument for each rule | A rule reads one top-level argument, so none reads an amount with its currency. |
 | Sign and unit | "At least 1000" matches neither -5000 nor 10 in a tool that counts in thousands. |
-| Earlier calls | The tool history and the decision view show a call above the reader's level: its time, decision, requester, decider and reason, not its arguments nor the details that a person wrote with a refusal. |
-| Rules | "Rules on trial" and the History tell which rule a call above the reader's level matched. An "ask" rule can then tell one argument's value. |
+| Earlier calls | The page of the tool in "By tool" and the decision view show a call above the reader's level: its time, decision, requester, decider and reason, not its arguments nor the details that a person wrote with a refusal. Its requester and active staff who may view the calls can read both. |
+| Call in the name of the reader | Its page opens for its requester at every level, read only, with the message, the exact arguments, the decision and the result. It does not give the level, nor what set it. |
+| Rules | The page of the tool tells which rule decided a call above the reader's level, so the rule can tell one argument's value. The page of a rule on trial tells a person who only decides nothing of such a call. A person who writes the rules of the tool reads there its number, its arrival, what the rule alone would have done and what happened, with no link. They read who decided and the reason only if they also decide the tool. |
 | Admin | The admin pages of the calls ignore the level: active staff who may view or change calls see each call and its arguments. |
 | {term}`Own calls <own call>` | A requester may decide their own call at each level of their right, unless it is above their rights or the tool reserves own calls. |
 | Call that a rule accepted | It is {term}`forwarded <forward>` even if a rule that gives it a level is activated before the forward: no right of a person is compared. |
@@ -70,17 +71,30 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 **Host.** It chooses the sign and the unit of each bound. No rule reserves own calls above a value: the host reserves all own calls of the tool ({py:class}`~reststroke.models.OwnCallRight`), or asks for more approvals.
 
 :::{dropdown} What a person learns of a call above their level
-- The history of the tool and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the {term}`status <status of a call>`, who decided and the reason.
-- The details that a person wrote with a refusal need the right to open that call: a right to decide that covers its level now, the place of its requester, or the right of active staff to view the calls in the admin. The person who wrote them also reads them in "Decided", even after losing that right. In their place, another person reads "Only the persons who can open this call read the details.", with or without details. A refusal by a rule has no details.
-- The history also shows the requester. So does the section on the earlier calls, when the requester differs from that of the open call. The decision page of the hidden call answers "not found".
-- The page of the proposed rules groups the arguments of the decided calls, so a missing proposal can tell that a hidden call differs. It shows proposals only to a superuser, or to a person who may write the rules and decide the highest level of those calls. Another person with both rights reads one sentence.
-- The page "Rules on trial" of a tool lists each call that a {term}`rule on trial` matched, with its number, the rule and the level. The History names the rule that decided a call, so the reader learns that the call matched its argument test.
+- The page of a tool in "By tool" and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the {term}`status <status of a call>`, who decided and the reason.
+- The details that a person wrote with a refusal need the right to open that call: a right to decide that covers its level now, the place of its requester, or the right of active staff to view the calls in the admin. In their place, a person without that right reads "Only the persons who can open this call read the details.", with or without details. This holds also for the person who wrote them. A refusal by a rule has no details.
+- The page of a tool also shows the requester. So does the section on the earlier calls, when the requester differs from that of the open call. The page of the hidden call answers "not found" in the inbox, unless the reader is its requester.
+- "Your decisions today" shows a call that no longer opens in the inbox for the person who decided it: the name of its tool, the decision and what the tool did. It gives neither the reason nor the details.
+- The page of a proposed rule and the list of proposals on the page of a tool group the arguments of the decided calls, so a missing proposal can tell that a hidden call differs. They show proposals only to a superuser, or to a person who may write the rules and decide the highest level of those calls. Another person with both rights reads one sentence, the same for any address. The address of a proposal holds a keyed hash and no argument or text.
+- The page of a {term}`rule on trial` lists the calls that a person who only decides the tool may open, with their number and what the rule alone would have done. It counts only those calls: it gives no number of a call above their level, and no number at all when reststroke cannot check fast enough which calls they may open. A person who writes the rules of the tool reads each call of the rule there, with its number, its arrival, what the rule alone would have done and what happened, and with no link for a call that they may not open. For such a call, they read who decided and the reason only if they also decide the tool. The page of the tool names the rule that decided a call, so the reader learns that the call matched its argument test.
 - The block "Noted by reststroke" on the page of a call gives the condition of each rule on trial that would have refused the call (the argument, the comparison and its values). It shows to the persons who may decide the call, level included, and reads the condition from the stored version of the rule. So a person who may decide a call but not write the rules of its tool now reads the condition of a rule on trial, as the person who writes it does. The condition tells them nothing about the call, which they can already open.
 - The sentences on precedents ("none accepted before this call arrived had this value", "Already accepted ... call N") count only the calls that the reader may decide, level included, so they tell nothing of a call above the level of the reader. They show only to a person who may decide the open call.
 - To accept a call to a tool that may send data out, the person copies the main argument when no call that they may decide had this value. `decide()` checks the copy under the lock of the call, so the inbox, the admin and any other caller are bound by it, and a caller that gives no text gets a refusal (`value_not_copied`, with an audit entry that never holds the typed text). The check fails closed: a call that the query gives no answer for is refused. The copy proves that the hand passed on the value, not that the person read it; it does not cover a tool with no main argument, a `target`, or a value that nobody can type well (a list, an object, an empty text, a text of spaces only, several lines). Only the main argument is compared, and an agent that leaves out an optional main argument avoids the copy. The first day has no precedent, so each value that a person can type asks for a copy; a site that often writes to new addresses copies often. A precedent is a call of the same tool with this value that the reader may decide, accepted before the open call arrived, and still with its content: emptying the content fields (`empty_content`) or the purge of the audit removes it, so the value asks for a copy again. A bad call that arrives after a first accepted one has a precedent, and so does a value that only a rule accepted.
 - For an "accept" rule, the entry `observed_accept_waits` also tells that the tool or the call keeps the rule from passing the call. A reader who knows that the tool was reviewed, not marked and needed one approval learns that the requester or the agent lacked a right.
 - A person who may decide the calls to a tool and write its rules sees its "ask" rules in the admin, values and levels included. An "ask" rule on one argument with a level above theirs can then tell the value of that argument in a hidden call.
-- These ways stay, because that reader already holds a trusted role on the tool. Closing them would hide rows of the History or rule numbers, which the persons use each day.
+- These ways stay, because that reader already holds a trusted role on the tool. Closing them would hide rows of the page of the tool or rule numbers, which the persons use each day.
+:::
+
+:::{dropdown} What the requester learns of their own call
+This holds for a requester who may not decide the call. One who may decide it gets the page to decide, with all that it shows.
+
+- The page shows the sentence and the name of the tool, the agent and its contact group, the message passed on in their name, the exact arguments and, while the call waits, the {term}`deadline`.
+- After the decision, it names the persons who decided, with the date, and gives the reason and the details of a refusal. For a rule it says "a rule", with no number.
+- It says whether the tool succeeded, failed or gave no known result. reststroke does not keep what the tool returned.
+- It does not show why the call waits, its level, its rules, the approvals given while it waits, or the groups that may decide: these tell which calls pass.
+- It does not show the facts "Noted by reststroke" or the field of the copy: the rules on trial and the earlier accepted calls tell which values pass, and these calls can be those of other persons.
+- It does not show the justification, the quoted text, the other calls of the session or the earlier refusals: these can hold data of other persons.
+- The reason of a refusal by reststroke can name a right or a level, with no number ([The refusal codes about a person](#the-refusal-codes-about-a-person)).
 :::
 
 ### The sign-in of the persons who decide
@@ -144,9 +158,11 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 **Risk.** In {term}`key mode`, the agent names the {term}`requester`, so whoever holds an {term}`agent key` can call for any requester of its list. In {term}`sign-in mode`, the {term}`token` proves a sign-in, not that the person asked for this call: the {term}`agent program` chooses it. Whoever reads a token acts as the user until it expires.
 
-**reststroke.** It checks that the list of the agent names the requester, who must have the rights. In sign-in mode, the requester comes from the token, and the list still applies.
+The requester can open each call in their name, also one that reststroke refused on arrival. So a call made in a wrong name shows its message, its arguments and its outcome to a person who did not ask for it.
 
-**Host.** It uses [sign-in mode](../how-to/gate-and-agent.md#12-connect-an-authorization-server) when an agent key alone must not name the requester.
+**reststroke.** It checks that the list of the agent names the requester, who must have the rights. In sign-in mode, the requester comes from the token, and the list still applies. The page of the call tells its requester [whom to tell](../how-to/decide-calls-in-the-inbox.md#you-did-not-ask-for-this) when they did not ask for it.
+
+**Host.** It uses [sign-in mode](../how-to/gate-and-agent.md#12-connect-an-authorization-server) when an agent key alone must not name the requester. It gives each agent a contact group, so that the requester knows whom to tell.
 
 ### The session
 
@@ -158,7 +174,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 ### Data that leave reststroke
 
-**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the quoted text can hold data that the requester can read but the person who decides cannot. The details of a refusal can quote what a person who sees more has read. The requester reads them in "Calls in my name", with the name of the person who refused.
+**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the quoted text can hold data that the requester can read but the person who decides cannot. The details of a refusal can quote what a person who sees more has read. The requester reads them in "In my name" and on the page of the call, with the name of the person who refused.
 
 **reststroke.** Of a refusal by a person, the agent gets [one of four codes](../reference/reason-codes.md#a-person-decides-a-call) and never the details. reststroke sends nothing to its maintainers, and [Personal data](../how-to/personal-data.md) gives these flows.
 
@@ -255,6 +271,8 @@ The gate needs the content [to run a call that it no longer keeps](../adr/004-ga
 **Risk.** In key mode, whoever holds an agent key can name any requester. They must not learn the account state or the rights of a person whom the agent does not serve.
 
 **reststroke.** The agent gets [a code that tells a fact about a person](../reference/gate-interface.md#the-codes-that-the-agent-gets) only when its list names that person, else `not_allowed`. An administrator sees the stored code.
+
+The inbox shows the label of the code that the agent gets, to the requester and to the persons who decide. So some labels tell that a person lost a right, or has none at the level of the call, with no number. When the list does not name each person concerned, the label is "Not allowed, see the audit".
 
 **Host.** Nothing.
 

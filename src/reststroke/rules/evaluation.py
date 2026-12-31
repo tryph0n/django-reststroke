@@ -48,6 +48,12 @@ OBSERVATION_CODES = {
     Rule.Effect.REFUSE: OBSERVED_REFUSE,
     Rule.Effect.ASK: OBSERVED_ASK,
 }
+# Every code of an entry that a rule in observation wrote.
+ALL_OBSERVATION_CODES = (
+    *OBSERVATION_CODES.values(),
+    OBSERVED_ACCEPT_WAITS,
+    OBSERVED_FAILED,
+)
 
 
 class RuleOutcome(NamedTuple):

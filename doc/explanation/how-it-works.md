@@ -72,7 +72,7 @@ A waiting call needs persons whose right covers its sensitivity level, as many a
 
 So an "ask" rule with a higher level or number also covers the waiting calls from its activation. A weaker or deleted rule never takes them below the arrival values. A "refuse" rule decides only the calls that arrive after its activation: a person refuses the calls that already wait.
 
-One function computes both values for each check ({py:func}`~reststroke.rules.evaluation.call_requirements`). The page of the {term}`rules on trial <rule on trial>` shows the values that each "ask" rule would give.
+One function computes both values for each check ({py:func}`~reststroke.rules.evaluation.call_requirements`). The page of a {term}`rule on trial <rule on trial>` shows the values that an "ask" rule would give.
 
 ### The rights of the requester
 

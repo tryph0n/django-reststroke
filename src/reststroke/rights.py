@@ -11,7 +11,20 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
-from django.db.models import Count, Max, Q, QuerySet
+from django.db.models import (
+    BooleanField,
+    Count,
+    ExpressionWrapper,
+    F,
+    Func,
+    Max,
+    Min,
+    Q,
+    QuerySet,
+    TextField,
+    Value,
+)
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
@@ -27,9 +40,15 @@ from reststroke.models import (
     Tool,
 )
 from reststroke.rules.evaluation import call_requirements
-from reststroke.rules.in_force import levels_given, requirements_now, rules_in_force
+from reststroke.rules.in_force import (
+    arguments_of_levels,
+    levels_given,
+    requirements_now,
+    rules_in_force,
+)
 from reststroke.utils.days import day_of
 from reststroke.utils.declaration import target_arguments, target_values
+from reststroke.utils.json_text import argument_json_text
 from reststroke.utils.log_fields import (
     Event,
     log_fields,
@@ -143,9 +162,9 @@ def call_visibility(user: AbstractUser) -> Callable[[Call], bool]:
     permission ``reststroke.view_call`` or ``reststroke.change_call``
     (``may_view_calls()``: the admin shows them every call). The answer goes by
     tool, not by sensitivity level: a user whose right does not cover the level
-    of an earlier call sees its time, its status, who decided it and the reason,
-    but not its arguments nor the details of a refusal by a person, because its
-    decision page does not open for them (``call_access()``).
+    of an earlier call of another person sees its time, its status, who decided it
+    and the reason, but not its arguments nor the details of a refusal by a person,
+    because the call does not open for them (``call_access()``).
 
     The tools that the user may decide are read once, with one query, and the
     staff test once, so that the returned test makes no query for a call.
@@ -708,7 +727,8 @@ class CallAccess(Enum):
 
     Attributes:
         DECIDES: The decision page of the call opens for the person.
-        REQUESTER: The person made the call, and may not decide it.
+        REQUESTER: The person made the call, and may not decide it: a page that
+            decides nothing opens for them, whatever the level of the call.
         STAFF: The person is staff who may view the calls in the admin, and has
             neither right above.
     """
@@ -719,12 +739,16 @@ class CallAccess(Enum):
 
 
 def call_access(
-    user: AbstractUser, calls: Collection[Call]
+    user: AbstractUser,
+    calls: Collection[Call],
+    rules_of_tools: Mapping[int | None, Sequence[Rule]] | None = None,
 ) -> dict[int, CallAccess | None]:
     """Return, for each call, the right by which the user may open it, or None.
 
     The one answer to "may this person open this call". A person who may open a
-    call reads all of it, with the details that a person wrote with a refusal.
+    call reads what it sends and the details that a person wrote with a refusal. A
+    requester who may not decide it reads no more than the page that is made for them
+    (``reststroke.pages.requester_page``).
     ``call_visibility()`` answers another question: it goes by tool, and shows
     that a call exists to a person who may not open it.
 
@@ -741,13 +765,14 @@ def call_access(
     Args:
         user: The reader.
         calls: The calls, as stored, with their ``tool`` loaded.
+        rules_of_tools: The one of ``decision_refusals()``.
 
     Returns:
         The right or None, by pk of the call.
     """
     if not user.is_active:
         return {call.pk: None for call in calls}
-    refusals = decision_refusals(user, calls)
+    refusals = decision_refusals(user, calls, rules_of_tools)
     other = CallAccess.STAFF if may_view_calls(user) else None
 
     def access(call: Call) -> CallAccess | None:
@@ -756,6 +781,83 @@ def call_access(
         return CallAccess.REQUESTER if call.requester_id == user.pk else other
 
     return {call.pk: access(call) for call in calls}
+
+
+def opens_in_inbox(access: CallAccess | None) -> bool:
+    """Return whether the page of a call opens in the inbox for this right.
+
+    A person who may decide the call and its requester each get their page at the one
+    address of the call. Staff who only view the calls in the admin read the call
+    there, not in the inbox, so a list gives them no link.
+
+    Args:
+        access: The right of the reader to the call (``call_access()``).
+    """
+    return access in (CallAccess.DECIDES, CallAccess.REQUESTER)
+
+
+def calls_open_to(
+    user: AbstractUser, tool: Tool, *, most_groups: int
+) -> QuerySet[Call] | None:
+    """Return the calls to the tool that the user may open, for a query over many calls.
+
+    The answer is the one of ``call_access()``, which decides here too. It reads
+    few facts of a call that can close it: its stored level, whether the user is
+    its requester, and the arguments that a rule reads today to give a level above
+    the one that the user covers (``arguments_of_levels()``). Staff who may view
+    the calls open each of them, so no argument counts for them. The class of a
+    call changes the right by which its requester opens it, not whether it opens.
+    So this groups the calls by these facts, asks ``call_access()`` for one call
+    of each group, and keeps the groups that open. When one more fact of a call
+    can close it, the fact goes in the groups too. A call that arrives after the
+    groups were read is left out when its facts are in none of them.
+
+    The number of queries does not grow with the calls. The time grows with the
+    number of groups, so with the different values of an argument that such a
+    rule reads: an amount can make one group for each call.
+
+    Args:
+        user: The reader.
+        tool: The tool.
+        most_groups: The number of groups above which it gives up.
+
+    Returns:
+        The calls, or None when there are more groups than ``most_groups``.
+    """
+    # One read of the rules: with a second one, a rule activated in between could
+    # give a level by an argument that the groups do not hold.
+    rules_of_tools = rules_in_force([tool.pk])
+    names = []
+    if not may_view_calls(user):
+        names = arguments_of_levels(
+            rules_of_tools[tool.pk],
+            day_of(timezone.now()),
+            above=_highest_levels(user, [tool.pk]).get(tool.pk, 0),
+        )
+    # One line for each fact: a JSON array of the facts takes twice the time. The
+    # line of an argument that the call lacks is empty: concat_ws() drops a NULL.
+    facts = Func(
+        Value("\n"),
+        F("level"),
+        ExpressionWrapper(Q(requester=user.pk), BooleanField()),
+        *(Coalesce(argument_json_text(name), Value("")) for name in names),
+        function="concat_ws",
+        output_field=TextField(),
+    )
+    calls = Call.objects.filter(tool=tool)
+    groups = calls.annotate(facts=facts).order_by().values("facts")
+    examples_of = groups.annotate(pk=Min("pk")).values_list("pk", "facts")
+    facts_of = dict(examples_of[: most_groups + 1])
+    if len(facts_of) > most_groups:
+        return None
+    examples = calls.filter(pk__in=facts_of).defer(
+        "requester_message", "justification", "evidence"
+    )
+    for call in examples:
+        call.tool = tool
+    access = call_access(user, examples, rules_of_tools)
+    opened = [facts_of[pk] for pk, right in access.items() if right is not None]
+    return calls.alias(facts=facts).filter(facts__in=opened)
 
 
 def may_stop_agent(user: AbstractUser, call: Call) -> bool:
@@ -859,7 +961,7 @@ def rule_tools(user: AbstractUser) -> QuerySet[Tool]:
 
 
 def history_tools(user: AbstractUser) -> QuerySet[Tool]:
-    """Return the tools that the user reads in the tab "History".
+    """Return the tools that the user reads in the view "By tool" of "Follow-up".
 
     The tools whose calls the user can decide and the tools on which the user
     can write rules (``decision_tools()`` and ``rule_tools()``).

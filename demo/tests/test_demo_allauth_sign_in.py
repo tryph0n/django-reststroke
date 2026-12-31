@@ -105,7 +105,7 @@ def test_a_wrong_password_or_an_unknown_address_signs_nobody_in(email, password)
 
 def test_the_next_page_is_kept_by_the_sign_in():
     person("alice@acme.example", password=PASSWORD)
-    target = reverse("reststroke_inbox:mine")
+    target = reverse("reststroke_inbox:follow_up_view", args=["mine"])
 
     response = sign_in(Client(), "alice@acme.example", next=target)
 
@@ -161,14 +161,19 @@ def test_sign_out_ends_the_session_and_goes_to_the_sign_in_page():
     person("alice@acme.example", password=PASSWORD)
     client = Client()
     sign_in(client, "alice@acme.example")
-    inbox = client.get(reverse("reststroke_inbox:mine"))
+    inbox = client.get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
     assert re.search(r'action="/accounts/logout/"', inbox.content.decode())
 
     response = client.post(reverse("logout"))
 
     assert response.status_code == 302
     assert response.url == reverse("account_login")
-    assert client.get(reverse("reststroke_inbox:mine")).status_code == 302
+    assert (
+        client.get(
+            reverse("reststroke_inbox:follow_up_view", args=["mine"])
+        ).status_code
+        == 302
+    )
 
 
 def test_the_demo_offers_no_page_to_create_an_account():

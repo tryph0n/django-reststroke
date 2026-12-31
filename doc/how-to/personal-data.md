@@ -25,24 +25,26 @@ reststroke runs neither command by itself. [Run the scheduled jobs](scheduled-jo
 
 ## Where the data is
 
-Most readers in the column "Who reads it" fall in three groups: the persons who decide the call, the admin users and the audit readers. An admin user may view the admin; an audit reader has the permission `reststroke.view_auditentry`. [Personal data](../adr/003-reststroke-storage.md#personal-data) in ADR-003 gives the decision behind this table.
+Most readers in the column "Who reads it" fall in four groups: the persons who decide the call, its requester, the admin users and the audit readers. The requester reads the call in the inbox, at any {term}`sensitivity level`. An admin user may view the admin; an audit reader has the permission `reststroke.view_auditentry`. [Personal data](../adr/003-reststroke-storage.md#personal-data) in ADR-003 gives the decision behind this table.
 
 | Field | Origin | Who reads it | Leaves? | Erase |
 |---|---|---|---|---|
-| `Call.requester` | the gate, from the AI tool | persons who decide, admin users, the {term}`tool server`, and the gate in the later answer of an accepted call | Yes. The gate sends it to the tool server in the `_meta` of the call ([step 11 of "Run the gate and add an agent"](gate-and-agent.md#11-what-each-tool-server-gets)). | Anonymize the user. |
+| `Call.requester` | the gate, from the AI tool | persons who decide, the requester, admin users, the {term}`tool server`, and the gate in the later answer of an accepted call | Yes. The gate sends it to the tool server in the `_meta` of the call ([step 11 of "Run the gate and add an agent"](gate-and-agent.md#11-what-each-tool-server-gets)). | Anonymize the user. |
 | `AuditEntry.requester` | reststroke, copied from the call when the entry is added | admin users, audit readers | No. | Anonymize the user. The audit keeps the link to prove who requested. |
-| `Call.arguments` | the agent; can name any person | persons who decide, admin users, the tool server, and the gate in the later answer of an accepted call | Yes. The arguments of an accepted call go to the tool. | Empty it. |
-| `Call.requester_message`, `Call.justification`, `Call.evidence` | the requester, the agent | persons who decide, admin users | No. | Empty them. |
-| `Decision.reason` | the person who refused (the details of the refusal) | persons who may decide the call at its {term}`sensitivity level`, admin users who may view the calls, the requester (in the inbox), the person who wrote them (in "Decided"). Another person who may decide calls to the tool does not read it ([Who reads what](../explanation/security-model.md#sensitivity-level)). | No. The agent gets only the code of the refusal. | Empty it. |
+| `Call.arguments` | the agent; can name any person | persons who decide, the requester, admin users, the tool server, and the gate in the later answer of an accepted call | Yes. The arguments of an accepted call go to the tool. | Empty it. |
+| `Call.requester_message` | the agent, in the name of the requester | persons who decide, the requester, admin users | No. | Empty it. |
+| `Call.justification`, `Call.evidence` | the agent | persons who decide, admin users | No. | Empty them. |
+| `Decision.reason` | the person who refused (the details of the refusal) | persons who may decide the call at its sensitivity level, admin users who may view the calls, the requester (in the inbox). Another person who may decide calls to the tool does not read it ([Who reads what](../explanation/security-model.md#sensitivity-level)). | No. The agent gets only the code of the refusal. | Empty it. |
 | `Call.origin_reference`, `AuditEntry.origin_reference`, `AgentSession.reference` | the gate; they link to a conversation | admin users, audit readers | No. | The audit keeps them. |
 | `Agent.requesters` | an administrator, in the admin of the agent | admin users | No. | Remove the user from the list, or anonymize the user. |
 | `TeamManager.person` | an administrator, in the admin of the team managers | admin users | No. | Remove the manager, or anonymize the user. The records of the namings keep the person after the removal: see the next row. |
 | `TeamManagerEntry.person`, `TeamManagerEntry.actor` | reststroke, when a person is named manager of a team or removed | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove who named or removed a manager, also after the removal. |
 | `NotificationChoice.person`, `NotificationChoice.every_event`, `NotificationChoice.events` | the person, a manager of their team or an active superuser, in the inbox or the admin | the person, the managers of their teams, active superusers, and a receiver of the host through `reststroke.signals.persons_wanting()` | No. | Remove the user: the row goes with them (`CASCADE`), and no record cites it. |
 | `Rule.person` | reststroke, when a personal rule is made for a requester | admin users, and the person in the tab "My rules" of the inbox | No. | Anonymize the user. The rule keeps covering that row. |
-| `WaitingRuleText.value`, `WaitingRuleText.texts`, `RuleVersion.value`, `RuleVersion.texts` | the person who writes the rule, in the admin; the text can name a person, for example a rule on one address | admin users, audit readers | No. | A waiting text: change it, or remove the rule. A version: not erasable on request, only `purge_audit` deletes it ([Remove the old audit records](#remove-the-old-audit-records)). |
+| `WaitingRuleText.value`, `WaitingRuleText.texts`, `RuleVersion.value`, `RuleVersion.texts` | the person who writes the rule, in the admin; the text can name a person, for example a rule on one address | admin users, audit readers, for `RuleVersion` only: a person who may decide a call and reads the stored condition of a rule on trial that would have refused it ("Noted by reststroke"), and the persons who decide the tool or write its rules, through the page of a rule on trial and its line on the page of the tool | No. | A waiting text: change it, or remove the rule. A version: not erasable on request, only `purge_audit` deletes it ([Remove the old audit records](#remove-the-old-audit-records)). |
 | `WaitingRuleText.author` | reststroke, when a person writes the text of a rule | admin users | No. | Anonymize the user. The version that the activation makes keeps the author. |
-| `Decision.decided_by`, `AuditEntry.actor`, `RuleActivation.actor`, `RuleActivation.author`, `RuleRemoval.actor`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `ToolApprovalsEntry.actor`, `ToolMainArgumentEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.actor`, `PersonStatusEntry.actor` | reststroke, when a person acts | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove who acted. |
+| `Decision.decided_by` | reststroke, when a person decides | persons who may decide calls to the tool, the requester, admin users, and the readers of [the decision counts](#show-the-decision-counts) | No. | Anonymize the user. The audit keeps the link to prove who decided. |
+| `AuditEntry.actor`, `RuleActivation.actor`, `RuleActivation.author`, `RuleRemoval.actor`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `ToolApprovalsEntry.actor`, `ToolMainArgumentEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.actor`, `PersonStatusEntry.actor` | reststroke, when a person acts | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove who acted. |
 | `AuditEntry.person`, `GroupMembershipEntry.person`, `PersonStatusEntry.person`, `RuleRemoval.person` | reststroke: the person whom the step is about, such as the person added to a group | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove whom each step was about. |
 
 The agent gets only the code of a refusal ([The codes that the agent gets](../reference/gate-interface.md#the-codes-that-the-agent-gets)). The tool server of a call gets its arguments, `Call.requester` and the stable identifier `Call.stable_id`, and no other field of the table. A read tool uses the requester to return what this requester can see.
@@ -93,7 +95,7 @@ For each such call, the command:
 - empties the three texts, and the details that a person wrote in each decision of the call. Each refusal keeps its code;
 - sets `Call.content_emptied_at`.
 
-The admin and the decision page then say that the content was emptied. So nobody reads an empty field as a call sent with no arguments. The command deletes no audit entry: the {term}`origin reference`, who requested the call, who accepted or refused it, and when stay.
+The admin, the decision page and the page of the requester then say that the content was emptied. So nobody reads an empty field as a call sent with no arguments. The command deletes no audit entry: the {term}`origin reference`, who requested the call, who accepted or refused it, and when stay.
 
 A run writes one line:
 
@@ -114,7 +116,7 @@ A pending or accepted call keeps its content, because:
 - A decision computes the {term}`fingerprint` again from the content (`reststroke.calls.decisions.decide()`), so an emptied pending call can no longer be accepted.
 - The forward computes it again too (`forward_call()` in `reststroke.calls.forwards`), so an emptied accepted call goes back to pending and can no longer be accepted.
 
-An emptied call also counts as a call that lacks its arguments (`requirements_now()` reads `call.arguments or {}`). So an "ask" rule on an argument covers it, when the rule has a {term}`sensitivity level` or a {term}`number of approvals` above 1. A person whose right is below that level can no longer open its page, and the page shows that number of approvals.
+An emptied call also counts as a call that lacks its arguments (`requirements_now()` reads `call.arguments or {}`). So an "ask" rule on an argument covers it, when the rule has a {term}`sensitivity level` or a {term}`number of approvals` above 1. A person whose right is below that level can no longer open its page, unless they are its requester. The page to decide shows that number of approvals.
 
 ## Remove the old audit records
 
@@ -161,10 +163,10 @@ A run removes the rows in batches of 500, one transaction for each batch. A run 
 
 ### After a purge
 
-What the persons who decide see:
+What the persons who use the inbox see:
 
 - The pages no longer show or count a removed call. Examples are the earlier refusals of a session and the decision counts of a team. Choose the setting with this in mind.
-- A {term}`person who decides` a call that a run removed gets the page "not found", as for a call that does not exist.
+- A {term}`person who decides` a call that a run removed gets the page "not found", as for a call that does not exist. So does its requester.
 
 An agent that sends again an accepted call that the run removed gets `unknown_call`.
 

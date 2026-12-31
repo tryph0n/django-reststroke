@@ -1,0 +1,4 @@
+{% load i18n reststroke_text %}<div class="reststroke-line">
+  <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{% url 'reststroke_inbox:follow_up' %}">{% translate "Follow-up" %}</a> / </span><a href="{{ tool_url }}"><code>{{ tool_name|marked }}</code></a> / {{ here }}</p></nav>
+  <p>{{ state }}</p>
+</div>

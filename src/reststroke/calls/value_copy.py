@@ -23,7 +23,7 @@ from django.views.decorators.debug import sensitive_variables
 from reststroke.calls.argument_text import argument_text
 from reststroke.calls.precedents import compared_argument
 from reststroke.models import Call
-from reststroke.utils.characters import show_lines
+from reststroke.utils.characters import show_text
 
 _ENDS = " \n"
 _TYPED_ENDS = " \r\n"
@@ -97,5 +97,5 @@ def _typable_text(value: object) -> str | None:
     """Return the text to copy for a value, or None when nobody can type it well."""
     if isinstance(value, list | dict) or value == "":
         return None
-    shown = "\n".join(show_lines(argument_text(value))).strip(_ENDS)
+    shown = show_text(argument_text(value)).strip(_ENDS)
     return shown if shown and "\n" not in shown else None

@@ -92,7 +92,9 @@ def test_the_lists_of_a_person_give_the_status_with_its_outcome(
     forwarded_with("failed", known, tool, decider)
     person_who_reads = {"decider": decider, "known": known}[reader]
 
-    page = client_of(person_who_reads).get(reverse(f"reststroke_inbox:{page_name}"))
+    page = client_of(person_who_reads).get(
+        reverse("reststroke_inbox:follow_up_view", args=[page_name])
+    )
 
     assert "Transmis · Échoué" in page.content.decode()
 
@@ -101,7 +103,7 @@ def test_the_history_of_a_tool_gives_the_status_with_its_outcome(known, tool, de
     call = forwarded_with("failed", known, tool, decider)
 
     page = client_of(decider).get(
-        reverse("reststroke_inbox:tool_history", args=[call.tool_id])
+        reverse("reststroke_inbox:follow_up_tool", args=[call.tool_id])
     )
 
     assert "Transmis · Échoué" in page.content.decode()
@@ -112,6 +114,10 @@ def test_decided_calls_gives_the_status_of_a_call_refused_after_its_acceptance(
 ):
     call = refused_before_the_forward(known, tool, decider)
 
-    [row] = client_of(decider).get(reverse("reststroke_inbox:decided")).context["rows"]
+    [row] = (
+        client_of(decider)
+        .get(reverse("reststroke_inbox:follow_up_view", args=["decided"]))
+        .context["rows"]
+    )
 
-    assert (row.decision.call_id, row.status) == (call.pk, "Refusé")
+    assert (row.call_id, row.status) == (call.pk, "Refusé")

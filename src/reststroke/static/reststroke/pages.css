@@ -773,6 +773,7 @@
 .reststroke-inbox .reststroke-not-mine p,
 .reststroke-admin .reststroke-not-mine p {
   max-width: 80ch;
+  overflow-wrap: anywhere;
 }
 
 /* One sign for each step, always with its word. */
@@ -1199,9 +1200,12 @@
   font-weight: 700;
 }
 
+/* More than the focus ring of the field, which goes 5px out of it. */
 .reststroke-inbox .reststroke-copyout .reststroke-error,
-.reststroke-admin .reststroke-copyout .reststroke-error {
-  margin-top: 4px;
+.reststroke-admin .reststroke-copyout .reststroke-error,
+.reststroke-inbox .reststroke-copyout .reststroke-note,
+.reststroke-admin .reststroke-copyout .reststroke-note {
+  margin-top: 10px;
 }
 
 /* The decision: two buttons, the same size, always level. */
@@ -2252,6 +2256,11 @@ html:has(.reststroke-admin .reststroke-reasons) {
   display: block;
 }
 
+/* The reason is a text to read: in the colour of the links it would look like one. */
+.reststroke-inbox .reststroke-list .reststroke-reason {
+  color: inherit;
+}
+
 .reststroke-inbox .reststroke-list tbody a {
   display: block;
   text-decoration: none;
@@ -2582,6 +2591,91 @@ html:has(.reststroke-admin .reststroke-reasons) {
   }
 }
 
+/* The page of one rule: its sentence, what it comes from or did, and what to do. The words
+   carry the weight, so that each name and value stands apart from them. */
+.reststroke-inbox .reststroke-one-rule h1 {
+  font-size: 1.375rem;
+  line-height: 1.35;
+  text-wrap: wrap;
+}
+
+.reststroke-inbox .reststroke-one-rule :is(h1, .reststroke-strong) code {
+  font-weight: 400;
+}
+
+.reststroke-inbox .reststroke-one-rule .reststroke-effect {
+  display: block;
+}
+
+.reststroke-inbox .reststroke-one-rule .reststroke-effect .reststroke-by {
+  margin-top: 2px;
+}
+
+.reststroke-inbox .reststroke-halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.reststroke-inbox .reststroke-one-rule section {
+  padding: 14px 26px 20px;
+}
+
+.reststroke-inbox .reststroke-halves > section + section {
+  border-left: 1px solid var(--reststroke-line);
+}
+
+.reststroke-inbox .reststroke-one-rule section :is(p, .reststroke-list) + p {
+  margin-top: 8px;
+}
+
+.reststroke-inbox .reststroke-halves h2 + .reststroke-strong {
+  margin-top: 6px;
+}
+
+.reststroke-inbox .reststroke-act {
+  padding: 14px 26px 16px;
+}
+
+.reststroke-inbox .reststroke-halves + .reststroke-act {
+  border-top: 3px solid var(--reststroke-pen);
+}
+
+.reststroke-inbox .reststroke-act > * + * {
+  margin-top: 10px;
+}
+
+.reststroke-inbox .reststroke-act form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.reststroke-inbox .reststroke-act a {
+  display: inline-block;
+  padding: 3px 0;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-one-rule h1 {
+    font-size: 1.1875rem;
+  }
+
+  .reststroke-inbox .reststroke-halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reststroke-inbox .reststroke-one-rule section,
+  .reststroke-inbox .reststroke-act {
+    padding: 12px 16px 14px;
+  }
+
+  .reststroke-inbox .reststroke-halves > section + section {
+    border-top: 1px solid var(--reststroke-line);
+    border-left: 0;
+  }
+}
+
 /* The page with no call left, and what the person decided today. */
 .reststroke-inbox .reststroke-over {
   max-width: 900px;
@@ -2610,10 +2704,6 @@ html:has(.reststroke-admin .reststroke-reasons) {
   width: 18%;
 }
 
-.reststroke-inbox .reststroke-over .reststroke-reason b {
-  display: block;
-}
-
 @media (max-width: 56.25em) {
   .reststroke-inbox .reststroke-over {
     padding: 28px 0;
@@ -2633,10 +2723,206 @@ html:has(.reststroke-admin .reststroke-reasons) {
     left: -9999px;
   }
 
-  .reststroke-inbox .reststroke-cell-tool::before {
+  .reststroke-inbox .reststroke-list td[data-label]::before {
     color: var(--reststroke-ink-soft);
     content: attr(data-label) " ";
     font-size: 0.8125rem;
+  }
+}
+
+/* The page "Follow-up": a menu wide enough for the name of a tool, and one style for the
+   title, the texts and the links above a table. */
+.reststroke-inbox .reststroke-rail .reststroke-rail-tool {
+  padding-left: 8px;
+  font-weight: 400;
+}
+
+.reststroke-inbox .reststroke-rail-tool code {
+  font-size: 0.8125rem;
+  letter-spacing: -0.03em;
+}
+
+.reststroke-inbox .reststroke-views .reststroke-body > h2 {
+  margin-bottom: 4px;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-views .reststroke-body > :is(p, ul) {
+  max-width: 72ch;
+}
+
+.reststroke-inbox .reststroke-views .reststroke-body > ul {
+  margin: 4px 0 12px;
+}
+
+.reststroke-inbox .reststroke-views .reststroke-body > ul > li {
+  padding: 3px 0;
+}
+
+.reststroke-inbox .reststroke-one-rule section > nav,
+.reststroke-inbox .reststroke-views .reststroke-body > nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  padding: 12px 0;
+}
+
+.reststroke-inbox .reststroke-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 16px;
+  padding: 10px 0 14px;
+}
+
+.reststroke-inbox .reststroke-search label {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.8125rem;
+}
+
+.reststroke-inbox .reststroke-search ul {
+  flex-basis: 100%;
+  color: var(--reststroke-ink);
+  font-weight: 700;
+}
+
+/* The tables: the action takes what the other columns leave, and a date holds on one line. */
+.reststroke-inbox .reststroke-follow :is(.reststroke-cell-number, .reststroke-cell-date) {
+  font-variant-numeric: tabular-nums;
+}
+
+.reststroke-inbox .reststroke-follow :is(td, tbody th) {
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-cell-number a {
+  text-decoration: underline;
+}
+
+/* The words of the request that the calls under it pass on. */
+.reststroke-inbox .reststroke-follow .reststroke-passed-on td {
+  padding: 9px 14px;
+  border-bottom-color: var(--reststroke-line);
+  background: var(--reststroke-copy);
+  color: var(--reststroke-copy-ink);
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-passed-on .reststroke-by {
+  color: var(--reststroke-copy-soft);
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-passed-text {
+  display: block;
+  max-width: 70ch;
+  margin-top: 2px;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-by-rule td {
+  color: var(--reststroke-ink-soft);
+  font-size: 0.875rem;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-by-rule summary {
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-by-rule li {
+  padding: 6px 0;
+}
+
+@media (min-width: 56.3125em) {
+  .reststroke-inbox .reststroke-follow :is(.reststroke-cell-number, .reststroke-cell-date) {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  .reststroke-inbox .reststroke-follow .reststroke-cell-action {
+    width: auto;
+  }
+
+  .reststroke-inbox .reststroke-follow .reststroke-cell-decision {
+    width: 18%;
+  }
+
+  .reststroke-inbox .reststroke-follow .reststroke-cell-tool {
+    width: 12%;
+  }
+
+  .reststroke-inbox .reststroke-follow .reststroke-cell-requester {
+    width: 20%;
+  }
+
+  .reststroke-inbox .reststroke-one-rule :is(.reststroke-cell-number, .reststroke-cell-date) {
+    padding-right: 48px;
+  }
+
+  .reststroke-inbox .reststroke-one-rule .reststroke-cell-tool {
+    width: 24%;
+  }
+
+  .reststroke-inbox .reststroke-one-rule .reststroke-cell-decision {
+    width: auto;
+  }
+}
+
+@media (min-width: 60em) {
+  .reststroke-inbox .reststroke-views {
+    grid-template-columns: 256px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-rail .reststroke-rail-tool {
+    flex-basis: 100%;
+    padding-left: 24px;
+  }
+
+  .reststroke-inbox .reststroke-search {
+    display: grid;
+  }
+
+  .reststroke-inbox .reststroke-follow {
+    border-top: 2px solid var(--reststroke-line);
+  }
+
+  .reststroke-inbox .reststroke-follow thead {
+    position: absolute;
+    left: -9999px;
+  }
+
+  /* The number stands at the right of the action. */
+  .reststroke-inbox .reststroke-follow tbody tr:has(> .reststroke-cell-action) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .reststroke-inbox .reststroke-follow tbody tr:has(> .reststroke-cell-action) > * {
+    grid-column: 1 / -1;
+  }
+
+  .reststroke-inbox .reststroke-follow tbody tr > .reststroke-cell-action {
+    grid-area: 1 / 1;
+  }
+
+  .reststroke-inbox .reststroke-follow tbody .reststroke-cell-action + td {
+    grid-row: 2;
+  }
+
+  .reststroke-inbox .reststroke-follow tbody tr:has(> .reststroke-cell-action) > .reststroke-cell-number {
+    grid-area: 1 / 2;
+    color: var(--reststroke-ink-soft);
+    font-size: 0.875rem;
+  }
+
+  .reststroke-inbox .reststroke-follow .reststroke-cell-date {
+    order: 2;
+    font-size: 0.875rem;
+  }
+
+  .reststroke-inbox .reststroke-one-rule .reststroke-cell-date {
+    order: 0;
   }
 }
 
