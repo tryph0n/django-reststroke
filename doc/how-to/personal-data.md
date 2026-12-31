@@ -44,7 +44,7 @@ Most readers in the column "Who reads it" fall in four groups: the persons who d
 | `WaitingRuleText.value`, `WaitingRuleText.texts`, `RuleVersion.value`, `RuleVersion.texts` | the person who writes the rule, in the admin; the text can name a person, for example a rule on one address | admin users, audit readers | No. | A waiting text: change it, or remove the rule. A version: not erasable on request, only `purge_audit` deletes it ([Remove the old audit records](#remove-the-old-audit-records)). |
 | `WaitingRuleText.author` | reststroke, when a person writes the text of a rule | admin users | No. | Anonymize the user. The version that the activation makes keeps the author. |
 | `Decision.decided_by` | reststroke, when a person decides | persons who may decide calls to the tool, the requester, admin users, and the readers of [the decision counts](#show-the-decision-counts) | No. | Anonymize the user. The audit keeps the link to prove who decided. |
-| `AuditEntry.actor`, `RuleActivation.actor`, `RuleActivation.author`, `RuleRemoval.actor`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `ToolApprovalsEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.actor`, `PersonStatusEntry.actor` | reststroke, when a person acts | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove who acted. |
+| `AuditEntry.actor`, `RuleActivation.actor`, `RuleActivation.author`, `RuleRemoval.actor`, `RuleVersion.author`, `ToolReview.actor`, `ToolMarkEntry.actor`, `ToolApprovalsEntry.actor`, `ToolMainArgumentEntry.actor`, `DecisionRightEntry.actor`, `AgentStateEntry.actor`, `GroupMembershipEntry.actor`, `PersonStatusEntry.actor` | reststroke, when a person acts | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove who acted. |
 | `AuditEntry.person`, `GroupMembershipEntry.person`, `PersonStatusEntry.person`, `RuleRemoval.person` | reststroke: the person whom the step is about, such as the person added to a group | admin users, audit readers | No. | Anonymize the user. The audit keeps these links to prove whom each step was about. |
 
 The agent gets only the code of a refusal ([The codes that the agent gets](../reference/gate-interface.md#the-codes-that-the-agent-gets)). The tool server of a call gets its arguments, `Call.requester` and the stable identifier `Call.stable_id`, and no other field of the table. A read tool uses the requester to return what this requester can see.
@@ -156,7 +156,7 @@ The cut is midnight (`TIME_ZONE`) that many days before the current day. So a ru
 A run writes one line, with the number removed for each model: a Django model name, in the order of the run.
 
 ```text
-Removed records: auditentry: <a>, decision: <b>, call: <c>, toolmarkentry: <n>, toolapprovalsentry: <n>, ruleactivation: <n>, ruleremoval: <n>, decisionrightentry: <n>, groupmembershipentry: <n>, personstatusentry: <n>, teammanagerentry: <n>, agentstateentry: <n>, toolreview: <n>, ruleversion: <n>, scheduledjobrun: <n>
+Removed records: auditentry: <a>, decision: <b>, call: <c>, toolmarkentry: <n>, toolapprovalsentry: <n>, toolmainargumententry: <n>, ruleactivation: <n>, ruleremoval: <n>, decisionrightentry: <n>, groupmembershipentry: <n>, personstatusentry: <n>, teammanagerentry: <n>, agentstateentry: <n>, toolreview: <n>, ruleversion: <n>, scheduledjobrun: <n>
 ```
 
 A run removes the rows in batches of 500, one transaction for each batch. A run that fails writes the counts of the batches that committed only, and the next run goes on where it stopped. Two runs at the same time end with no error and remove each row once.
@@ -174,6 +174,7 @@ Limits:
 
 - A read of a call in the milliseconds when a run removes it can give a server error. The GET answer of the gate interface, and `refusal_of()` in `calls/arrivals.py`, read the call in more than one query. The next read answers as for an unknown call.
 - A call whose arrival read the rules before the cut and commits after a run can cite a removed version. Only the versions replaced after the cut stay, so it needs one arrival open from before the cut until the run.
+- A removed call is no longer a precedent: a value that it alone had shows "no precedent" again on the page of a later call ([Noted by reststroke](decide-calls-in-the-inbox.md#2-read-the-call)). The command `empty_content` has the same effect for the calls that it empties.
 - The content of the calls that stay is not touched. The command `empty_content` empties the content of finished calls and keeps the calls: see [Empty the content fields](#empty-the-content-fields).
 
 ## Show the decision counts

@@ -28,6 +28,7 @@ from reststroke.calls.decisions import (
     NOT_REQUESTED,
     OTHER,
     REFUSED_BY_PERSON,
+    VALUE_NOT_COPIED,
     WRONG_VALUE,
 )
 from reststroke.calls.outcomes import (
@@ -151,6 +152,7 @@ REASON_LABELS = {
     ALREADY_APPROVED: _("The person already accepted the call"),
     APPROVAL_RECORDED: _("An acceptance before the last one: the call keeps waiting"),
     FINGERPRINT_MISMATCH: _("The call changed since it was read or accepted"),
+    VALUE_NOT_COPIED: _("The person did not copy the value of the call"),
     DEADLINE_PASSED: _("The deadline of the call has passed"),
     TOOL_REMOVED: _("The tool of the call was removed"),
     DECLARATION_CHANGED: _(

@@ -20,13 +20,17 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils.translation import gettext
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 from django.views.defaults import page_not_found
 
 from reststroke.agent_entries import stop_agent
 from reststroke.calls.decisions import (
+    ALREADY_DECIDED,
+    VALUE_NOT_COPIED,
     DecisionRefused,
     InvalidReason,
+    acceptance_blocker,
     approved_by,
     decide,
 )
@@ -49,9 +53,17 @@ from reststroke.pages.chosen_kind import (
     kind_links,
     of_kind,
 )
+from reststroke.pages.copy_field import (
+    CHECK_COPY,
+    COPY_FIELD,
+    CopyField,
+    copy_field_now,
+    top_line,
+)
 from reststroke.pages.decided_today import decided_today
 from reststroke.pages.decision_messages import (
     NO_FINGERPRINT_MESSAGE,
+    add_message_once,
     already_done,
     click_message,
     fingerprint_was_missing,
@@ -124,6 +136,7 @@ def _not_found(request: HttpRequest) -> HttpResponse:
     return page_not_found(request, Http404())
 
 
+@sensitive_post_parameters(COPY_FIELD)
 @login_required
 @require_http_methods(["GET", "HEAD", "POST"])
 def decision_page(
@@ -267,6 +280,25 @@ def _decide(
         if decision_refusal(request.user, call) is not None:
             return _not_found(request)
         return _show(request, call, reason_form(call, request.user, typed=request.POST))
+    if outcome == ACCEPTED and CHECK_COPY in request.POST:
+        if not sign_in_allowed(request):
+            return sign_in_refused(request)
+        if decision_refusal(request.user, call) is not None:
+            return _not_found(request)
+        blocker = (
+            ALREADY_DECIDED
+            if call.status != CallStatus.PENDING
+            else acceptance_blocker(call, request.user, call.compute_fingerprint())
+        )
+        if blocker is not None:
+            messages.error(request, click_message(blocker))
+            return HttpResponseRedirect(page_url)
+        checked = copy_field_now(
+            call, request.user, request.POST.get(COPY_FIELD, ""), refused=False
+        )
+        if checked.error:
+            messages.error(request, top_line(checked))
+        return _show(request, call, copy=checked)
     form = reason_form(call, request.user, request.POST)
     reason_code, details = form.for_decide() if outcome == REFUSED else ("", "")
     posted = request.POST.get("fingerprint", "")
@@ -280,6 +312,7 @@ def _decide(
             reason_code=reason_code,
             fingerprint=posted,
             personal_rule=personal,
+            copied_value=request.POST.get(COPY_FIELD),
             request=request,
         )
     except Call.DoesNotExist:
@@ -312,6 +345,12 @@ def _decide(
             ):
                 rule = rule_of_first_click(call, request.user, personal)
                 return _open_next(request, call, outcome, rule)
+            if refused.reason_code == VALUE_NOT_COPIED:
+                field = copy_field_now(
+                    call, request.user, request.POST.get(COPY_FIELD, ""), refused=True
+                )
+                messages.error(request, top_line(field))
+                return _show(request, call, copy=field)
             messages.error(request, click_message(refused.reason_code))
             if refused_too_late(refused, outcome):
                 # The person gets the new content, and what they typed and chose.
@@ -328,9 +367,11 @@ def _open_next(
     """Leave a call that the person decided: say so on the page that comes next."""
     decidable = decidable_calls(request.user)
     kind = chosen_kind(request.GET, decidable)
-    messages.success(request, done_message(call, request.user, outcome, kind))
+    add_message_once(
+        request, messages.SUCCESS, done_message(call, request.user, outcome, kind)
+    )
     if personal_rule is not None:
-        messages.info(request, personal_rule_message(personal_rule))
+        add_message_once(request, messages.INFO, personal_rule_message(personal_rule))
     following = call_after(call, of_kind(decidable, kind))
     if following is None:
         return HttpResponseRedirect(inbox_url("list", kind=kind))
@@ -415,12 +456,21 @@ class NextCall:
 
 
 def _show(
-    request: HttpRequest, call: Call, form: ReasonForm | None = None
+    request: HttpRequest,
+    call: Call,
+    form: ReasonForm | None = None,
+    copy: CopyField | None = None,
 ) -> HttpResponse:
     decidable = decidable_calls(request.user)
     kind = chosen_kind(request.GET, decidable)
     following = call_after(call, of_kind(decidable, kind))
-    context = call_context(request, call, form)
+    context = call_context(
+        request,
+        call,
+        lambda number: reverse("reststroke_inbox:decision", args=[number]),
+        form,
+        copy,
+    )
     return render(
         request,
         "reststroke/inbox/decision.html",
@@ -445,6 +495,7 @@ def _show(
                 context["fingerprint"],
                 acceptance=context["acceptance"],
                 typed_text=True,
+                copy_text=context["copy_field"].shown,
             ),
             "page_url": inbox_url("decision", call, kind=kind),
             "list_url": inbox_url("list", kind=kind),

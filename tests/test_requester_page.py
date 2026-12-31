@@ -159,12 +159,21 @@ def test_the_call_of_another_person_is_not_found_nor_is_its_state(known):
 
 
 @pytest.mark.parametrize("method", ["get", "post"])
-@pytest.mark.parametrize("name", ["accept", "refuse", "stop_agent"])
+@pytest.mark.parametrize(
+    ("name", "sent"),
+    [
+        ("accept", {}),
+        ("accept", {"check_copy": "1", "copied_value": ARGUMENT}),
+        ("refuse", {"reason": "not_requested"}),
+        ("stop_agent", {}),
+    ],
+    ids=["accept", "check of the copy", "refuse", "stop the agent"],
+)
 def test_each_address_that_decides_or_stops_is_not_found_for_the_requester(
-    known, name, method
+    known, name, sent, method
 ):
     call = arrive()
-    data = {"fingerprint": call.compute_fingerprint(), "reason": "not_requested"}
+    data = {"fingerprint": call.compute_fingerprint(), **sent}
 
     response = getattr(client_of(known), method)(url(name, call), data)
 
@@ -191,6 +200,9 @@ HIDDEN = {
     "other call of the session, and its refusal": "earlier-1c2d",
     "justification": "justification-3a9b",
     "quoted text": "evidence-5a7f",
+    "facts noted by reststroke": "Noted by reststroke",
+    "precedent of the value": "is compared with nothing",
+    "field of the copy": "To accept, copy",
 }
 
 
@@ -212,7 +224,7 @@ def approver(tool):
 def guarded_call(tool, known, reader):
     """A call of level 3 that a rule keeps for two approvals, with all that is hidden."""
     Tool.objects.filter(pk=tool.pk).update(
-        sends_data_out=True, what_to_check="check-2f8a"
+        sends_data_out=True, main_argument="query", what_to_check="check-2f8a"
     )
     Agent.objects.update(purpose="purpose-6b1c")
     Agent.objects.get().tool_rights.all().delete()

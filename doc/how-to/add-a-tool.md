@@ -70,7 +70,7 @@ The admin page of the tool sets the fields below. A change needs the change perm
 | "may send data out" | Whether a person decides each call (above) | Is recorded with its actor in a {py:class}`~reststroke.models.ToolMarkEntry`. While an "accept" rule is in force, only a superuser removes the mark |
 | "approvals needed" | The number of persons who must accept a call ([Ask for several approvals](#ask-for-several-approvals)) | Is recorded with its actor in a {py:class}`~reststroke.models.ToolApprovalsEntry` |
 | "what it does" | One sentence that says what a call does ([Say what the tool does](#say-what-the-tool-does-and-which-argument-matters-most)) | Does not make the tool "to review" |
-| "main argument" | The declared argument that matters most ([Say what the tool does](#say-what-the-tool-does-and-which-argument-matters-most)) | Does not make the tool "to review" |
+| "main argument" | The declared argument that matters most ([Say what the tool does](#say-what-the-tool-does-and-which-argument-matters-most)) | Does not make the tool "to review". A change of the argument that the check uses is recorded with its actor in a {py:class}`~reststroke.models.ToolMainArgumentEntry` |
 | "kind of work" | The kind that sorts the tool ([Give the tool a kind of work](#give-the-tool-a-kind-of-work)) | Does not make the tool "to review" |
 | "what to check" | The criteria for the person who decides ([Give the tool a kind of work](#give-the-tool-a-kind-of-work)) | Does not make the tool "to review" |
 | "declaration of the arguments" | The arguments that a call must match (step 2) | Makes the tool "to review" (step 5) |
@@ -82,9 +82,22 @@ The name `crm/send_message` does not tell a person what a call does, and the arg
 - "what it does": one sentence, in one language, like "what to check". The decision page shows it beside the exact name of the tool. With no sentence, the page shows the exact name and says that nobody described what the tool does.
 - "main argument": the {term}`main argument`, chosen in a list of the arguments that the stored declaration holds. The form refuses a name that the tool does not declare. The decision page lists this argument first. A tool with no argument has only the empty choice. Save a new declaration first, then choose the argument.
 
-Nothing fills these fields from the definition that the tool server serves, because that text is not trusted. The decision page of a call, also a past one, shows the sentence and the main argument as they are now, like the text "what to check". A change of either leaves a reviewed tool reviewed, because neither is part of the definition, and it has no record of its own.
+Nothing fills these fields from the definition that the tool server serves, because that text is not trusted. The decision page of a call, also a past one, shows the sentence and the main argument as they are now, like the text "what to check". A change of either leaves a reviewed tool reviewed, because neither is part of the definition. A change of the sentence has no record of its own; a change of the main argument has one (below).
 
 A new declaration can drop the main argument. The pages then read it as empty, and the admin page of the tool keeps the stored name in the list, marked "no longer declared", so that the choice does not go away unseen. Choose another argument, or the empty choice, to clear it.
+
+The main argument decides which value the later checks read, so the empty choice turns these checks off, and another choice makes them read another value. Each change that the admin page makes to the argument that the check uses adds a {py:class}`~reststroke.models.ToolMainArgumentEntry`, which nobody edits: the tool and its names, the person, the time, the old and the new argument, and for each of them whether the declaration marks it `target`. The entry follows the argument that the check really uses, so it is written for:
+
+- a first choice, a change of the choice, and the empty choice;
+- a new declaration that drops the main argument (the new argument of the entry is then empty), and a new declaration that brings it back;
+- a new declaration that marks the main argument as `target`, or takes this mark away, because a `target` is not checked like another argument;
+- both at once, in one entry.
+
+A save that changes neither the argument that the check uses nor its mark adds no entry. A change made by code outside the admin writes none, as for the mark and the number of approvals. The entry stays when the tool is deleted, and `purge_audit` removes it with the other records of its kind.
+
+The fact "no precedent" of the main argument reads the accepted calls of the tool, so it slows down with long arguments and with many old calls, and the page of a call slows down with the number of level rules of the tool; keep the retention short ([Empty the content fields](personal-data.md#empty-the-content-fields)) when a page of a call or the list becomes slow.
+
+A call to a tool that may send data out is accepted only after the person copied its main argument, when no earlier accepted call had this value ([Decide calls in the inbox](decide-calls-in-the-inbox.md)). So declare the main argument as a required text of one line: an optional argument that the agent leaves out, a list, an object, an empty text, a text of spaces only and a text of several lines ask for no copy, and an agent can use them to avoid it. A tool with no main argument, and an argument declared `target`, ask for none. The copy proves that the hand passed on the value, not that the person checked it.
 
 ### Ask for several approvals
 

@@ -48,6 +48,8 @@ _BOTH = (Decision.Outcome.ACCEPTED, Decision.Outcome.REFUSED)
 _ONLY_REFUSED = (Decision.Outcome.REFUSED,)
 # In the query of the state URL of a page with a field for a text.
 _TYPED_TEXT = "typed_text"
+# The same for the field of the copy, which a reload does not keep.
+_COPY_TEXT = "copy_text"
 # In the query of the state URL of the page of a requester, and of no other.
 _REQUESTED = "requested"
 
@@ -85,6 +87,7 @@ def state_url(
     *,
     acceptance: str,
     typed_text: bool,
+    copy_text: bool = False,
 ) -> str:
     """Return the URL that an open page asks, with what the page shows now.
 
@@ -97,8 +100,11 @@ def state_url(
         fingerprint: The fingerprint that the page sends with a decision.
         acceptance: What the page says of the acceptance: the code of
             ``acceptance_blocker()``, or "" when nothing stops the acceptance.
-        typed_text: Whether the page has a field for a text, so that the answer
-            tells what becomes of it.
+        typed_text: Whether the page has a field for a reason, which a page that
+            reloads keeps, so that the answer tells what becomes of it.
+        copy_text: Whether the page has the field of the copy, which a reload does
+            not keep. So a page with both fields says that the reason is kept, and
+            not "your text".
     """
     shown = {
         "fingerprint": fingerprint,
@@ -107,6 +113,8 @@ def state_url(
     }
     if typed_text:
         shown[_TYPED_TEXT] = "1"
+    if copy_text:
+        shown[_COPY_TEXT] = "1"
     return f"{url}?{urlencode(shown)}"
 
 
@@ -137,7 +145,11 @@ def refresh_answer(request: HttpRequest, call: Call) -> JsonResponse:
     """
     closed = call.status != CallStatus.PENDING
     changes = (
-        _closing(call, request.user, typed_text=_TYPED_TEXT in request.GET)
+        _closing(
+            call,
+            request.user,
+            typed_text=_TYPED_TEXT in request.GET or _COPY_TEXT in request.GET,
+        )
         if closed
         else _changes_while_waiting(call, request.user, request.GET)
     )
@@ -251,6 +263,24 @@ def _requested_while_waiting(call: Call, shown: Mapping[str, str]) -> _Changes:
     return _Changes(())
 
 
+def _content_changed_notice(reason_kept: bool, copy_asked: bool) -> str:
+    """Return the notice of a change of content, true for each field of the page."""
+    if reason_kept and copy_asked:
+        return gettext(
+            "The content of this call changed while you were reading. Read it "
+            "again before you decide: the reason that you typed to refuse is kept."
+        )
+    if reason_kept:
+        return gettext(
+            "The content of this call changed while you were reading. Read "
+            "it again before you decide: your text is kept."
+        )
+    return gettext(
+        "The content of this call changed while you were reading. Read "
+        "it again before you decide."
+    )
+
+
 def _changes_while_waiting(
     call: Call, reader: AbstractUser, shown: Mapping[str, str]
 ) -> _Changes:
@@ -262,17 +292,7 @@ def _changes_while_waiting(
     if shown.get("fingerprint") != fingerprint:
         return _Changes(
             (),
-            (
-                gettext(
-                    "The content of this call changed while you were reading. Read "
-                    "it again before you decide: your text is kept."
-                )
-                if _TYPED_TEXT in shown
-                else gettext(
-                    "The content of this call changed while you were reading. Read "
-                    "it again before you decide."
-                )
-            ),
+            _content_changed_notice(_TYPED_TEXT in shown, _COPY_TEXT in shown),
             label=gettext("Content changed"),
             short=gettext("Content changed."),
             content_changed=True,

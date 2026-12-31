@@ -96,6 +96,7 @@ NOT_A_REFUSAL = {
     "superuser_only_call_right",
     "superuser_only_decision",
     "superuser_only_target",
+    "value_not_copied",
 }
 
 

@@ -44,6 +44,7 @@ from reststroke.models import (
     ScheduledJobRun,
     TeamManagerEntry,
     ToolApprovalsEntry,
+    ToolMainArgumentEntry,
     ToolMarkEntry,
     ToolReview,
 )
@@ -56,6 +57,7 @@ from reststroke.tools.reviews import reviews_after
 _PLAIN_MODELS = (
     ToolMarkEntry,
     ToolApprovalsEntry,
+    ToolMainArgumentEntry,
     RuleActivation,
     RuleRemoval,
     DecisionRightEntry,

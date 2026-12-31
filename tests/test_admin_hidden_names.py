@@ -37,6 +37,7 @@ from reststroke.models import (
     TeamManagerEntry,
     Tool,
     ToolApprovalsEntry,
+    ToolMainArgumentEntry,
     ToolMarkEntry,
     ToolReview,
 )
@@ -103,6 +104,15 @@ def named_rows(text):
         ),
         ToolApprovalsEntry: ToolApprovalsEntry.objects.create(
             tool=tool, actor=user, approvals_needed=2, **names
+        ),
+        ToolMainArgumentEntry: ToolMainArgumentEntry.objects.create(
+            tool=tool,
+            actor=user,
+            old_argument=text,
+            old_is_target=False,
+            new_argument=text,
+            new_is_target=False,
+            **names,
         ),
         ToolReview: ToolReview.objects.create(
             tool=tool, actor=user, fingerprint="a" * 64, seen={}, **names

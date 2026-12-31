@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.models.base import _AppendOnlyModel
-from reststroke.utils.declaration import declaration_errors
+from reststroke.utils.declaration import declaration_errors, is_target
 from reststroke.utils.fingerprint import tool_fingerprint
 
 
@@ -92,6 +92,8 @@ class Tool(models.Model):
     most. Both follow the rules of ``what_to_check``: an administrator writes
     them, nothing fills them from the served definition, and a change of
     either leaves the tool reviewed, because neither is part of the definition.
+    A change of the main argument that the check uses is recorded in a
+    ``ToolMainArgumentEntry``.
     """
 
     server = models.CharField(_("server"), max_length=255)
@@ -264,6 +266,12 @@ class Tool(models.Model):
             return ""
         return self.main_argument
 
+    @property
+    def main_argument_is_target(self) -> bool:
+        """Whether the main argument in force is declared as a ``target``."""
+        name = self.main_argument_in_force
+        return bool(name) and is_target(self.arguments[name])
+
     def clean(self) -> None:
         """Refuse a broken declaration of the arguments, with what breaks it."""
         errors = declaration_errors(self.arguments)
@@ -343,6 +351,52 @@ class ToolApprovalsEntry(_AppendOnlyModel):
         ordering = ("created_at", "pk")
         verbose_name = _("tool approvals entry")
         verbose_name_plural = _("tool approvals entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
+
+
+class ToolMainArgumentEntry(_AppendOnlyModel):
+    """An entry that records a change of the main argument that the check uses.
+
+    Entries are only added: the model refuses a change and a deletion, except
+    in the purge. It is the record of ``ToolApprovalsEntry`` for the main
+    argument in force (``Tool.main_argument_in_force``): a person who empties
+    the choice, picks another argument, or saves a declaration that drops it,
+    brings it back or marks it as ``target`` or not leaves a trace. The old
+    and the new argument are the ones that the check really uses: "" when the
+    tool has none, also when a name is stored but no longer declared. The entry
+    copies the names of the tool, so it stays readable when the tool is deleted
+    (the tool link empties), and PROTECT keeps the entries when a user is
+    deleted. The admin of the tool writes it in the same transaction as the
+    save; a change outside the admin writes none.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="main_argument_entries",
+        verbose_name=_("tool"),
+    )
+    server_name = models.CharField(_("server"), max_length=255)
+    tool_name = models.CharField(_("name"), max_length=255)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_tool_main_argument_entries",
+        verbose_name=_("actor"),
+    )
+    old_argument = models.CharField(_("old main argument"), max_length=255, blank=True)
+    old_is_target = models.BooleanField(_("old argument is a target"))
+    new_argument = models.CharField(_("new main argument"), max_length=255, blank=True)
+    new_is_target = models.BooleanField(_("new argument is a target"))
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("tool main argument entry")
+        verbose_name_plural = _("tool main argument entries")
 
     def __str__(self) -> str:
         return f"#{self.pk}"

@@ -1,5 +1,4 @@
 import re
-from datetime import timedelta
 
 import pytest
 from declarations import OPEN
@@ -7,9 +6,9 @@ from django.contrib.auth.models import Group
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone, translation
+from django.utils import translation
 from django.utils.html import strip_tags
-from inbox_calls import accepted_by
+from inbox_calls import accepted_by, expires_in
 from inbox_helpers import arrive, url
 from requesters import make_known
 from tools import client_of, person, reviewed_tool, search_tool
@@ -41,12 +40,6 @@ def listed(user):
     response = client_of(user).get(reverse("reststroke_inbox:list"))
     assert response.status_code == 200
     return response.context["rows"]
-
-
-def expires_in(call, hours):
-    """Set the deadline of a call to this many hours from now, or to none."""
-    deadline = None if hours is None else timezone.now() + timedelta(hours=hours)
-    Call.objects.filter(pk=call.pk).update(deadline=deadline)
 
 
 def listed_pks(user):

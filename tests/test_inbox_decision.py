@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from django.contrib.auth.models import Group
+from django.contrib.messages import get_messages
 from django.db import connections
 from django.urls import reverse
 from django.utils import timezone
@@ -551,3 +552,48 @@ def test_an_acceptance_before_the_last_one_says_how_many_are_missing_also_sent_t
     assert message in twice
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
+
+
+def sent_twice(client, name, call, data):
+    """Send the same form twice before any page reads the messages."""
+    client.post(url(name, call), data)
+    return client.post(url(name, call), data)
+
+
+def said(response):
+    return [str(message) for message in get_messages(response.wsgi_request)]
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "message"),
+    [
+        ("accept", {}, "Appel {pk} accepté."),
+        ("refuse", REFUSAL, "Appel {pk} refusé."),
+    ],
+)
+def test_a_decision_sent_twice_leaves_one_result_sentence(
+    call, decider, name, data, message
+):
+    data = {"fingerprint": call.compute_fingerprint(), **data}
+
+    response = sent_twice(client_of(decider), name, call, data)
+
+    assert Decision.objects.count() == 1
+    [told] = said(response)
+    assert message.format(pk=call.pk) in told
+
+
+def test_two_decisions_with_other_results_leave_both_sentences(call, decider):
+    other = arrive()
+    client = client_of(decider)
+    client.post(url("accept", call), {"fingerprint": call.compute_fingerprint()})
+
+    response = client.post(
+        url("refuse", other),
+        {"fingerprint": other.compute_fingerprint(), **REFUSAL},
+    )
+
+    told = said(response)
+    assert len(told) == 2
+    assert f"Appel {call.pk} accepté." in told[0]
+    assert f"Appel {other.pk} refusé." in told[1]

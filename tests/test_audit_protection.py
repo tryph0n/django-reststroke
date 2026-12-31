@@ -23,6 +23,7 @@ from reststroke.models import (
     TeamManagerEntry,
     Tool,
     ToolApprovalsEntry,
+    ToolMainArgumentEntry,
     ToolMarkEntry,
     ToolReview,
 )
@@ -32,6 +33,7 @@ MODELS = (
     "auditentry",
     "toolmarkentry",
     "toolapprovalsentry",
+    "toolmainargumententry",
     "ruleactivation",
     "ruleremoval",
     "ruleversion",
@@ -79,6 +81,16 @@ def rows(db):
             tool_name="search",
             actor=alice,
             approvals_needed=2,
+        ),
+        "toolmainargumententry": ToolMainArgumentEntry.objects.create(
+            tool=tool,
+            server_name="docs",
+            tool_name="search",
+            actor=alice,
+            old_argument="",
+            old_is_target=False,
+            new_argument="query",
+            new_is_target=True,
         ),
         "toolreview": ToolReview.objects.create(
             tool=tool,

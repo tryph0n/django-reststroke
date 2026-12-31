@@ -23,7 +23,7 @@ from reststroke.models import Call, Decision
 from reststroke.pages.call_rows import listed_calls
 from reststroke.pages.call_sort import choice_of
 from reststroke.pages.chosen_kind import asked_kind, inbox_url, is_identifier
-from reststroke.pages.decision_messages import already_done
+from reststroke.pages.decision_messages import add_message_once, already_done
 from reststroke.pages.decision_view import decisions_with_persons
 from reststroke.pages.inbox import decidable_calls, inbox_tabs, refusable_calls
 from reststroke.pages.reason_form import ReasonForm
@@ -125,9 +125,7 @@ def _refuse(
     level = (
         messages.SUCCESS if len(result.refused) == result.total else messages.WARNING
     )
-    messages.add_message(
-        request, level, result_message(result, asked_kind(request.GET))
-    )
+    add_message_once(request, level, result_message(result, asked_kind(request.GET)))
     return HttpResponseRedirect(_list_url(request))
 
 

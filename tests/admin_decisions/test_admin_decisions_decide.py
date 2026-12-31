@@ -84,6 +84,16 @@ def test_a_second_click_on_refuse_says_again_that_the_call_is_refused(call, deci
     assert Decision.objects.get().reason_code == "not_requested"
 
 
+def test_a_refusal_sent_twice_leaves_one_result_sentence(call, decider):
+    client = client_of(decider)
+    data = {"fingerprint": call.compute_fingerprint(), "reason": "not_requested"}
+    client.post(refuse_url(call), data)
+
+    again = client.post(refuse_url(call), data)
+
+    assert page_messages(again) == [refused_message(call)]
+
+
 def test_a_call_past_its_deadline_has_only_the_refuse_link(known, decider, settings):
     settings.RESTSTROKE_DEADLINE_SECONDS = 0
     call = arrive()

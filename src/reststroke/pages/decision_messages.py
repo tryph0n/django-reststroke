@@ -4,7 +4,9 @@ The decision pages of the admin and of the inbox show the same texts, so they
 live here. ``after_decision`` holds what only the inbox does: it opens the next call.
 """
 
+from django.contrib import messages
 from django.contrib.auth.models import AbstractUser
+from django.http import HttpRequest
 from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
 
@@ -12,6 +14,7 @@ from reststroke.calls.decisions import (
     ALREADY_APPROVED,
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
+    VALUE_NOT_COPIED,
     DecisionRefused,
     approvers_of,
 )
@@ -69,6 +72,7 @@ CLICK_MESSAGES = {
         "Nothing is sent: the content changed. Read the call again."
     ),
     DEADLINE_PASSED: _("Nothing is sent: the deadline passed."),
+    VALUE_NOT_COPIED: _("Nothing is sent: this is not the value of the call."),
 }
 NO_FINGERPRINT_MESSAGE = _(
     "The decision came without the fingerprint of the call. Open the call "
@@ -81,6 +85,28 @@ PERSONAL_RULE_MADE = _(
 PERSONAL_RULE_IN_FORCE = _(
     "You already have a personal rule on this tool: {state}. The box changed nothing."
 )
+
+
+def add_message_once(request: HttpRequest, level: int, text: str) -> None:
+    """Add a message, unless the same one already waits for the next page.
+
+    A double click sends the form twice and the server answers both with the
+    same result sentence. Without this check the page that opens shows it
+    twice, and a person reads two events. A message with another level or
+    another text is added: it tells something that the first does not.
+
+    Args:
+        request: The request that carries the messages.
+        level: The level of the message, one of ``django.contrib.messages``.
+        text: The text of the message.
+    """
+    storage = messages.get_messages(request)
+    waiting = [(message.level, str(message.message)) for message in storage]
+    # Reading marks the messages as shown, which would drop them at the end of
+    # the response.
+    storage.used = False
+    if (level, str(text)) not in waiting:
+        messages.add_message(request, level, text)
 
 
 def click_message(code: str) -> str:

@@ -44,6 +44,7 @@ REVOKE UPDATE, DELETE, TRUNCATE ON
     reststroke_ruleversion,
     reststroke_teammanagerentry,
     reststroke_toolapprovalsentry,
+    reststroke_toolmainargumententry,
     reststroke_toolmarkentry,
     reststroke_toolreview
 FROM reststroke_app;
@@ -53,6 +54,7 @@ GRANT UPDATE (tool_id, group_id) ON reststroke_decisionrightentry TO reststroke_
 GRANT UPDATE (group_id) ON reststroke_groupmembershipentry TO reststroke_app;
 GRANT UPDATE (group_id) ON reststroke_teammanagerentry TO reststroke_app;
 GRANT UPDATE (tool_id) ON reststroke_toolapprovalsentry TO reststroke_app;
+GRANT UPDATE (tool_id) ON reststroke_toolmainargumententry TO reststroke_app;
 GRANT UPDATE (tool_id) ON reststroke_toolmarkentry TO reststroke_app;
 GRANT UPDATE (tool_id) ON reststroke_toolreview TO reststroke_app;
 

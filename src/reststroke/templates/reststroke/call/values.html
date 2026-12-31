@@ -12,6 +12,7 @@
   {% if decision_view.sends_data_out and not main %}<p>{% translate "Check which data goes out, and who receives it." %}</p>{% endif %}
 </div>
 {% endif %}
+{% include "reststroke/call/facts.html" %}
 {% endwith %}
 {% include "reststroke/call/other_arguments.html" with arguments=decision_view leaving=decision_view.sends_data_out only %}
 {% endif %}
