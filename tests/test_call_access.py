@@ -210,7 +210,7 @@ def test_the_two_places_show_the_reason_and_not_the_details_of_a_call_above_the_
 
     def shown_to(user):
         client = client_of(user)
-        history = client.get(reverse("reststroke_inbox:tool_history", args=[tool.pk]))
+        history = client.get(reverse("reststroke_inbox:follow_up_tool", args=[tool.pk]))
         decision = client.get(url("decision", waiting))
         return (
             [row.reason for row in history.context["rows"] if row.reason],

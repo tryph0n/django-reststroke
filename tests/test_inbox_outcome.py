@@ -103,7 +103,7 @@ def test_the_history_of_a_tool_gives_the_status_with_its_outcome(known, tool, de
     call = forwarded_with("failed", known, tool, decider)
 
     page = client_of(decider).get(
-        reverse("reststroke_inbox:tool_history", args=[call.tool_id])
+        reverse("reststroke_inbox:follow_up_tool", args=[call.tool_id])
     )
 
     assert "Transmis · Échoué" in page.content.decode()
