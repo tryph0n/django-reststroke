@@ -77,7 +77,7 @@ Each rule gives its reason after it. Cite a rule by its number.
 21. A clip is a short video of the running demo, with one idea and the screens of one role. It shows real pages and output, and each cut is visible. Its files are in `doc/clips/`, and a page shows it with the directive `clip` of `doc/conf.py`. The maintainer keeps the script that films it outside this repository.
     - Pages: the README and the home page of this site show the whole story, in the same clip. A how-to page has at most one, next to its steps. Other pages have none, because a reader cannot scan a clip.
     - Length: 30 seconds at most, because people do not finish a longer video.
-    - Picture: a narrow browser window, in one scale, with no zoom or crop, because many people watch on a phone. A number on the page ("3 calls wait") agrees with the picture.
+    - Picture: a narrow browser window, in one scale, with no zoom or crop, because many people watch on a phone. A number on the page ("To decide (3)") agrees with the picture.
     - Labels: about five short ones, on the page, each next to what it names. No band of subtitles: it takes room and draws the eye away from the page. No label repeats the page or hides what the scene is about.
     - Language: the demo runs whole in one language, English or French (`DEMO_LANGUAGE` in `demo/README.md`). The clips are filmed in English, with the English screens, data and typed text, as in the page.
     - Agent: the clip says "the agent". It names no AI model and does not claim that one plays. `demo/README.md` says who plays each scene.
