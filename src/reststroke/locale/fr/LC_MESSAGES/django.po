@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 06:37+0000\n"
+"POT-Creation-Date: 2026-12-31 06:40+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1343,6 +1343,9 @@ msgstr "Rien n’est envoyé : le contenu a changé. Relisez l’appel."
 msgid "Nothing is sent: the deadline passed."
 msgstr "Rien n’est envoyé : la date limite est passée."
 
+msgid "Nothing is sent: this is not the value of the call."
+msgstr "Rien n’est envoyé : ce n’est pas la valeur de l’appel."
+
 msgid ""
 "The decision came without the fingerprint of the call. Open the call again, "
 "then accept it or refuse it."
@@ -1794,6 +1797,9 @@ msgstr "Une acceptation avant la dernière : l’appel reste en attente"
 
 msgid "The call changed since it was read or accepted"
 msgstr "L’appel a changé depuis sa lecture ou son acceptation"
+
+msgid "The person did not copy the value of the call"
+msgstr "La personne n’a pas recopié la valeur de l’appel"
 
 msgid "The deadline of the call has passed"
 msgstr "La date limite de l’appel est passée"

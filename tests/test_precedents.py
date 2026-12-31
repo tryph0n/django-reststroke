@@ -357,3 +357,15 @@ def test_the_number_of_queries_does_not_grow_with_the_calls(tool, reader, level_
         return len(captured)
 
     assert queries(*calls) == queries(calls[0])
+
+
+def test_a_call_with_no_answer_is_told_from_a_call_with_a_precedent(reader):
+    accepted(reader, to="ann")
+    with_precedent, without = sent(to="ann"), sent(to="bob")
+    stranger = person("stranger")
+
+    assert precedents(reader, with_precedent, without).has_precedent() == {
+        with_precedent.pk: True,
+        without.pk: False,
+    }
+    assert precedents(stranger, with_precedent, without).has_precedent() == {}

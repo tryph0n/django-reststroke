@@ -17,6 +17,7 @@ from reststroke.calls.argument_text import (
 )
 from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
+from reststroke.calls.precedents import Precedents
 from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
 from reststroke.pages.call_facts import Fact, FactContext, facts_of
 from reststroke.pages.long_values import (
@@ -953,6 +954,8 @@ def build_decision_view(
     # the page are those that the check of a decision uses.
     rules = rules_in_force([call.tool_id])[call.tool_id]
     requirements = requirements_now(call, rules)
+    precedents = Precedents(reader, [call], {call.tool_id: rules})
+    has_precedent = precedents.has_precedent() if pending else {}
     return DecisionView(
         sends_data_out=sends_data_out_mark(call),
         why_it_waits=_why_it_waits(entry),
@@ -985,5 +988,8 @@ def build_decision_view(
         content_emptied=call.content_emptied_at is not None,
         later_calls=later_calls,
         more_later_calls=more_later_calls,
-        facts=facts_of(call, FactContext(reader, rules, call_url)),
+        facts=facts_of(
+            call,
+            FactContext(reader, rules, call_url, precedents, has_precedent),
+        ),
     )

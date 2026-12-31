@@ -6,7 +6,7 @@ give facts: a new kind of fact is a function added to it, and the block and its
 template stay as they are.
 """
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import NamedTuple
 
 from django.contrib.auth.models import AbstractUser
@@ -57,11 +57,17 @@ class FactContext(NamedTuple):
         reader: The person who reads the page.
         rules: The rules in force of the tool of the call (``rules_in_force()``).
         call_url: The page of another call, from its number; None for no link.
+        precedents: The query of the earlier accepted calls for this reader and
+            call, made once by the page.
+        has_precedent: ``precedents.has_precedent()``, read once: the facts and the
+            value to copy of the page use the same answer.
     """
 
     reader: AbstractUser
     rules: Sequence[Rule]
     call_url: Callable[[int], str] | None
+    precedents: Precedents
+    has_precedent: Mapping[int, bool]
 
 
 def facts_of(call: Call, context: FactContext) -> list[Fact]:
@@ -220,10 +226,10 @@ def _precedent_facts(call: Call, context: FactContext) -> list[Fact]:
     tool = call.tool
     if tool is None or call.status != CallStatus.PENDING:
         return []
-    precedents = Precedents(context.reader, [call], {call.tool_id: context.rules})
+    precedents = context.precedents
     facts = []
     name = tool.main_argument_in_force
-    if call.pk in precedents.without_precedent():
+    if context.has_precedent.get(call.pk) is False:
         facts.append(
             Fact(
                 no_precedent_parts(

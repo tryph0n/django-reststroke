@@ -14,6 +14,7 @@ from reststroke.calls.decisions import (
     ALREADY_APPROVED,
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
+    VALUE_NOT_COPIED,
     DecisionRefused,
     approvers_of,
 )
@@ -71,6 +72,7 @@ CLICK_MESSAGES = {
         "Nothing is sent: the content changed. Read the call again."
     ),
     DEADLINE_PASSED: _("Nothing is sent: the deadline passed."),
+    VALUE_NOT_COPIED: _("Nothing is sent: this is not the value of the call."),
 }
 NO_FINGERPRINT_MESSAGE = _(
     "The decision came without the fingerprint of the call. Open the call "

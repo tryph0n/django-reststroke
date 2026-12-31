@@ -8,6 +8,11 @@ Two values are the same when PostgreSQL writes the same JSON text for them
 (``jsonb``): the number 12 and the text "12" differ, and so do 1 and 1.0, two
 letters of another case, and a text with a hidden character and the same text
 without it. The order of the keys of an object does not count.
+
+The query reads the stored arguments of the accepted calls and does not compute
+the fingerprint of a call again. A call whose stored arguments changed in the
+database after its acceptance (an edit with SQL, a restore) counts with its new
+value, not with the value that the person accepted.
 """
 
 import json
@@ -103,7 +108,7 @@ class Precedents:
         tools = {call.tool_id: call.tool for call in calls if call.tool is not None}
         self._call_ids = [call.pk for call in calls]
         self._compared = {
-            pk: name for pk, tool in tools.items() if (name := _compared_argument(tool))
+            pk: name for pk, tool in tools.items() if (name := compared_argument(tool))
         }
         self._targets = {
             pk: names for pk, tool in tools.items() if (names := _target_names(tool))
@@ -115,22 +120,34 @@ class Precedents:
             pk: self._scope.arguments_read(pk) for pk in self._scope.closing_rules
         }
 
-    def without_precedent(self) -> set[int]:
-        """Return the pks of the calls whose main argument has no precedent.
+    def has_precedent(self) -> dict[int, bool]:
+        """Return, for each call that got an answer, whether its value has a precedent.
 
         Only a tool that may send data out, with a main argument in force that is
         not a ``target``, compares a value. A call that does not have the argument
-        has no value to compare, so it is not in the result. The precedent must be
-        accepted before the call arrived, so the answer for a call does not change
-        when a person accepts another call with the same value.
+        has no value to compare, and a call that the reader may not decide, that
+        does not wait or that a right or a level rule left out between two reads
+        gets no answer: it is not in the result. A guard reads the difference
+        between "no answer" and "a precedent", and refuses the first. The precedent
+        must be accepted before the call arrived, so the answer for a call does not
+        change when a person accepts another call with the same value.
         """
         waiting = self._waiting(self._compared)
         oldest = self._accepted(self._compared, waiting)
         return {
-            call.call_id
+            call.call_id: _before(
+                oldest.get((call.tool_id, call.value)), call.arrived_at
+            )
             for call in waiting
-            if not _before(oldest.get((call.tool_id, call.value)), call.arrived_at)
         }
+
+    def without_precedent(self) -> set[int]:
+        """Return the pks of the calls whose main argument has no precedent.
+
+        A call with no answer (``has_precedent()``) is not in the result, as a
+        call with a precedent.
+        """
+        return {pk for pk, found in self.has_precedent().items() if not found}
 
     def with_nothing_to_compare(self) -> set[int]:
         """Return the calls of ``without_precedent()`` whose tool had no accepted call.
@@ -287,7 +304,7 @@ class Precedents:
         return self._scope.covers(tool_id, arguments)
 
 
-def _compared_argument(tool: Tool) -> str:
+def compared_argument(tool: Tool) -> str:
     """Return the argument whose value needs a precedent, or "" when none does."""
     name = tool.main_argument_in_force
     return name if tool.sends_data_out and name not in _target_names(tool) else ""

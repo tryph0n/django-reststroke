@@ -10,14 +10,30 @@ from tools import person
 from reststroke.calls.decisions import decide
 from reststroke.calls.expiries import expire_calls
 from reststroke.calls.forwards import forward_call
+from reststroke.calls.precedents import Precedents
+from reststroke.calls.value_copy import value_to_copy
 from reststroke.models import Agent, AuditEntry, Call, Decision, Rule, Tool
 from reststroke.models.base import _allow_purge
 from reststroke.statuses import CallStatus
 
 
+def copy_to_type(user, call):
+    """Return the text that ``user`` types to accept the call, or None for no copy."""
+    return value_to_copy(call, Precedents(user, [call]).has_precedent()).text
+
+
 def accepted_by(call, user):
+    """Accept the call as ``user``, with the copy that its main argument asks for.
+
+    The one place where the older tests give the copy of ``value_to_copy()``; a
+    test of the copy itself types a literal text.
+    """
     decide(
-        call, user, Decision.Outcome.ACCEPTED, fingerprint=call.compute_fingerprint()
+        call,
+        user,
+        Decision.Outcome.ACCEPTED,
+        fingerprint=call.compute_fingerprint(),
+        copied_value=copy_to_type(user, call),
     )
 
 
