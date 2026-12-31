@@ -68,6 +68,27 @@ Each rule gives its reason after it. Cite a rule by its number.
     - in a decision record, only for a decision about a flow.
 
     All stay draw.io. A tall diagram fills more than one screen.
+
+    A diagram follows these rules, so that the docs and the product look like one thing. The colours are those of the pages of a call (`src/reststroke/static/reststroke/pages.css`):
+
+    | Part | Fill | Text | Border |
+    |---|---|---|---|
+    | Agent program | `#fbf3c4` | `#1a1e23` | 2 px |
+    | Gate | `#1a1e23` | `#ffffff` | 2 px |
+    | reststroke | `#ffffff` | `#1a1e23` | 4 px |
+    | Person | `#0a4d9c` | `#ffffff` | 2 px |
+    | Tool server, CI, a step that runs by itself | `#eceff0` | `#1a1e23` | 2 px |
+    | Outside your control (the AI provider) | `#ffffff` | `#1a1e23` | dashed |
+    | Refusal | `#ffffff` | `#ae1218` | `#ae1218` |
+
+    - Colour is never the only sign ([WCAG 2.2, 1.4.1](https://www.w3.org/TR/WCAG22/#use-of-color)): each box names its part, and a refusal has the word "refused" or its code. Arrows, and all borders except the one of a refusal, are `#1a1e23`, which has a contrast above 3 on white ([WCAG 2.2, 1.4.11](https://www.w3.org/TR/WCAG22/#non-text-contrast)).
+    - Arrows are strictly horizontal or vertical, with a fixed exit point and entry point at the same x or y. A path that turns uses right angles. A solid arrow is a request and a dashed one is its answer; the page, a small legend or the labels say so. Two arrows, not one with two heads, because each direction carries something else.
+    - A label never touches a line or a box: it keeps at least 10 px of space on each side. It has at most 6 words, and a box has at most 20, because a longer text belongs to the page.
+    - A diagram is at most 1,100 px wide, with text of 20 px or more, so that the text keeps about 13 px on a docs page of 750 px.
+    - Square corners; no shadow, gradient or icon. A white background, and no second version for dark mode, because it would double each pair to maintain.
+    - Words: agent program, gate, reststroke, person who decides, tool server. The pictures of the README use shorter ones (agent, your tools), because its reader has not met these words yet.
+    - The alternative text says in at most 155 characters what the picture is ([Google style guide](https://developers.google.com/style/images)). The page gives the facts of the picture as text or as a table ([W3C, complex images](https://www.w3.org/WAI/tutorials/images/complex/)).
+    - Before a commit, open the exported PNG at full size and look at each arrow and each label: no script sees a label on a line.
 17. The text names the product "reststroke", on every page and in the README, and no other name. The reader meets one name, the name of the package.
 18. A page, a docstring and a comment cite no issue, pull request or ticket number, and no link to one of this repository. A number tells the reader nothing, and git and the tracker hold the history. Only the changelog keeps its links to the pull requests and the commits. A test checks it.
 19. A Python role uses the short form (`` {py:class}`~reststroke.models.CallRight` ``), with at most one role for each fact. The full dotted path makes long lines, and the link stays.
