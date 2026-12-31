@@ -101,6 +101,19 @@ In a clone of a fork, give `upstream/main`.
   - `src/reststroke/gate/agent_side.py`
   - `src/reststroke/utils/keys.py`
 
+## sign-in-proofs
+
+![Flow of a request: the gate checks the token of the user, and reststroke checks the agent key that the gate passes on.](sign-in-proofs.drawio.png)
+
+- **Answers:** in sign-in mode, which proof does each party send, where does it travel, and who checks it?
+- **Shown in:** [Set up the sign-in mode for production](../how-to/sign-in-production.md#the-two-proofs-of-a-call).
+- **False when:** the token or the agent key travels in another place, another part checks one of them, or the gate passes the token on. Also when the gate gets the signing keys from another party.
+- **Look at it when these change:**
+  - `src/reststroke/gate/sign_in.py`
+  - `src/reststroke/gate/agent_key.py`
+  - `src/reststroke/gate/server.py`
+  - `src/reststroke/calls/arrivals.py`
+
 ## workflow
 
 ![Five steps from left to right: plan and issue, build, check, tests, read and merge. An arrow goes back from check to build: fixed, then checked again.](workflow.drawio.png)
