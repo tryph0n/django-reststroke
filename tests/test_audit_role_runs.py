@@ -128,6 +128,7 @@ def test_the_delete_of_a_tool_a_group_and_an_agent_nulls_the_column_of_their_rec
     rows = {
         "mark": plain_row("toolmarkentry", OLD, world),
         "approvals": plain_row("toolapprovalsentry", OLD, world),
+        "main_argument": plain_row("toolmainargumententry", OLD, world),
         "review": review(OLD, world),
         "right": plain_row("decisionrightentry", OLD, world),
         "agent_state": plain_row("agentstateentry", OLD, world),
@@ -151,6 +152,7 @@ def test_the_delete_of_a_tool_a_group_and_an_agent_nulls_the_column_of_their_rec
     nulled = {
         "mark": ["tool_id"],
         "approvals": ["tool_id"],
+        "main_argument": ["tool_id"],
         "review": ["tool_id"],
         "right": ["tool_id", "group_id"],
         "agent_state": ["agent_id"],

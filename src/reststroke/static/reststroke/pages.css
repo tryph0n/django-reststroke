@@ -1186,6 +1186,24 @@
   font-weight: 700;
 }
 
+/* The value to copy, just above the two buttons. */
+.reststroke-inbox .reststroke-copyout,
+.reststroke-admin .reststroke-copyout {
+  margin-top: 12px;
+}
+
+.reststroke-inbox .reststroke-copyout .reststroke-field,
+.reststroke-admin .reststroke-copyout .reststroke-field,
+.reststroke-inbox .reststroke-copyout code,
+.reststroke-admin .reststroke-copyout code {
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-copyout .reststroke-error,
+.reststroke-admin .reststroke-copyout .reststroke-error {
+  margin-top: 4px;
+}
+
 /* The decision: two buttons, the same size, always level. */
 .reststroke-inbox .reststroke-two,
 .reststroke-admin .reststroke-two {
@@ -2620,4 +2638,29 @@ html:has(.reststroke-admin .reststroke-reasons) {
     content: attr(data-label) " ";
     font-size: 0.8125rem;
   }
+}
+
+/* What reststroke noticed: a block with a frame, so it reads as a different voice than the agent. */
+.reststroke-inbox .reststroke-facts,
+.reststroke-admin .reststroke-facts {
+  margin-top: 14px;
+  padding: 8px 12px 9px;
+  border: 1.5px solid var(--reststroke-line);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-facts code,
+.reststroke-admin .reststroke-facts code {
+  font: 600 0.9375rem/1.4 var(--reststroke-mono);
+}
+
+.reststroke-inbox .reststroke-facts p + p,
+.reststroke-admin .reststroke-facts p + p {
+  margin-top: 3px;
+}
+
+.reststroke-inbox .reststroke-facts .reststroke-proof,
+.reststroke-admin .reststroke-facts .reststroke-proof {
+  font-weight: 400;
 }

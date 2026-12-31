@@ -3,6 +3,8 @@
 import copy
 import logging
 from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
 from enum import Enum
 
 from django.conf import settings
@@ -10,6 +12,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.db.models import Count, Max, Q, QuerySet
+from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from reststroke.models import (
@@ -23,7 +26,9 @@ from reststroke.models import (
     RuleRight,
     Tool,
 )
-from reststroke.rules.in_force import requirements_now, rules_in_force
+from reststroke.rules.evaluation import call_requirements
+from reststroke.rules.in_force import levels_given, requirements_now, rules_in_force
+from reststroke.utils.days import day_of
 from reststroke.utils.declaration import target_arguments, target_values
 from reststroke.utils.log_fields import (
     Event,
@@ -536,6 +541,8 @@ def decision_refusals(
     It runs at most three queries, whatever the number of calls: the rules in
     force of their tools, the rights of the user, and the tools that reserve the
     decision of one's own call when a call is the user's own. No cache.
+    ``decidable_calls_of()`` gives the same rule to a query over calls that are too
+    many to load: a change here needs the same change there.
 
     Args:
         user: The person who would decide.
@@ -566,6 +573,20 @@ def decision_refusals(
     return {call.pk: refusal(call) for call in calls}
 
 
+def _highest_levels(user: AbstractUser, tool_ids: Collection[int]) -> dict[int, int]:
+    """Return the highest level that the rights of the user cover, by tool.
+
+    A tool on which the user has no right is absent. The superuser status plays
+    no part: a superuser needs no right.
+    """
+    return dict(
+        DecisionRight.objects.filter(tool__in=tool_ids, group__in=user.groups.all())
+        .values("tool")
+        .annotate(highest=Max("level"))
+        .values_list("tool", "highest")
+    )
+
+
 def _covered_calls(
     user: AbstractUser,
     calls: Collection[Call],
@@ -582,12 +603,7 @@ def _covered_calls(
     tool_ids = {call.tool_id for call in with_tool}
     if rules_of_tools is None:
         rules_of_tools = rules_in_force(tool_ids)
-    highest = dict(
-        DecisionRight.objects.filter(tool__in=tool_ids, group__in=user.groups.all())
-        .values("tool")
-        .annotate(highest=Max("level"))
-        .values_list("tool", "highest")
-    )
+    highest = _highest_levels(user, tool_ids)
     return {
         call.pk
         for call in with_tool
@@ -595,6 +611,96 @@ def _covered_calls(
         and requirements_now(call, rules_of_tools[call.tool_id]).level
         <= highest[call.tool_id]
     }
+
+
+@dataclass(frozen=True)
+class DecidableCalls:
+    """The calls of some tools that a person may decide, for a query over many calls.
+
+    It gives the answer of ``decision_refusals()`` for calls that are too many to
+    load. A call is one that the person may decide when it is in ``stored`` and
+    ``covers()`` is True for its tool and its arguments. The two parts are apart
+    because the database holds the level of a call at its arrival, and only the
+    rules in force give the one of today (``requirements_now()``).
+
+    Attributes:
+        stored: The calls that the person may decide by what the database holds:
+            their tool, their level at the arrival, and the limits on one's own
+            calls. No status is checked.
+        closing_rules: For each tool, the rules that decide today and give a level
+            above the right of the person. A tool with none is absent: each of
+            its calls in ``stored`` is then one that the person may decide.
+        today: The day on which the rules decide.
+    """
+
+    stored: QuerySet[Call]
+    closing_rules: Mapping[int, Sequence[Rule]]
+    today: date
+
+    def arguments_read(self, tool_id: int) -> list[str]:
+        """Return the arguments that ``covers()`` needs for the tool, each once."""
+        rules = self.closing_rules.get(tool_id, ())
+        return sorted({rule.in_force.argument for rule in rules} - {""})
+
+    def covers(self, tool_id: int, arguments: dict[str, object]) -> bool:
+        """Return whether no rule in force puts such a call above the right.
+
+        Args:
+            tool_id: The tool of the call.
+            arguments: The arguments of the call, at least those of
+                ``arguments_read()`` that it has.
+        """
+        rules = self.closing_rules.get(tool_id, ())
+        found = call_requirements(rules, arguments, self.today, tool_approvals=1)
+        return found.level == 0
+
+
+def decidable_calls_of(
+    user: AbstractUser,
+    tool_ids: Collection[int],
+    rules_of_tools: Mapping[int | None, Sequence[Rule]] | None = None,
+) -> DecidableCalls:
+    """Return the calls of the tools that the user may decide, not loaded.
+
+    It is the rule of ``decision_refusals()`` in a form that a query can use: a
+    change of one of the two needs the same change in the other. It runs at most
+    three queries, whatever the number of calls: the rules in force of the tools,
+    the rights of the user, and the tools that reserve the decision of one's own
+    call. No cache.
+
+    Args:
+        user: The person who would decide.
+        tool_ids: The pks of the tools.
+        rules_of_tools: The rules in force of the tools, when the caller already
+            loaded them (``rules_in_force()``); ``None`` reads them now.
+    """
+    today = day_of(timezone.now())
+    if not user.is_active:
+        return DecidableCalls(Call.objects.none(), {}, today)
+    closing: dict[int, list[Rule]] = {}
+    if user.is_superuser:
+        covered = Q(tool__in=tool_ids)
+    else:
+        highest = _highest_levels(user, tool_ids)
+        covered = Q(pk__in=[])
+        for level in set(highest.values()):
+            tools = [tool_id for tool_id, held in highest.items() if held == level]
+            covered |= Q(tool__in=tools, level__lte=level)
+        if rules_of_tools is None:
+            rules_of_tools = rules_in_force(highest)
+        for tool_id, held in highest.items():
+            above = [
+                rule
+                for rule in rules_of_tools[tool_id]
+                if any(level > held for level in levels_given([rule], today))
+            ]
+            if above:
+                closing[tool_id] = above
+    barred = Q(rights_class=Call.RightsClass.ABOVE) | Q(
+        tool__in=_tools_reserving_own_calls(user, tool_ids)
+    )
+    stored = Call.objects.filter(covered).exclude(barred, requester=user)
+    return DecidableCalls(stored, closing, today)
 
 
 class CallAccess(Enum):

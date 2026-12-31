@@ -6,7 +6,10 @@ from django.contrib.auth.models import AbstractUser
 from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.http import HttpRequest
+from django.views.decorators.debug import sensitive_variables
 
+from reststroke.calls.precedents import Precedents
+from reststroke.calls.value_copy import is_copied, value_to_copy
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import decision_fact, decision_refusal
 from reststroke.rules.in_force import requirements_now, rules_in_force
@@ -25,6 +28,9 @@ FINGERPRINT_MISMATCH = "fingerprint_mismatch"
 # The person already accepted the call, which needs the acceptance of several
 # distinct persons: a second acceptance by one person is no second check.
 ALREADY_APPROVED = "already_approved"
+# The call needs the copy of its main argument (``value_to_copy()``), and the
+# person gave none or another text. The entry never holds the text typed.
+VALUE_NOT_COPIED = "value_not_copied"
 # The audit entry of an acceptance before the last one: the call stays waiting.
 APPROVAL_RECORDED = "approval_recorded"
 
@@ -185,6 +191,7 @@ class InvalidReason(ValueError):
     """The reason of a decision is not one that ``decide()`` can store."""
 
 
+@sensitive_variables("details")
 def _check_reason(outcome: str, reason_code: str, details: str) -> None:
     """Raise ``InvalidReason`` when the decision cannot have this reason."""
     if outcome != Decision.Outcome.REFUSED:
@@ -196,6 +203,7 @@ def _check_reason(outcome: str, reason_code: str, details: str) -> None:
         raise InvalidReason(f"The reason {reason_code} needs details.")
 
 
+@sensitive_variables("copied_value", "reason")
 def decide(
     call: Call,
     user: AbstractUser,
@@ -205,6 +213,7 @@ def decide(
     fingerprint: str,
     reason_code: str = "",
     personal_rule: bool = False,
+    copied_value: str | None = None,
     request: HttpRequest | None = None,
 ) -> Decision:
     """Record the decision of the user on the call, and return it.
@@ -263,6 +272,15 @@ def decide(
     ``DecisionRefused``. A caller that runs inside its own transaction catches
     ``DecisionRefused``, else its rollback removes the entry.
 
+    An acceptance of a call whose main argument has no precedent needs
+    ``copied_value``, the text that the person typed (``value_to_copy()``, compared
+    without the spaces and the line breaks at both ends, a carriage return too). With another text, with
+    none (a caller that forgets it) and with no answer of the query (a right or a
+    level rule changed between two reads), the acceptance gets ``VALUE_NOT_COPIED``,
+    after the checks above: a call that changed, expired or was decided is
+    reported as such. A refusal never asks for it. The text typed goes nowhere: not
+    in the audit entry, the exception or a log.
+
     ``personal_rule`` asks for a personal rule, a rule on the calls of one person,
     for the user and the
     tool of the call. An acceptance makes it in the same transaction, after
@@ -294,6 +312,14 @@ def decide(
             code = acceptance
         elif accepting and user.pk in (approvers := approvers_of(locked, computed)):
             code = ALREADY_APPROVED
+        elif accepting and not is_copied(
+            value_to_copy(
+                locked,
+                Precedents(user, [locked], {locked.tool_id: rules}).has_precedent(),
+            ),
+            copied_value,
+        ):
+            code = VALUE_NOT_COPIED
         else:
             _check_reason(outcome, reason_code, reason)
             new_status = _STATUS_OF_OUTCOME[outcome]

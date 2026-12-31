@@ -17,6 +17,7 @@
   {% if decision_view.sends_data_out and not main %}<p>{% translate "Check which data goes out, and who receives it." %}</p>{% endif %}
 </div>
 {% endif %}
+{% include "reststroke/call/facts.html" %}
 {% endwith %}
 {% if decision_view.short_rows %}
 <dl class="reststroke-args{% if decision_view.sends_data_out %} reststroke-leaving{% endif %}">{% for row in decision_view.short_rows %}<div><dt>{{ row.key|marked }}</dt><dd>{{ row.text|marked }}</dd></div>{% endfor %}</dl>

@@ -1,14 +1,13 @@
 """The filter of the list by kind of work, and the kind in the decision view."""
 
 import re
-from datetime import timedelta
 
 import pytest
 from declarations import OPEN
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
+from inbox_calls import expires_in
 from inbox_helpers import arrive, url
 from requesters import make_known
 from tools import client_of, person, reviewed_tool, search_tool, superuser
@@ -63,11 +62,6 @@ def filter_of(user, query=""):
     """Return the choices of the filter: the label, the count and if it is current."""
     choices = page_of(user, query).context["kinds"]
     return [(choice.label, choice.count, choice.current) for choice in choices]
-
-
-def expires_in(call, hours):
-    deadline = timezone.now() + timedelta(hours=hours)
-    Call.objects.filter(pk=call.pk).update(deadline=deadline)
 
 
 def test_the_filter_counts_only_the_calls_that_the_person_may_decide(

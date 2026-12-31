@@ -2,7 +2,8 @@
 <form method="post" action="{{ accept_url }}" id="reststroke-accept-form">
   {% csrf_token %}
   <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
-  <button type="submit" formmethod="dialog" hidden></button>
+  {% if copy_field.shown %}<button type="submit" class="reststroke-sr-only" tabindex="-1" aria-hidden="true" name="check_copy" value="1">{% translate "Check the copied value" %}</button>
+  {% else %}<button type="submit" formmethod="dialog" hidden></button>{% endif %}
   <button type="submit" class="reststroke-go" data-reststroke-outcome="accepted" aria-describedby="reststroke-accept-help"><span>{% translate "Accept" %}</span></button>
   <div class="reststroke-under" id="reststroke-accept-help"><p class="reststroke-note reststroke-late" data-reststroke-text="short" data-reststroke-show="short" hidden></p><p class="reststroke-note">{% translate "Final." %}</p></div>
 </form>

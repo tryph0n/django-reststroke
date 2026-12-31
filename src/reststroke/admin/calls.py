@@ -14,9 +14,11 @@ from django.db import models
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import URLPattern, path, reverse
+from django.utils.decorators import method_decorator
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.debug import sensitive_post_parameters
 
 from reststroke.admin.base import (
     ShownStatusesMixin,
@@ -28,6 +30,7 @@ from reststroke.admin.shown import ShownNamesInline
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
+    VALUE_NOT_COPIED,
     DecisionRefused,
     InvalidReason,
     acceptance_blocker,
@@ -41,9 +44,17 @@ from reststroke.models import (
     RuleVersion,
 )
 from reststroke.pages.call_page import call_context
+from reststroke.pages.copy_field import (
+    CHECK_COPY,
+    COPY_FIELD,
+    CopyField,
+    copy_field_now,
+    top_line,
+)
 from reststroke.pages.decision_messages import (
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
+    add_message_once,
     already_done,
     click_message,
     done_text,
@@ -75,6 +86,11 @@ from reststroke.rights import (
 from reststroke.rules.in_force import requirements_now, stored_source
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_lines
+
+
+def _call_page(number: int) -> str:
+    """Return the page of a call in the admin, for the facts that cite a call."""
+    return reverse("admin:reststroke_call_change", args=[number])
 
 
 def _version_url(
@@ -626,7 +642,7 @@ class CallAdmin(_ReadOnlyAdmin):
         """
         if obj is not None and decision_refusal(request.user, obj) is None:
             context |= {
-                **call_context(request, obj),
+                **call_context(request, obj, _call_page),
                 "accept_url": reverse("admin:reststroke_call_accept", args=[obj.pk]),
                 "refuse_url": reverse("admin:reststroke_call_refuse", args=[obj.pk]),
             }
@@ -662,13 +678,15 @@ class CallAdmin(_ReadOnlyAdmin):
 
     def _post_decision(
         self, request: HttpRequest, call: Call, outcome: str
-    ) -> HttpResponse | ReasonForm:
+    ) -> HttpResponse | ReasonForm | CopyField:
         """Decide the call of a POST, and return where the person goes next.
 
         Returns:
             A redirect, or the form of the refusal when its page must come back
             with the call as it is now: the refusal has no reason or lacks its
             details, or it came too late because the content of the call changed.
+            The field of the copy when the acceptance lacked the right value: the
+            page comes back with the text that the person typed.
         """
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])
         refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
@@ -689,6 +707,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 reason_code=reason_code,
                 fingerprint=posted,
                 personal_rule=personal,
+                copied_value=request.POST.get(COPY_FIELD),
                 request=request,
             )
         except Call.DoesNotExist as gone:
@@ -721,6 +740,12 @@ class CallAdmin(_ReadOnlyAdmin):
                 rule = rule_of_first_click(call, request.user, personal)
                 self._say_done(request, call, outcome, rule)
                 return HttpResponseRedirect(change_url)
+            if refused.reason_code == VALUE_NOT_COPIED:
+                field = copy_field_now(
+                    call, request.user, request.POST.get(COPY_FIELD, ""), refused=True
+                )
+                self.message_user(request, top_line(field), messages.ERROR)
+                return field
             self.message_user(
                 request, click_message(refused.reason_code), messages.ERROR
             )
@@ -740,14 +765,15 @@ class CallAdmin(_ReadOnlyAdmin):
         personal_rule: Rule | None,
     ) -> None:
         """Add the messages of a decision that is recorded."""
-        self.message_user(
-            request, done_text(call, request.user, outcome), messages.SUCCESS
+        add_message_once(
+            request, messages.SUCCESS, done_text(call, request.user, outcome)
         )
         if personal_rule is not None:
-            self.message_user(
-                request, personal_rule_message(personal_rule), messages.INFO
+            add_message_once(
+                request, messages.INFO, personal_rule_message(personal_rule)
             )
 
+    @method_decorator(sensitive_post_parameters(COPY_FIELD))
     def decide_view(
         self, request: HttpRequest, object_id: str, outcome: str
     ) -> HttpResponse:
@@ -777,22 +803,36 @@ class CallAdmin(_ReadOnlyAdmin):
             raise
         change_url = reverse("admin:reststroke_call_change", args=[call.pk])
         refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
-        form = None
+        form = copy = None
+        checking = (
+            outcome == Decision.Outcome.ACCEPTED
+            and request.method == "POST"
+            and CHECK_COPY in request.POST
+        )
         if request.method == "POST":
             if SHOW_NEW_CONTENT in request.POST:
                 form = reason_form(call, request.user, typed=request.POST)
-            else:
+            elif not checking:
                 done = self._post_decision(request, call, outcome)
                 if isinstance(done, HttpResponse):
                     return done
-                form = done
+                if isinstance(done, CopyField):
+                    copy = done
+                else:
+                    form = done
         if not sign_in_allowed_for_page(request):
             return sign_in_refused(request)
         if decision_refusal(request.user, call) is not None:
             raise PermissionDenied
         if call.status != CallStatus.PENDING:
             self.message_user(
-                request, str(DECISION_MESSAGES[ALREADY_DECIDED]), messages.ERROR
+                request,
+                (
+                    click_message(ALREADY_DECIDED)
+                    if checking
+                    else str(DECISION_MESSAGES[ALREADY_DECIDED])
+                ),
+                messages.ERROR,
             )
             return HttpResponseRedirect(change_url)
         accepting = outcome == Decision.Outcome.ACCEPTED
@@ -800,12 +840,24 @@ class CallAdmin(_ReadOnlyAdmin):
             blocker = acceptance_blocker(call, request.user, call.compute_fingerprint())
             if blocker is not None:
                 self.message_user(
-                    request, str(DECISION_MESSAGES[blocker]), messages.ERROR
+                    request,
+                    (
+                        click_message(blocker)
+                        if checking
+                        else str(DECISION_MESSAGES[blocker])
+                    ),
+                    messages.ERROR,
                 )
                 return HttpResponseRedirect(
                     refuse_url if blocker == FINGERPRINT_MISMATCH else change_url
                 )
-        shown = call_context(request, call, form)
+        if checking:
+            copy = copy_field_now(
+                call, request.user, request.POST.get(COPY_FIELD, ""), refused=False
+            )
+            if copy.error:
+                self.message_user(request, top_line(copy), messages.ERROR)
+        shown = call_context(request, call, _call_page, form, copy)
         context = {
             **self.admin_site.each_context(request),
             **shown,
@@ -825,6 +877,7 @@ class CallAdmin(_ReadOnlyAdmin):
                 shown["fingerprint"],
                 acceptance=shown["acceptance"],
                 typed_text=not accepting,
+                copy_text=accepting and shown["copy_field"].shown,
             ),
         }
         return TemplateResponse(request, "admin/reststroke/call/decide.html", context)

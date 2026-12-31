@@ -442,3 +442,30 @@ def test_the_result_counts_each_outcome_in_its_own_sentence(
 
     assert text("en") == english_text
     assert text("fr") == french_text
+
+
+def test_a_form_sent_twice_leaves_one_result_sentence(client):
+    page = ticked(client, *(arrive().pk for _ in range(2)))
+    sent = {**sent_by(page), "reason": "not_requested"}
+    client.post(PAGE, sent)
+
+    response = client.post(PAGE, sent)
+
+    assert said(response) == ["2 of 2 calls refused."]
+
+
+def test_two_forms_with_other_results_leave_both_sentences(client):
+    def form(*calls):
+        fingerprints = {f"fingerprint_{c.pk}": c.compute_fingerprint() for c in calls}
+        return {
+            "call": [c.pk for c in calls],
+            "reason": "not_requested",
+            **fingerprints,
+        }
+
+    one, two = arrive(), [arrive(), arrive()]
+    client.post(PAGE, form(one))
+
+    response = client.post(PAGE, form(*two))
+
+    assert said(response) == ["1 of 1 call refused.", "2 of 2 calls refused."]

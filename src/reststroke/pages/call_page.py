@@ -4,6 +4,7 @@ The templates are in ``reststroke/call/``. Each page adds its own addresses to
 ``call_context()``, and gives its own buttons to ``reststroke/call/slip.html``.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from django.contrib import messages
@@ -11,8 +12,10 @@ from django.db.models import prefetch_related_objects
 from django.http import HttpRequest
 
 from reststroke.calls.decisions import acceptance_blocker, approved_by
+from reststroke.calls.value_copy import ValueToCopy
 from reststroke.models import Call
 from reststroke.pages.call_steps import call_steps
+from reststroke.pages.copy_field import CopyField, copy_field
 from reststroke.pages.decision_messages import DECISION_MESSAGES
 from reststroke.pages.decision_view import build_decision_view, decisions_with_persons
 from reststroke.pages.reason_form import ReasonForm, reason_form
@@ -23,7 +26,11 @@ from reststroke.utils.characters import show_hidden
 
 
 def call_context(
-    request: HttpRequest, call: Call, form: ReasonForm | None = None
+    request: HttpRequest,
+    call: Call,
+    call_url: Callable[[int], str],
+    form: ReasonForm | None = None,
+    copy: CopyField | None = None,
 ) -> dict[str, Any]:
     """Return what the templates of ``reststroke/call/`` read, except the addresses.
 
@@ -34,17 +41,21 @@ def call_context(
     Args:
         request: The request of a person who may decide the call.
         call: The call, in any status.
+        call_url: The page of another call on this site, from its number, for the
+            facts that cite a call.
         form: The form of the refusal to show, else a new one.
+        copy: The field of the copy as a click left it, else a new one.
 
     Returns:
         The context. ``acceptance`` is the code of ``acceptance_blocker()``, "" when
         nothing stops the acceptance, and ``accept_blocked`` is its text.
+        ``copy_field`` is the field in which the person copies the value to accept.
     """
     pending = call.status == CallStatus.PENDING
     fingerprint = call.compute_fingerprint()
     acceptance = acceptance_blocker(call, request.user, fingerprint) or ""
-    decision_view = build_decision_view(call, request.user)
     prefetch_related_objects([call], decisions_with_persons(), "audit_entries")
+    decision_view = build_decision_view(call, request.user, call_url)
     return {
         "call": call,
         "call_label": show_hidden(str(call)),
@@ -66,4 +77,11 @@ def call_context(
         "offer_personal_rule": pending and offers_personal_rule(request.user, call),
         "fingerprint": fingerprint,
         "refusal_form": form or reason_form(call, request.user),
+        # The one field that the template shows and the refresh flag reads: a call
+        # that cannot be accepted shows none.
+        "copy_field": (
+            CopyField(ValueToCopy(None))
+            if acceptance
+            else copy or copy_field(call, decision_view.value_to_copy)
+        ),
     }
