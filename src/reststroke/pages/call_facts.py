@@ -12,13 +12,13 @@ from typing import NamedTuple
 from django.contrib.auth.models import AbstractUser
 from django.utils.translation import gettext
 
-from reststroke.calls.precedents import Precedents
-from reststroke.models import AuditEntry, Call, Rule, RuleVersion
-from reststroke.pages.argument_text import (
+from reststroke.calls.argument_text import (
     argument_text,
     main_argument_of,
     names_in_order,
 )
+from reststroke.calls.precedents import Precedents
+from reststroke.models import AuditEntry, Call, Rule, RuleVersion
 from reststroke.pages.precedent_texts import (
     accepted_parts,
     no_main_argument_text,

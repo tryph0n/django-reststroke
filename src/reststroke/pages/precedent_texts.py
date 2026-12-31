@@ -9,9 +9,9 @@ can be emptied, purged or closed to the reader.
 from django.utils import formats, timezone
 from django.utils.translation import gettext
 
+from reststroke.calls.argument_text import argument_text
 from reststroke.calls.precedents import AcceptedTarget
 from reststroke.models import Call
-from reststroke.pages.argument_text import argument_text
 from reststroke.pages.long_values import short_text
 from reststroke.pages.text_parts import Part, parts_of
 from reststroke.utils.characters import show_hidden

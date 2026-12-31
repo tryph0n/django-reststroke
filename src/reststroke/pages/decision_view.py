@@ -10,14 +10,14 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
-from reststroke.calls.arrivals import refusals_of
-from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
-from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
-from reststroke.pages.argument_text import (
+from reststroke.calls.argument_text import (
     argument_text,
     main_argument_of,
     names_in_order,
 )
+from reststroke.calls.arrivals import refusals_of
+from reststroke.calls.decisions import FINGERPRINT_MISMATCH, is_approval
+from reststroke.models import AgentToolRight, AuditEntry, Call, Decision, Rule
 from reststroke.pages.call_facts import Fact, FactContext, facts_of
 from reststroke.pages.long_values import (
     LARGE_MAIN_CHARACTERS,

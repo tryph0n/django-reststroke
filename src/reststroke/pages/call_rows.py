@@ -9,9 +9,9 @@ from django.db.models import prefetch_related_objects
 from django.utils import timezone
 from django.utils.translation import gettext, ngettext
 
+from reststroke.calls.argument_text import main_argument_of
 from reststroke.calls.precedents import Precedents
 from reststroke.models import Call
-from reststroke.pages.argument_text import main_argument_of
 from reststroke.pages.chosen_kind import inbox_url
 from reststroke.pages.decision_view import (
     ApprovalState,
