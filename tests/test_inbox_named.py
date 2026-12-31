@@ -57,9 +57,19 @@ def decider(tool):
 def named_response(user, settings=None):
     if settings is not None:
         settings.LANGUAGE_CODE = "en"
-    response = client_of(user).get(reverse("reststroke_inbox:mine"))
+    response = client_of(user).get(
+        reverse("reststroke_inbox:follow_up_view", args=["mine"])
+    )
     assert response.status_code == 200
     return response
+
+
+def rows_of(response):
+    return [
+        row
+        for group in response.context["groups"]
+        for row in group.shown + group.by_rule
+    ]
 
 
 def forwarded_by_a_rule(known, tool, decider):
@@ -131,26 +141,28 @@ def test_decided_by_and_the_reason_are_right_for_each_way_a_call_can_end(
     call = build(known, tool, decider)
     by, reason = expected
 
-    (row,) = named_response(known).context["rows"]
+    (row,) = rows_of(named_response(known))
 
     if by is RULE:
-        by = f"règle {Rule.objects.get().pk}, version 1"
+        by = "une règle"
     assert row.call.pk == call.pk
-    assert (row.decided_by, row.reason) == (by, reason)
+    assert (row.by, row.reason) == (by, reason)
 
 
 @pytest.mark.parametrize("calls", [1, 0])
-def test_the_page_shows_the_list_text_or_the_empty_text(known, settings, calls):
+def test_the_page_shows_the_empty_text_only_when_no_call_names_the_reader(
+    known, settings, calls
+):
     settings.LANGUAGE_CODE = "en"
     for _ in range(calls):
         arrive()
 
-    page = client_of(known).get(reverse("reststroke_inbox:mine")).content.decode()
-
-    assert (
-        "The calls that name you as the requester, newest first, and what was decided."
-        in page
+    page = (
+        client_of(known)
+        .get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
+        .content.decode()
     )
+
     assert ("No call names you as the requester." in page) is (calls == 0)
 
 
@@ -160,15 +172,13 @@ def test_the_page_lists_the_calls_of_the_reader_newest_first(known, decider):
     older, newer = arrive(), arrive()
     arrive(requester="other")
 
-    rows = named_response(known).context["rows"]
+    rows = rows_of(named_response(known))
 
     assert [row.call.pk for row in rows] == [newer.pk, older.pk]
 
 
-def test_a_reason_shows_in_its_visible_form_and_a_call_without_one_shows_a_dash(
-    known, decider, settings
-):
-    refused, waiting = arrive(), arrive()
+def test_a_reason_shows_in_its_visible_form(known, decider, settings):
+    refused = arrive()
     decide(
         refused,
         decider,
@@ -178,14 +188,14 @@ def test_a_reason_shows_in_its_visible_form_and_a_call_without_one_shows_a_dash(
         reason_code="other",
     )
 
-    page = named_response(known, settings).content.decode()
+    response = named_response(known, settings)
 
-    cells = re.findall(r"<td>(.*?)</td>", page)
-    assert str(waiting.pk) in cells
-    assert any(
-        cell.startswith("Other<br>no\\u202eway\\u000aAccepted") for cell in cells
+    [row] = rows_of(response)
+    assert row.reason == "Other\nno\\u202eway\\u000aAccepted"
+    assert chr(0x202E) not in response.content.decode()
+    assert 'no<span class="reststroke-escape">\\u202e</span>way' in (
+        response.content.decode()
     )
-    assert cells.count("—") == 2
 
 
 def accepted_by_a_person(known, tool, decider):
@@ -221,23 +231,28 @@ def test_only_the_refusal_by_a_person_says_how_to_have_the_call_made_again(
     assert ("Refused by mistake? Ask the agent" in page) is shown
 
 
-def test_the_rows_hold_no_link_to_the_decision_page(known, decider):
+def test_a_requester_who_may_not_decide_gets_no_link_to_the_decision_page(
+    known, decider
+):
     call = arrive()
 
     page = named_response(known).content.decode()
 
     assert f"calls/{call.pk}" not in page
-    assert "<a href" not in page.split("<tbody>")[1]
+    assert "<a href" not in page.split("<tbody")[1]
 
 
-def test_the_tab_shows_to_every_person_and_is_the_current_page(known, settings):
+def test_the_tab_shows_to_every_person_and_the_view_is_the_current_entry(
+    known, settings
+):
     page = named_response(known, settings).content.decode()
 
     assert re.search(
-        rf'<a class="reststroke-tab" href="{reverse("reststroke_inbox:mine")}"'
-        r' aria-current="page">Calls in my name</a>',
+        rf'<a class="reststroke-tab" href="{reverse("reststroke_inbox:follow_up")}"'
+        r' aria-current="page">Follow-up</a>',
         page,
     )
+    assert re.search(r'<a href="[^"]*" aria-current="page">In my name', page)
     assert "To decide" not in page
 
 
@@ -247,14 +262,14 @@ def test_a_person_who_may_decide_no_tool_goes_to_this_page_from_the_list(known):
     response = client_of(known).get(list_url)
 
     assert response.status_code == 302
-    assert response.url == reverse("reststroke_inbox:mine")
+    assert response.url == reverse("reststroke_inbox:follow_up")
 
 
 def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(known, decider):
     def count():
         client = client_of(known)
         with CaptureQueriesContext(connection) as queries:
-            client.get(reverse("reststroke_inbox:mine"))
+            client.get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
         return len(queries)
 
     def add_four_calls():
@@ -293,8 +308,10 @@ def test_each_row_shows_the_message_of_the_requester_in_its_visible_form(
     page = named_response(known, settings).content.decode()
 
     assert chr(0x202E) not in page
-    assert "first\\u202eline<br>second line" in page
-    assert page.count('class="reststroke-request"') == 1
+    assert (
+        'first<span class="reststroke-escape">\\u202e</span>line<br>second line' in page
+    )
+    assert page.count('class="reststroke-passed-text"') == 1
 
 
 def test_only_a_call_that_waits_shows_the_time_left_or_that_its_deadline_passed(
@@ -320,7 +337,7 @@ def test_only_a_call_that_waits_shows_the_time_left_or_that_its_deadline_passed(
     )
     page = named_response(known, settings).content.decode()
     cells = {
-        pk: re.search(rf"<td>{pk}</td>(.*?)</tr>", page, re.DOTALL).group(1)
+        pk: re.search(rf"<td[^>]*>{pk}</td>(.*?)</tr>", page, re.DOTALL).group(1)
         for pk in (waiting.pk, late.pk, closed.pk)
     }
 

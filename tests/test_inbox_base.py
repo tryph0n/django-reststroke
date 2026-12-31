@@ -66,7 +66,9 @@ def inbox_page(**settings):
     client = Client()
     client.force_login(user)
     with override_settings(**settings), translation.override("en"):
-        return client.get(reverse("reststroke_inbox:mine")).content.decode()
+        return client.get(
+            reverse("reststroke_inbox:follow_up_view", args=["mine"])
+        ).content.decode()
 
 
 @pytest.mark.parametrize(
@@ -419,7 +421,10 @@ def test_each_list_table_scrolls_in_a_named_box_that_the_keyboard_reaches(page):
     arrive()
     user = known if page == "mine" else decider
     with translation.override("en"):
-        html = client_of(user).get(reverse(f"reststroke_inbox:{page}")).content.decode()
+        response = client_of(user).get(
+            reverse("reststroke_inbox:follow_up_view", args=[page])
+        )
+    html = response.content.decode()
 
     boxes = re.findall(
         r'<div class="reststroke-table-box" role="region" aria-labelledby="([^"]+)" tabindex="0">\s*<table',

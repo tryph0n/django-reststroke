@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 19:50+0000\n"
+"POT-Creation-Date: 2026-12-31 06:18+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1461,6 +1461,24 @@ msgstr "Nombre fixé par : %(source)s"
 msgid "Accepted by: %(names)s"
 msgstr "Accepté par : %(names)s"
 
+msgid "Waiting"
+msgstr "En attente"
+
+msgid "a rule"
+msgstr "une règle"
+
+msgid "Decided by me"
+msgstr "Décidés par moi"
+
+msgid "In my name"
+msgstr "À mon nom"
+
+msgid "Decisions by person"
+msgstr "Décisions par personne"
+
+msgid "By tool"
+msgstr "Par outil"
+
 #, python-format
 msgid "The agent %(name)s is stopped. Its open calls are refused."
 msgstr "L’agent %(name)s est arrêté. Ses appels ouverts sont refusés."
@@ -1468,23 +1486,14 @@ msgstr "L’agent %(name)s est arrêté. Ses appels ouverts sont refusés."
 msgid "To decide"
 msgstr "À décider"
 
-msgid "Decided"
-msgstr "Décidés"
-
-msgid "History"
-msgstr "Historique"
-
-msgid "Calls in my name"
-msgstr "Appels à mon nom"
+msgid "Follow-up"
+msgstr "Suivi"
 
 msgid "My rules"
 msgstr "Mes règles"
 
 msgid "Notifications"
 msgstr "Notifications"
-
-msgid "Decision counts"
-msgstr "Décisions par personne"
 
 msgid "The notification choice is saved."
 msgstr "Le choix de notification est enregistré."
@@ -2131,9 +2140,6 @@ msgstr[2] ""
 msgid "In force"
 msgstr "En vigueur"
 
-msgid "Waiting"
-msgstr "En attente"
-
 msgid "This line changes."
 msgstr "Cette ligne change."
 
@@ -2437,6 +2443,9 @@ msgstr "Ouvrir la règle %(rule)s"
 msgid "Tool with no description and no main argument"
 msgstr "Outil sans phrase ni argument principal"
 
+msgid "Result pages"
+msgstr "Pages de résultats"
+
 #, python-format
 msgid "signed in, through %(agent)s"
 msgstr "connecté, par %(agent)s"
@@ -2444,24 +2453,6 @@ msgstr "connecté, par %(agent)s"
 #, python-format
 msgid "named by %(agent)s"
 msgstr "nommé par %(agent)s"
-
-msgid "Pages"
-msgstr "Pages"
-
-msgid "Decided calls"
-msgstr "Appels décidés"
-
-msgid "The calls that you decided, newest first."
-msgstr "Les appels que vous avez décidés, du plus récent au plus ancien."
-
-msgid "decision on the call now"
-msgstr "décision sur l’appel maintenant"
-
-msgid "reason for the refusal"
-msgstr "motif du refus"
-
-msgid "You have not decided any call yet."
-msgstr "Vous n’avez encore décidé aucun appel."
 
 msgid "Breadcrumb"
 msgstr "Fil d’Ariane"
@@ -2488,6 +2479,78 @@ msgstr "Appel suivant"
 
 msgid "Back to the list"
 msgstr "Revenir à la liste"
+
+#, python-format
+msgid "Follow-up, %(title)s"
+msgstr "Suivi, %(title)s"
+
+msgid "Calls to show"
+msgstr "Appels à montrer"
+
+msgid "No."
+msgstr "N°"
+
+msgid "Decision"
+msgstr "Décision"
+
+msgid "Tool"
+msgstr "Outil"
+
+msgid "Date"
+msgstr "Date"
+
+msgid "Tool:"
+msgstr "Outil :"
+
+msgid "You have not decided any call yet."
+msgstr "Vous n’avez encore décidé aucun appel."
+
+msgid ""
+"If you did not ask for one of these calls, tell the contact group of its "
+"agent, or an administrator if it has none. You cannot cancel a call on this "
+"page. While a call waits, a person who may decide it can refuse it."
+msgstr ""
+"Si vous n’avez pas demandé l’un de ces appels, prévenez le groupe de contact "
+"de son agent, ou un administrateur si l’agent n’en a pas. Vous ne pouvez pas "
+"annuler un appel sur cette page. Tant qu’un appel attend, une personne qui "
+"peut en décider peut le refuser."
+
+#, python-format
+msgid "Request passed on by %(agent)s, %(when)s"
+msgstr "Demande transmise par %(agent)s, %(when)s"
+
+#, python-format
+msgid "contact group %(group)s"
+msgstr "groupe de contact %(group)s"
+
+msgid "deadline passed"
+msgstr "date limite passée"
+
+#, python-format
+msgid "%(time)s left"
+msgstr "reste %(time)s"
+
+#, python-format
+msgid "by %(who)s"
+msgstr "par %(who)s"
+
+#, python-format
+msgid "%(n)s other call in your name, accepted by a rule"
+msgid_plural "%(n)s other calls in your name, accepted by a rule"
+msgstr[0] "%(n)s autre appel à votre nom, accepté par une règle"
+msgstr[1] "%(n)s autres appels à votre nom, acceptés par une règle"
+msgstr[2] "%(n)s autres appels à votre nom, acceptés par une règle"
+
+#, python-format
+msgid "No. %(n)s: "
+msgstr "N° %(n)s : "
+
+#, python-format
+msgid ", %(status)s, %(when)s"
+msgstr ", %(status)s, %(when)s"
+
+msgid "No call names you as the requester."
+msgstr "Aucun appel ne vous nomme comme demandeur."
 
 msgid "Judge a call"
 msgstr "Juger un appel"
@@ -2575,6 +2638,9 @@ msgstr ""
 msgid "decided by"
 msgstr "décidé par"
 
+msgid "reason for the refusal"
+msgstr "motif du refus"
+
 msgid "No call to this tool yet."
 msgstr "Aucun appel à cet outil pour l’instant."
 
@@ -2592,6 +2658,9 @@ msgstr ""
 
 msgid "the rule alone would have given"
 msgstr "ce que la règle seule aurait donné"
+
+msgid "decision on the call now"
+msgstr "décision sur l’appel maintenant"
 
 msgid "No rule on trial matched a call to this tool yet."
 msgstr "Aucune règle à l’essai n’a encore reconnu un appel à cet outil."
@@ -2655,6 +2724,9 @@ msgstr "Écrire cette règle"
 
 msgid "No proposal for this tool now."
 msgstr "Aucune proposition pour cet outil pour l’instant."
+
+msgid "History"
+msgstr "Historique"
 
 msgid ""
 "The tools whose calls you may decide or whose rules you write. Open the "
@@ -2729,51 +2801,6 @@ msgstr "Changer mes messages"
 
 msgid "Your decisions today"
 msgstr "Vos décisions d’aujourd’hui"
-
-msgid "Decision"
-msgstr "Décision"
-
-msgid "Tool"
-msgstr "Outil"
-
-msgid "Tool:"
-msgstr "Outil :"
-
-msgid ""
-"The calls that name you as the requester, newest first, and what was decided."
-msgstr ""
-"Les appels qui vous désignent comme demandeur, du plus récent au plus "
-"ancien, et ce qui en a été décidé."
-
-msgid ""
-"If you did not ask for one of these calls, tell the contact group of its "
-"agent, or an administrator if it has none. You cannot cancel a call on this "
-"page. While a call waits, a person who may decide it can refuse it."
-msgstr ""
-"Si vous n’avez pas demandé l’un de ces appels, prévenez le groupe de contact "
-"de son agent, ou un administrateur si l’agent n’en a pas. Vous ne pouvez pas "
-"annuler un appel sur cette page. Tant qu’un appel attend, une personne qui "
-"peut en décider peut le refuser."
-
-msgid "tool / Request"
-msgstr "outil / Demande"
-
-msgid "Request"
-msgstr "Demande"
-
-#, python-format
-msgid "contact group %(group)s"
-msgstr "groupe de contact %(group)s"
-
-msgid "deadline passed"
-msgstr "date limite passée"
-
-#, python-format
-msgid "%(time)s left"
-msgstr "reste %(time)s"
-
-msgid "No call names you as the requester."
-msgstr "Aucun appel ne vous désigne comme demandeur."
 
 msgid ""
 "The events for which a person who may decide a call wants a message. Your "
@@ -2859,6 +2886,9 @@ msgstr ""
 
 msgid "Back to the call"
 msgstr "Retour à l’appel"
+
+msgid "Decision counts"
+msgstr "Décisions par personne"
 
 msgid ""
 "The calls that each person of your teams accepted and refused over a period. "

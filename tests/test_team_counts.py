@@ -86,7 +86,11 @@ def test_with_the_setting_not_true_a_superuser_and_a_manager_get_not_found_and_n
 
     for reader in (boss, admin):
         assert shown(reader).status_code == 404
-        tabs = client_of(reader).get(reverse("reststroke_inbox:mine")).context["tabs"]
+        tabs = (
+            client_of(reader)
+            .get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
+            .context["tabs"]
+        )
         assert URL not in [tab.url for tab in tabs]
 
 
@@ -94,7 +98,11 @@ def test_a_reader_who_manages_no_team_gets_not_found_and_no_tab_even_as_a_member
     member = person("member", groups=[team])
 
     assert shown(member).status_code == 404
-    tabs = client_of(member).get(reverse("reststroke_inbox:mine")).context["tabs"]
+    tabs = (
+        client_of(member)
+        .get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
+        .context["tabs"]
+    )
     assert URL not in [tab.url for tab in tabs]
 
 
@@ -108,8 +116,8 @@ def test_a_manager_and_an_active_superuser_get_the_page_and_its_current_tab(
     page = shown(reader).content.decode()
 
     assert re.search(
-        rf'<a class="reststroke-tab" href="{URL}" aria-current="page">'
-        r"Decision counts</a>",
+        rf'<a class="reststroke-tab" href="{reverse("reststroke_inbox:follow_up")}"'
+        r' aria-current="page">Follow-up</a>',
         page,
     )
 

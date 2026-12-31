@@ -2621,3 +2621,43 @@ html:has(.reststroke-admin .reststroke-reasons) {
     font-size: 0.8125rem;
   }
 }
+
+/* The page "Follow-up": a request of the reader with its message, the calls that a rule
+   accepted behind one line, and the table without its head on a narrow screen. */
+.reststroke-inbox .reststroke-follow .reststroke-cell-number,
+.reststroke-inbox .reststroke-follow .reststroke-cell-date {
+  font-variant-numeric: tabular-nums;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-reason b {
+  display: block;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-passed-on td {
+  padding-top: 22px;
+  border-bottom: 0;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-passed-text {
+  display: block;
+  max-width: 70ch;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-by-rule summary {
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-by-rule ul {
+  margin: 6px 0 0;
+  padding-left: 1.25rem;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-follow thead {
+    position: absolute;
+    left: -9999px;
+  }
+}

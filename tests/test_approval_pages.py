@@ -114,8 +114,12 @@ def test_the_accepted_call_names_each_person_who_accepted(call, first, second):
     on_the_page = client_of(second).get(url("decision", call))
     assert "by first and second (you), " in on_the_page.content.decode()
 
-    mine = client_of(call.requester).get(reverse("reststroke_inbox:mine"))
-    assert [row.decided_by for row in mine.context["rows"]] == ["first, second"]
+    mine = client_of(call.requester).get(
+        reverse("reststroke_inbox:follow_up_view", args=["mine"])
+    )
+    assert [row.by for group in mine.context["groups"] for row in group.shown] == [
+        "first, second"
+    ]
 
 
 def test_an_earlier_call_of_the_session_names_each_person_who_accepted(

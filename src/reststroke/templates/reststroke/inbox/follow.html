@@ -1,0 +1,19 @@
+{% extends "reststroke/base.html" %}
+{% load i18n static %}
+{% block title %}{% blocktranslate %}Follow-up, {{ title }}{% endblocktranslate %}{% endblock %}
+{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
+{% block content %}
+<div class="reststroke-with-rail">
+<div class="reststroke-rail">
+<h1>{% translate "Follow-up" %}</h1>
+<nav aria-label="{% translate "Calls to show" %}">
+  {% for entry in menu %}<a href="{{ entry.url }}"{% if entry.current %} aria-current="page"{% endif %}>{{ entry.label }}{% if entry.count is not None %} <span>{{ entry.count }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+</div>
+<div class="reststroke-body">
+<h2 id="follow-title">{{ title }}</h2>
+{% block follow_body %}{% endblock %}
+</div>
+</div>
+{% endblock %}

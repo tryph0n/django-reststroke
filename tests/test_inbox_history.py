@@ -76,8 +76,8 @@ def test_a_person_who_may_decide_a_tool_sees_the_tab_the_tool_and_its_history(
     assert f'<a href="{history_url}">docs/search</a>' in on_list.content.decode()
     for page in (on_list, on_history):
         assert re.search(
-            rf'<a class="reststroke-tab" href="{list_url}" aria-current="page">'
-            r"History</a>",
+            rf'<a class="reststroke-tab" href="{reverse("reststroke_inbox:follow_up")}"'
+            r' aria-current="page">Follow-up</a>',
             page.content.decode(),
         )
     assert on_history.context["tool_name"] == "docs/search"
@@ -93,13 +93,13 @@ def test_a_superuser_with_no_decision_right_sees_the_tool_and_its_history(tool):
     assert history_of(boss, tool).status_code == 200
 
 
-def test_the_tab_comes_after_decided_and_before_calls_in_my_name(decider, settings):
+def test_the_tab_follow_up_comes_after_to_decide_and_before_my_rules(decider, settings):
     settings.LANGUAGE_CODE = "en"
 
     page = client_of(decider).get(reverse(LIST)).content.decode()
 
     tabs = re.findall(r'class="reststroke-tab"[^>]*>([^<]*)<', page)
-    assert tabs[1:4] == ["Decided", "History", "Calls in my name"]
+    assert tabs[:3] == ["To decide (0)", "Follow-up", "My rules"]
 
 
 def test_without_a_right_the_tool_is_not_listed_and_its_history_is_not_found(
@@ -113,12 +113,14 @@ def test_without_a_right_the_tool_is_not_listed_and_its_history_is_not_found(
     no_list = client_of(nobody).get(reverse(LIST))
     no_right = history_of(decider, other)
     missing = client_of(decider).get(reverse(HISTORY, args=[other.pk + 1000]))
-    no_tab = client_of(nobody).get(reverse("reststroke_inbox:mine"))
+    no_tab = client_of(nobody).get(
+        reverse("reststroke_inbox:follow_up_view", args=["mine"])
+    )
 
     assert "docs/other" not in listed
     assert no_list.status_code == no_right.status_code == missing.status_code == 404
     assert no_right.content == missing.content
-    assert ">History</a>" not in no_tab.content.decode()
+    assert ">By tool" not in no_tab.content.decode()
 
 
 def test_the_history_lists_only_the_calls_to_the_tool_newest_first(
@@ -237,30 +239,29 @@ def test_the_history_and_the_calls_in_my_name_show_the_emptied_details_of_a_pers
     settings.LANGUAGE_CODE = "en"
     refused_by_a_person(known, tool, decider)
     refused_at_arrival(known, tool, decider)
-    pages = {
-        "history": history_of(decider, tool),
-        "mine": client_of(known).get(reverse("reststroke_inbox:mine")),
-    }
-    before = {
-        name: [row.reason for row in page.context["rows"]]
-        for name, page in pages.items()
-    }
+
+    def mine_reasons():
+        response = client_of(known).get(
+            reverse("reststroke_inbox:follow_up_view", args=["mine"])
+        )
+        return [
+            row.reason
+            for group in response.context["groups"]
+            for row in group.shown + group.by_rule
+        ]
+
+    def history_reasons():
+        return [row.reason for row in history_of(decider, tool).context["rows"]]
+
+    before = {"history": history_reasons(), "mine": mine_reasons()}
 
     empty_content(0, now=timezone.now() + timedelta(days=2))
-    after = {
-        "history": [row.reason for row in history_of(decider, tool).context["rows"]],
-        "mine": [
-            row.reason
-            for row in client_of(known)
-            .get(reverse("reststroke_inbox:mine"))
-            .context["rows"]
-        ],
-    }
+    after = {"history": history_reasons(), "mine": mine_reasons()}
 
     emptied = "Other\nDetails emptied, if there were any."
     not_allowed = "Not allowed, see the audit"
-    for name in pages:
-        assert sorted(before[name]) == sorted(["Other\nToo late", not_allowed])
+    for name, reasons in before.items():
+        assert sorted(reasons) == sorted(["Other\nToo late", not_allowed])
         assert sorted(after[name]) == sorted([emptied, not_allowed])
 
 
@@ -366,7 +367,8 @@ def test_a_person_who_may_decide_a_tool_also_sees_its_observation_page(
     assert f'href="{reverse(OBSERVATION, args=[tool.pk])}"' in on_list
     assert page.status_code == 200
     assert re.search(
-        rf'<a class="reststroke-tab" href="{list_url}" aria-current="page">History</a>',
+        rf'<a class="reststroke-tab" href="{reverse("reststroke_inbox:follow_up")}"'
+        r' aria-current="page">Follow-up</a>',
         page.content.decode(),
     )
 
@@ -386,7 +388,7 @@ def test_a_person_with_only_the_rule_right_sees_the_observation_page_and_no_call
     assert on_list.status_code == page.status_code == 200
     assert [row.name for row in on_list.context["rows"]] == ["docs/search"]
     assert [row.url for row in on_list.context["rows"]] == [""]
-    assert 'aria-current="page">History</a>' in html
+    assert 'aria-current="page">Follow-up</a>' in html
     assert "/calls/" not in html
     assert known.get_username() not in html
     assert history_of(writer, tool).status_code == 404

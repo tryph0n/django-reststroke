@@ -220,23 +220,35 @@ def test_calls_in_my_name_says_what_to_do_and_names_the_contact_group(known, too
     arrive()
     Agent.objects.update(contact=group)
 
-    page = client_of(known).get(reverse("reststroke_inbox:mine")).content.decode()
+    page = (
+        client_of(known)
+        .get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
+        .content.decode()
+    )
 
     assert MINE_SENTENCE in page
-    assert "<br>groupe de contact sup\\u202eport" in page
+    assert ". groupe de contact sup\\u202eport" in page
     assert chr(0x202E) not in page
 
 
 def test_a_call_of_an_agent_with_no_contact_group_shows_no_label(known):
     arrive()
 
-    page = client_of(known).get(reverse("reststroke_inbox:mine")).content.decode()
+    page = (
+        client_of(known)
+        .get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
+        .content.decode()
+    )
 
     assert MINE_SENTENCE in page
-    assert "<br>groupe de contact" not in page
+    assert ". groupe de contact" not in page
 
 
 def test_calls_in_my_name_with_no_row_shows_no_sentence(decider):
-    page = client_of(decider).get(reverse("reststroke_inbox:mine")).content.decode()
+    page = (
+        client_of(decider)
+        .get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
+        .content.decode()
+    )
 
     assert MINE_SENTENCE not in page

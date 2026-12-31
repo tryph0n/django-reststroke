@@ -45,7 +45,7 @@ recipe_on_and_off = pytest.mark.parametrize(
 
 
 def inbox(client, call):
-    return client.get(reverse("reststroke_inbox:mine"))
+    return client.get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
 
 
 def admin_refusal(client, call):

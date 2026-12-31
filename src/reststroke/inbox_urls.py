@@ -10,14 +10,26 @@ context processor, and a ``LOGIN_URL``.
 """
 
 from django.urls import path
+from django.views.generic import RedirectView
 
-from reststroke.pages import inbox, refuse_calls, tool_history
+from reststroke.pages import follow_up, inbox, refuse_calls, tool_history
 
 app_name = "reststroke_inbox"
 
 urlpatterns = [
     path("", inbox.call_list, name="list"),
-    path("decided/", inbox.decided_list, name="decided"),
+    path("follow-up/", follow_up.follow_up, name="follow_up"),
+    path("follow-up/<slug:slug>/", follow_up.follow_up, name="follow_up_view"),
+    path(
+        "decided/",
+        RedirectView.as_view(
+            pattern_name="reststroke_inbox:follow_up_view",
+            query_string=True,
+            permanent=True,
+        ),
+        {"slug": "decided"},
+        name="decided",
+    ),
     path("history/", tool_history.tool_list, name="history"),
     path("history/<int:tool_id>/", tool_history.tool_calls, name="tool_history"),
     path(
@@ -35,7 +47,16 @@ urlpatterns = [
         tool_history.write_proposed_rule,
         name="write_proposed_rule",
     ),
-    path("mine/", inbox.named_list, name="mine"),
+    path(
+        "mine/",
+        RedirectView.as_view(
+            pattern_name="reststroke_inbox:follow_up_view",
+            query_string=True,
+            permanent=True,
+        ),
+        {"slug": "mine"},
+        name="mine",
+    ),
     path("team-counts/", inbox.team_counts, name="team_counts"),
     path("notifications/", inbox.notification_choices, name="notifications"),
     path(

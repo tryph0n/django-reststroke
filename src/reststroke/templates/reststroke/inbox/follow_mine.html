@@ -1,0 +1,46 @@
+{% extends "reststroke/inbox/follow.html" %}
+{% load i18n reststroke_text %}
+{% block follow_body %}
+{% if groups %}
+<p>{% translate "If you did not ask for one of these calls, tell the contact group of its agent, or an administrator if it has none. You cannot cancel a call on this page. While a call waits, a person who may decide it can refuse it." %}</p>
+<div class="reststroke-table-box" role="region" aria-labelledby="follow-title" tabindex="0">
+<table class="reststroke-list reststroke-follow" role="table" aria-labelledby="follow-title">
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader">{% translate "No." %}</th>
+      <th scope="col" role="columnheader">{% translate "Action" %}</th>
+      <th scope="col" role="columnheader">{% translate "Decision" %}</th>
+      <th scope="col" role="columnheader">{% translate "Tool" %}</th>
+      <th scope="col" role="columnheader">{% translate "Date" %}</th>
+    </tr>
+  </thead>
+  {% for group in groups %}
+  <tbody role="rowgroup">
+    <tr role="row" class="reststroke-passed-on">
+      <td role="cell" colspan="5"><span class="reststroke-by">{% blocktranslate with agent=group.agent when=group.when %}Request passed on by {{ agent }}, {{ when }}{% endblocktranslate %}{% if group.contact %}. {% blocktranslate with group=group.contact %}contact group {{ group }}{% endblocktranslate %}{% endif %}</span>{% if group.message %}<span class="reststroke-passed-text">{{ group.message|marked|linebreaksbr }}</span>{% endif %}</td>
+    </tr>
+    {% for row in group.shown %}
+    <tr role="row">
+      <td role="cell" class="reststroke-cell-number">{{ row.call.pk }}</td>
+      <th scope="row" role="rowheader" class="reststroke-cell-action">{% include "reststroke/inbox/_call_sight.html" with sight=row.sight only %}</th>
+      <td role="cell" class="reststroke-cell-decision"><b>{{ row.decision }}</b>{% if row.waits and row.call.deadline %} <span class="reststroke-by">{% if row.call.deadline_passed %}{% translate "deadline passed" %}{% else %}{% blocktranslate with time=row.call.deadline|timeuntil %}{{ time }} left{% endblocktranslate %}{% endif %}</span>{% endif %}{% if row.by %} <span class="reststroke-by">{% blocktranslate with who=row.by %}by {{ who }}{% endblocktranslate %}</span>{% endif %}{% if row.reason %} <span class="reststroke-reason">{{ row.reason|marked|linebreaksbr }}</span>{% endif %}{% for line in row.advice %}<span class="reststroke-by">{{ line }}</span>{% endfor %}</td>
+      <td role="cell" class="reststroke-cell-tool" data-label="{% translate "Tool:" %}">{{ row.status }} <span class="reststroke-by">{{ row.result }}</span></td>
+      <td role="cell" class="reststroke-cell-date">{{ row.call.created_at }}</td>
+    </tr>
+    {% endfor %}
+    {% if group.by_rule %}
+    <tr role="row" class="reststroke-by-rule">
+      <td role="cell" colspan="5"><details><summary>{% blocktranslate count n=group.by_rule|length %}{{ n }} other call in your name, accepted by a rule{% plural %}{{ n }} other calls in your name, accepted by a rule{% endblocktranslate %}</summary>
+        <ul>{% for row in group.by_rule %}<li>{% blocktranslate with n=row.call.pk status=row.status when=row.call.created_at %}No. {{ n }}: {% endblocktranslate %}{% include "reststroke/inbox/_call_sight.html" with sight=row.sight only %}{% blocktranslate with status=row.status when=row.call.created_at %}, {{ status }}, {{ when }}{% endblocktranslate %}</li>{% endfor %}</ul>
+      </details></td>
+    </tr>
+    {% endif %}
+  </tbody>
+  {% endfor %}
+</table>
+</div>
+{% include "reststroke/inbox/_pages.html" %}
+{% else %}
+<p>{% translate "No call names you as the requester." %}</p>
+{% endif %}
+{% endblock %}

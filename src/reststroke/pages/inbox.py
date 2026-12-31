@@ -25,7 +25,6 @@ from django.views.decorators.http import require_http_methods
 from django.views.defaults import page_not_found
 
 from reststroke.agent_entries import stop_agent
-from reststroke.calls.arrivals import refusals_of
 from reststroke.calls.decisions import (
     DecisionRefused,
     InvalidReason,
@@ -43,7 +42,6 @@ from reststroke.pages.after_decision import (
 from reststroke.pages.call_page import call_context
 from reststroke.pages.call_rows import listed_calls
 from reststroke.pages.call_sort import choice_of, headers_of, most_urgent, sort_rows
-from reststroke.pages.call_steps import call_again_advice
 from reststroke.pages.chosen_kind import (
     KIND,
     asked_kind,
@@ -68,12 +66,10 @@ from reststroke.pages.decision_view import (
     call_sentence,
     closing_decision,
     deciders_text,
-    decisions_with_persons,
-    status_text,
 )
 from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.pages.reason_form import ReasonForm, reason_form
-from reststroke.pages.reasons import page_reason, person_reason
+from reststroke.pages.reasons import page_reason
 from reststroke.pages.refresh import refresh_answer, state_url
 from reststroke.pages.sign_in_bound import (
     refused_for_sign_in,
@@ -95,7 +91,6 @@ from reststroke.rights import (
     decision_refusals,
     may_stop_agent,
     persons_with_choices_for,
-    rule_tools,
 )
 from reststroke.rules.personal import (
     personal_rules_of,
@@ -103,7 +98,7 @@ from reststroke.rules.personal import (
 )
 from reststroke.sign_in_ways import sign_in_allowed
 from reststroke.statuses import CallStatus
-from reststroke.utils.characters import show_hidden, show_lines
+from reststroke.utils.characters import show_hidden
 
 ACCEPTED = Decision.Outcome.ACCEPTED
 REFUSED = Decision.Outcome.REFUSED
@@ -498,17 +493,26 @@ class InboxTab:
     current: bool
 
 
+# The pages that the tab "Follow-up" holds: its views, and the pages that a view
+# leads to until it is built into the page.
+FOLLOW_UP_PAGES = frozenset(
+    {
+        "reststroke_inbox:follow_up",
+        "reststroke_inbox:team_counts",
+        "reststroke_inbox:history",
+    }
+)
+
+
 def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTab]:
     """Return the tabs that the user sees, for the nav block of the base template.
 
     Each inbox view calls this with the pending calls that it already loaded, so
     the count costs no query. The tab "To decide" shows only to a person
     who may decide the calls to at least one tool: any other person has no call
-    to decide. The tab "Decided" shows to the same people, the tab "History" to
-    them and to the people who write rules on a tool, and the
-    tab "Calls in my name", the tab "My rules" and the tab "Notifications" to
-    every person. The tab "Decision counts" shows only to a person for whom
-    ``counts_visible()`` is true. Later pages add their tabs here.
+    to decide. The tabs "Follow-up", "My rules" and "Notifications" show to every
+    person; the views inside "Follow-up" are the ones that the person may see
+    (``reststroke.pages.follow_up``). Later pages add their tabs here.
 
     Args:
         user: The logged-in person.
@@ -517,8 +521,7 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
             (``decidable_calls()``).
     """
     tabs = []
-    decides = can_decide_any(user)
-    if decides:
+    if can_decide_any(user):
         tabs.append(
             InboxTab(
                 label=f"{gettext('To decide')} ({to_decide})",
@@ -526,26 +529,11 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
                 current=current == "reststroke_inbox:list",
             )
         )
-        tabs.append(
-            InboxTab(
-                label=gettext("Decided"),
-                url=reverse("reststroke_inbox:decided"),
-                current=current == "reststroke_inbox:decided",
-            )
-        )
-    if decides or rule_tools(user).exists():
-        tabs.append(
-            InboxTab(
-                label=gettext("History"),
-                url=reverse("reststroke_inbox:history"),
-                current=current == "reststroke_inbox:history",
-            )
-        )
     tabs.append(
         InboxTab(
-            label=gettext("Calls in my name"),
-            url=reverse("reststroke_inbox:mine"),
-            current=current == "reststroke_inbox:mine",
+            label=gettext("Follow-up"),
+            url=reverse("reststroke_inbox:follow_up"),
+            current=current in FOLLOW_UP_PAGES,
         )
     )
     tabs.append(
@@ -562,14 +550,6 @@ def inbox_tabs(user: AbstractUser, current: str, to_decide: int) -> list[InboxTa
             current=current == "reststroke_inbox:notifications",
         )
     )
-    if counts_visible(user):
-        tabs.append(
-            InboxTab(
-                label=gettext("Decision counts"),
-                url=reverse("reststroke_inbox:team_counts"),
-                current=current == "reststroke_inbox:team_counts",
-            )
-        )
     return tabs
 
 
@@ -595,7 +575,7 @@ def call_list(request: HttpRequest) -> HttpResponse:
         request: The request of a logged-in person.
     """
     if not can_decide_any(request.user):
-        return HttpResponseRedirect(reverse("reststroke_inbox:mine"))
+        return HttpResponseRedirect(reverse("reststroke_inbox:follow_up"))
     calls = decidable_calls(request.user)
     kind = chosen_kind(request.GET, calls)
     kept_kind = {KIND: kind} if kind else {}
@@ -623,167 +603,6 @@ def call_list(request: HttpRequest) -> HttpResponse:
 
 
 ROWS_PER_PAGE = 100
-
-
-@dataclass(frozen=True)
-class DecidedCall:
-    """One row of the list of the decisions that a person made.
-
-    Attributes:
-        decision: The decision, with its call and the requester of the call
-            already loaded.
-        tool: The server and the name of the tool, with each hidden character
-            shown as a visible escape.
-        status: The status of the call now, with its outcome when it was
-            forwarded (``status_text()``). It is not the decision: an accepted call
-            can be refused before the forward.
-        reason: For a refusal, the reason that the person gave
-            (``person_reason()``); "" for an acceptance.
-        url: The decision page of the call.
-    """
-
-    decision: Decision
-    tool: str
-    status: str
-    reason: str
-    url: str
-
-
-@login_required
-@sign_in_bound
-@require_http_methods(["GET", "HEAD"])
-def decided_list(request: HttpRequest) -> HttpResponse:
-    """List the decisions that the logged-in person made, newest first.
-
-    Only the decisions of this person: a decision by a rule or by another person
-    is not listed. The page asks for no right to decide, so a person who lost a
-    right still sees their past decisions; the link of a row then answers "not
-    found", because the decision page checks the right at each visit.
-
-    Args:
-        request: The request of a logged-in person. ``page`` gives the page of
-            ``ROWS_PER_PAGE`` rows, and a wrong value gives the nearest page.
-    """
-    decisions = (
-        Decision.objects.filter(decided_by=request.user)
-        .select_related("call__requester")
-        .order_by("-decided_at", "-pk")
-    )
-    page = Paginator(decisions, ROWS_PER_PAGE).get_page(request.GET.get("page"))
-    rows = [
-        DecidedCall(
-            decision=decision,
-            tool=show_hidden(f"{decision.call.server_name}/{decision.call.tool_name}"),
-            status=status_text(decision.call),
-            reason=(
-                person_reason(decision, decision.call.content_emptied_at is not None)
-                if decision.outcome == REFUSED
-                else ""
-            ),
-            url=reverse("reststroke_inbox:decision", args=[decision.call_id]),
-        )
-        for decision in page
-    ]
-    tabs = inbox_tabs(
-        request.user, "reststroke_inbox:decided", len(decidable_calls(request.user))
-    )
-    return render(
-        request,
-        "reststroke/inbox/decided.html",
-        {"rows": rows, "page": page, "tabs": tabs},
-    )
-
-
-@dataclass(frozen=True)
-class NamedCall:
-    """One row of the list of the calls that name a person as the requester.
-
-    Attributes:
-        call: The call, with its agent and tool already loaded.
-        tool: The server and the name of the tool, with each hidden character
-            shown as a visible escape.
-        status: The status of the call, with its outcome when it was forwarded
-            (``status_text()``).
-        decided_by: The user name of the person, or the rule with its version
-            ("rule N, version V"; "rule N" when none is stored), that gave the
-            status of the call; "" for any other call.
-        reason: For a refused call, its reason as a page shows it (``Closing``);
-            "" for any other call.
-        advice: How to have a call that a person refused made again
-            (``call_again_advice()``); empty for any other call.
-        message: The message of the requester, in its visible form, with its
-            line breaks; "" when there is none.
-        contact: The name of the contact group of the agent, in its visible
-            form; "" when the agent has none.
-        waits: Whether the call waits for a decision, so that its deadline shows.
-    """
-
-    call: Call
-    tool: str
-    status: str
-    decided_by: str
-    reason: str
-    advice: tuple[str, ...]
-    message: str
-    contact: str
-    waits: bool
-
-
-@login_required
-@sign_in_bound
-@require_http_methods(["GET", "HEAD"])
-def named_list(request: HttpRequest) -> HttpResponse:
-    """List the calls that name the logged-in person as the requester.
-
-    Newest first. The rows hold no link: a requester may not open the decision page of a
-    call that they cannot decide. The decisions and the audit entries of the page are
-    loaded at once, and ``refusals_of()`` reads the lists of the agents for all the rows
-    in one query, and the lists of the persons who accepted in one more when a row has
-    ``no_right_to_decide``, so the number of queries does not grow with the number of
-    rows.
-
-    Args:
-        request: The request of a logged-in person. ``page`` gives the page of
-            ``ROWS_PER_PAGE`` rows, and a wrong value gives the nearest page.
-    """
-    calls = (
-        Call.objects.filter(requester=request.user)
-        .select_related("tool", "agent__contact")
-        .prefetch_related(decisions_with_persons(), "audit_entries")
-        .order_by("-created_at", "-pk")
-    )
-    page = Paginator(calls, ROWS_PER_PAGE).get_page(request.GET.get("page"))
-    refusals = refusals_of(page)
-    rows = []
-    for call in page:
-        closing = (
-            closing_of(call, None, refusals, may_open=True)
-            if call.status != CallStatus.PENDING
-            else None
-        )
-        rows.append(
-            NamedCall(
-                call=call,
-                tool=show_hidden(f"{call.server_name}/{call.tool_name}"),
-                status=status_text(call),
-                decided_by=closing.by if closing else "",
-                reason=(closing.reason or "") if closing else "",
-                advice=call_again_advice(call, closing_decision(call), request.user),
-                message="\n".join(show_lines(call.requester_message)),
-                contact=(
-                    show_hidden(call.agent.contact.name) if call.agent.contact else ""
-                ),
-                waits=call.status == CallStatus.PENDING,
-            )
-        )
-    tabs = inbox_tabs(
-        request.user, "reststroke_inbox:mine", len(decidable_calls(request.user))
-    )
-    return render(
-        request,
-        "reststroke/inbox/mine.html",
-        {"rows": rows, "page": page, "tabs": tabs},
-    )
 
 
 @dataclass(frozen=True)

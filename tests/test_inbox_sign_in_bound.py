@@ -5,6 +5,7 @@ from django.contrib.auth.models import Group, Permission
 from django.db import connections
 from django.test import Client
 from django.urls import reverse
+from django.views.generic import RedirectView
 from inbox_helpers import arrive, url
 from proposal_calls import decided_call
 from requesters import make_known
@@ -68,8 +69,14 @@ def barred(settings, decider):
 
 
 def routes():
-    """Yield the name of each route of the inbox and the names of its URL arguments."""
+    """Yield the name and the URL arguments of each route of the inbox that shows a page.
+
+    An old address that only redirects shows nothing: the page that it leads to
+    checks the sign-in.
+    """
     for pattern in reststroke.inbox_urls.urlpatterns:
+        if getattr(pattern.callback, "view_class", None) is RedirectView:
+            continue
         yield pattern.name, sorted(pattern.pattern.converters)
 
 
@@ -86,6 +93,7 @@ def ids_of(call, rule, other):
         "tool_id": call.tool_id,
         "rule_id": rule.pk,
         "person_id": other.pk,
+        "slug": "mine",
     }
 
 

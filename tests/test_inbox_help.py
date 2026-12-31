@@ -64,8 +64,11 @@ def test_a_label_that_the_help_cites_is_the_text_of_the_tab_in_the_catalog(
 
     page = page_of(decider, HELP)
 
-    assert "«\u00a0Appels à mon nom\u00a0»" in page
-    assert ">Appels à mon nom</a>" in page
+    follow_up = page_of(
+        decider, reverse("reststroke_inbox:follow_up_view", args=["mine"])
+    )
+    assert "«\u00a0À mon nom\u00a0»" in page
+    assert re.search(r"<a [^>]*>À mon nom", follow_up)
 
 
 def test_the_link_is_at_the_same_place_on_each_page_of_the_inbox(decider, settings):
@@ -73,7 +76,7 @@ def test_the_link_is_at_the_same_place_on_each_page_of_the_inbox(decider, settin
     call = arrive()
     paths = [
         reverse(f"reststroke_inbox:{name}")
-        for name in ("list", "decided", "history", "mine", "rules", "notifications")
+        for name in ("list", "follow_up", "history", "rules", "notifications")
     ]
     paths += [url("decision", call), url("stop_agent", call)]
 
