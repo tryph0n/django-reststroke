@@ -93,7 +93,7 @@ Output: `<n> passed` for each of the two test runs, then `Passed` per check. The
 uv run --locked prek install
 ```
 
-Output: `` Installed Git hook at `.git/hooks/pre-commit` ``, then the same for `pre-merge-commit` and `commit-msg`. Each `git commit` then checks the changed files and the message ([Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)). `git commit --no-verify` skips the checks. The CI runs each check again, except zizmor and actionlint. No workflow runs these two: a person runs zizmor before a release (section 9). On each pull request, the workflow "PR" checks that the title and the subject of each commit follow Conventional Commits 1.0.0 with the types `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test`, and that the description has a line `Closes #N` of its own. It refuses a `fixup!`, `squash!` or `amend!` commit and a merge commit in the branch, because the merge keeps each commit on `main`. The local hook accepts them, and the subject `Revert "..."` that git writes, because a person can still correct them before the merge. To check the commits on your machine: `git fetch origin main`, then `scripts/check-commits.sh origin/main`.
+Output: `` Installed Git hook at `.git/hooks/pre-commit` ``, then the same for `pre-merge-commit` and `commit-msg`. Each `git commit` then checks the changed files and the message ([Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)). `git commit --no-verify` skips the checks. The CI runs each check again, except zizmor and actionlint. No workflow runs these two: a person runs zizmor before a release (section 9). On each pull request, the workflow "PR" checks that the title and the subject of each commit follow Conventional Commits 1.0.0 with the types `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test`, and that the description has a line `Closes #N` of its own. It refuses a `fixup!`, `squash!` or `amend!` commit and a merge commit in the branch, because the merge keeps each commit on `main`. The local hook accepts them, and the subject `Revert "..."` that git writes, because a person can still correct them before the merge. To check the commits on your machine: `git fetch origin main`, then `scripts/check-commits.sh origin/main`. Section 11 says how to correct them.
 
 zizmor runs its online audits only with a GitHub token (`gh auth login` or `GH_TOKEN`). Details: header of `.pre-commit-config.yaml`.
 
@@ -165,7 +165,7 @@ Anyone can propose a change. The CI of this repository does not run at each push
 
 1. Open an issue first, with one of the forms of the button "New issue" (bug, error in the docs, need), because the check "PR" refuses a pull request whose description has no line `Closes #N`. A vulnerability goes to [`.github/SECURITY.md`](.github/SECURITY.md), never to an issue.
 2. Fork the repository, and turn the workflows on in the tab "Actions" of the fork, because [workflows do not run in forked repositories by default](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflows-in-forked-repositories). Section 2 clones this repository: in that clone, `gh repo fork --remote` makes the fork `origin` and this repository `upstream`.
-3. Push a branch that is up to date with the `main` of this repository (`git fetch upstream`, then `git rebase upstream/main`, because the check "PR" refuses a merge commit in the branch), and start "CI" on it. The trigger `push` of the workflow names only `main`, so a push of a branch in the fork starts nothing, and the start is by hand ([run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)): in the fork, "Actions", "CI", "Run workflow", then the branch; or
+3. Push a branch that is up to date with the `main` of this repository (`git fetch upstream`, then `git rebase upstream/main`, because the check "PR" refuses a merge commit in the branch), with its commits in order (section 11), and start "CI" on it. The trigger `push` of the workflow names only `main`, so a push of a branch in the fork starts nothing, and the start is by hand ([run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)): in the fork, "Actions", "CI", "Run workflow", then the branch; or
 
    ```sh
    gh workflow run ci.yml --repo <account>/django-reststroke --ref <branch>
@@ -176,3 +176,40 @@ Anyone can propose a change. The CI of this repository does not run at each push
 5. The workflows of this repository, "PR" included, wait for the approval of the maintainer ([approve runs from forks](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)), again after each push and each edit of the title or the description. When `main` moves, the branch needs an update and a new approved run before the merge. Read the Docs builds the docs of the pull request at once, with no approval. The maintainer reads the change, `.github/workflows/` first, then approves one run on the last commit. The link alone is no proof, because a fork can change its own workflow files.
 
 This works with `ci.yml` as it is: the workflow reads no secret, no variable and no repository name, and each job has only `contents: read`.
+
+## 11. Put the commits in order before the merge
+
+The maintainer merges a pull request with a merge commit, so `main` keeps each commit of the branch as it is, under one commit `Merge pull request #N from <owner>/<branch>` that holds the title of the pull request. A reader can then find, read or take back one change, also when the pull request groups several. It is not a rebase merge, because GitHub then writes the commits again with new identifiers, and `main` would not hold the commits that the CI tested. Before this rule, a squash merge put each pull request on `main` as one commit, with the number of the pull request at the end of its subject.
+
+So each commit of the branch is one real change in one part of the code, its message reads alone, and no commit only corrects an earlier one of the same branch:
+
+1. Commit a correction for the commit that it corrects:
+
+   ```sh
+   git commit --fixup=<commit>
+   ```
+
+2. Before the merge, and each time `main` moves, rebase the branch. The command puts each correction into its commit. In the list that it opens, you can also change the order of the commits, or reword one with `reword`:
+
+   ```sh
+   git fetch origin main
+   git rebase -i --autosquash origin/main
+   ```
+
+   In a clone of a fork (section 10), the remote is `upstream`, not `origin`. Do not merge `main` into the branch: the check "PR" refuses it, and so it refuses the merge commit that the button "Update branch" of GitHub makes by default.
+3. Check the commits as the check "PR" does:
+
+   ```sh
+   scripts/check-commits.sh origin/main
+   ```
+
+   Output: `ok: each commit between 'origin/main' and HEAD can reach main.` Else it names each commit to correct.
+4. Push the branch:
+
+   ```sh
+   git push --force-with-lease
+   ```
+
+The CI tests the last commit of the branch, not each one.
+
+On `main`, `git log --first-parent` gives one line for each pull request, and `git log` gives each commit. `git revert <commit>` takes back one change, and `git revert -m 1 <merge commit>` a whole pull request. Write the subject of a revert again in the form `revert: <description>`, because the check "PR" refuses the subject `Revert "..."` that git proposes.
