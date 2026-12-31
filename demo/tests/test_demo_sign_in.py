@@ -162,3 +162,15 @@ def test_the_root_leads_to_the_inbox_in_each_sign_in_mode(client, urlconf, setti
 
     assert response.status_code == 302
     assert response.url == reverse("reststroke_inbox:list")
+
+
+def test_the_error_of_an_empty_field_is_named_by_its_input(seeded):
+    html = (
+        Client()
+        .post(reverse("login"), {"username": "", "password": ""})
+        .content.decode()
+    )
+
+    error = re.search(r'<span class="[^"]*" id="([^"]+)">', html).group(1)
+    described = re.findall(r'aria-describedby="([^"]*)"', html)
+    assert any(error in names.split() for names in described)

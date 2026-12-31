@@ -3,20 +3,15 @@
 {% block title %}{% translate "Log in" %}{% endblock %}
 {% block account %}{% include "demo/language_switch.html" %}{% endblock %}
 {% block content %}
+<div class="reststroke-beside">
+<div>
 <h1>{% translate "Log in" %}</h1>
-<div class="reststroke-panel">
-  <form method="post" action="{{ request.get_full_path }}">
-    {% csrf_token %}
-    {{ form.non_field_errors }}
-    {% for field in form %}
-    <p>
-      {{ field.label_tag }}
-      {% if field.errors %}<span class="reststroke-field-error">{{ field.errors.0 }}</span>{% endif %}
-      {{ field }}
-    </p>
-    {% endfor %}
-    {% block redirect %}<input type="hidden" name="next" value="{{ next }}">{% endblock %}
-    <input type="submit" class="reststroke-button" value="{% translate "Log in" %}">
-  </form>
+<form class="reststroke-choices" method="post" action="{{ request.get_full_path }}">
+  {% csrf_token %}
+  {% include "demo/form_fields.html" %}
+  {% block redirect %}<input type="hidden" name="next" value="{{ next }}">{% endblock %}
+  <button type="submit" class="reststroke-button">{% translate "Log in" %}</button>
+</form>
+</div>
 </div>
 {% endblock %}

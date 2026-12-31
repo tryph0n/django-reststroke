@@ -396,8 +396,8 @@
   color: var(--reststroke-pen);
 }
 
-.reststroke-inbox :is(input[type="text"], input[type="date"], input[type="number"], input[type="search"], select, textarea),
-.reststroke-admin :where(.reststroke-page) :is(input[type="text"], input[type="date"], input[type="number"], input[type="search"], select, textarea) {
+.reststroke-inbox :is(input[type="text"], input[type="password"], input[type="email"], input[type="date"], input[type="number"], input[type="search"], select, textarea),
+.reststroke-admin :where(.reststroke-page) :is(input[type="text"], input[type="password"], input[type="email"], input[type="date"], input[type="number"], input[type="search"], select, textarea) {
   width: 100%;
   min-height: 40px;
   margin: 0;
@@ -504,8 +504,8 @@
     width: auto;
   }
 
-  .reststroke-inbox :is(input[type="text"], input[type="date"], input[type="number"], input[type="search"], select, textarea),
-  .reststroke-admin :where(.reststroke-page) :is(input[type="text"], input[type="date"], input[type="number"], input[type="search"], select, textarea) {
+  .reststroke-inbox :is(input[type="text"], input[type="password"], input[type="email"], input[type="date"], input[type="number"], input[type="search"], select, textarea),
+  .reststroke-admin :where(.reststroke-page) :is(input[type="text"], input[type="password"], input[type="email"], input[type="date"], input[type="number"], input[type="search"], select, textarea) {
     min-height: 44px;
     font-size: 1rem;
   }
