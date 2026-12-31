@@ -171,9 +171,9 @@ The rule acts only after another person activates it ({term}`activation by anoth
 Tick the box only if you will accept every later call to the tool unread: once active, the rule accepts them with no person.
 :::
 
-The tab "My rules" lists your personal rules with their state today. A rule shows "Waits for activation" until another person activates it, then "Active" while it decides your calls. The other states are in [The states of a rule](write-and-activate-rules.md#check-that-it-works).
+The tab "My rules" lists your personal rules: what the tool of each one does, its state today and a date. A rule shows "Waits for activation" until another person activates it, then "Active" while it decides your calls. The other states are in [The states of a rule](write-and-activate-rules.md#check-that-it-works).
 
-Each rule has a button "Remove the rule", for a rule that waits or is in force. After the removal, your later calls to the tool go by its other rules, and wait for a person when no rule decides them.
+Each rule has a button "Remove this rule", for a rule that waits or is in force. After the removal, your later calls to the tool go by its other rules, and wait for a person when no rule decides them.
 
 ## 6. Go on with the next call
 
@@ -194,10 +194,10 @@ The line at the top of the page, "To decide", goes back to the list.
 If you think that an agent is misused, you can {term}`stop it <stop an agent>`. The page shows "Stop the agent" only when the agent is active and you may stop agents. Who may stop them is in [Run the gate and add an agent, step 8](gate-and-agent.md#8-disable-an-agent).
 
 1. Open "Details of the call", and follow the link "Stop the agent ...".
-2. Read the page that asks to confirm. To leave it without a change, follow "Back to the call".
+2. Read the page that asks to confirm. To leave it without a change, follow "Back to call" and its number.
 3. Press "Stop the agent". You come back to the call with the message that the agent is stopped and its open calls are refused.
 
-The agent stops at once. All its open calls are refused for good, also the calls that you cannot see. The inbox has no restart: an administrator enables the agent again.
+The agent stops at once. Its open calls are refused for good: the page does not count them, because the stop also refuses the calls that you cannot see and the accepted calls that did not leave. Every new call is refused at entry. The inbox has no restart: only an administrator can start the agent again.
 
 ## 8. The other tabs
 
@@ -208,7 +208,7 @@ The agent stops at once. All its open calls are refused for good, also the calls
 - "By tool": the tools that you decide or whose rules you write. Open a tool to read its calls, newest first. The page of a tool also gives one line for each {term}`rule on trial <rule on trial>` of the tool, with a first count in a sentence, then the rule as a sentence, which is the link to its page ([The page of a rule on trial](#the-page-of-a-rule-on-trial)), and, if you also write its rules, one link for each of its {term}`proposed rules <proposed rule>`, with the rule as a sentence ([Give the rights](add-a-tool.md#6-give-the-rights)). A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
 - "In my name": the calls that name you as the requester. Open one to read it ([A call in your name](#a-call-in-your-name)). You cannot cancel a call here: a person who may decide it can refuse it. Under the refusal of a person, the list says to ask the agent to make the call again after a mistake. When a value was wrong, tell the agent which one: it does not know it.
 - "Decisions by person": a view of "Follow-up" that shows only when your host turns it on ([Settings](../reference/settings.md#reststroke_decision_counts)) and you may read the counts of a team.
-- "Notifications": choose the events for which you want a message and press "Save the choice". Your host sends the messages, and only for the events that it set up. The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
+- "Notifications": the page asks "When do you want a message?". Tick the events for which you want one and press "Save". Of the refusals, three have a box of their own (expired, refused by a person, refused by a rule). The others are in four groups: the box of a group chooses every reason in it, and "Choose one by one" opens the reasons. A person who has chosen only some reasons of a group sees the group open, with those reasons ticked. Your host sends the messages, and only those that it set up: reststroke sends none. The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
 
 ## The page of a rule on trial
 
@@ -353,13 +353,13 @@ Do not ask me again for this tool
 My rules
 Waits for activation
 Active :: rule
-Remove the rule
+Remove this rule
 Skip
 See it again
 Next call
 Stop the agent
 Stop the agent %(agent)s
-Back to the call
+Back to call %(n)s
 Follow-up
 Decided by me
 In my name
@@ -367,7 +367,7 @@ By tool
 Decisions by person
 Rule on trial
 Notifications
-Save the choice
+Save
 You did not ask for this?
 Not allowed, see the audit
 ```

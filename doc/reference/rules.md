@@ -8,11 +8,11 @@ A rule reads one argument at the top level of the call, named in its field "argu
 
 | Comparison | The rule covers a call whose argument | Fields | Effect "accept" |
 |---|---|---|---|
-| "Is exactly the value" | is a text equal to the value | argument name, value | Allowed |
-| "Ends with one of the texts" | is a text that ends with one of the texts; with "does not match", with none of them | argument name, texts (one on each line), does not match | Refused |
-| "Is at most the upper bound" | is a number at most the upper bound | argument name, upper bound | Refused |
-| "Is at least the lower bound" | is a number at least the lower bound | argument name, lower bound | Refused |
-| "Is between the two bounds" | is a number between the two bounds | argument name, lower bound, upper bound | Allowed |
+| "Is exactly" | is a text equal to the value | argument name, value | Allowed |
+| "Ends with" | is a text that ends with one of the texts; with "does not match", with none of them | argument name, texts (one on each line), does not match | Refused |
+| "Is at most" | is a number at most the upper bound | argument name, upper bound | Refused |
+| "Is at least" | is a number at least the lower bound | argument name, lower bound | Refused |
+| "Is between" | is a number between the two bounds | argument name, lower bound, upper bound | Allowed |
 
 "Ends with" ignores the case of the ASCII letters only, as DNS does: `x@COMPANY.EXAMPLE` ends with `@company.example`. A bound counts as inside the range. A bound holds up to 30 digits, 10 of them after the point.
 
@@ -46,7 +46,7 @@ A rule gives a match, no match, or a rule failure on each call. The table gives 
 | The call lacks the argument, and the rule is "ask" with a {term}`sensitivity level` above 0 or a {term}`number of approvals` above 1 | A match, so a missing argument holds the call (it fails closed) |
 | The call lacks the argument, on any other rule | No match |
 | A comparison with bounds gets a value that is not a number | A rule failure |
-| "Is exactly the value" or "ends with" gets a value that is not a text | A rule failure |
+| "Is exactly" or "ends with" gets a value that is not a text | A rule failure |
 
 A rule failure makes the call wait for a person, unless a "refuse" rule matches it; its code is `rule_evaluation_failed`. An "ask" rule that fails also gives the call its level and its number of approvals. A value that a rule cannot read must not lower them.
 

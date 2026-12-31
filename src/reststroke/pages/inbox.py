@@ -112,7 +112,7 @@ from reststroke.rules.personal import (
 )
 from reststroke.sign_in_ways import sign_in_allowed
 from reststroke.statuses import CallStatus
-from reststroke.utils.characters import show_hidden
+from reststroke.utils.characters import show_hidden, show_text
 
 ACCEPTED = Decision.Outcome.ACCEPTED
 REFUSED = Decision.Outcome.REFUSED
@@ -264,6 +264,12 @@ def stop_agent_page(request: HttpRequest, call_id: int) -> HttpResponse:
         {
             "call": call,
             "agent_name": show_hidden(call.agent.name),
+            "agent_purpose": show_text(call.agent.purpose),
+            "tabs": inbox_tabs(
+                request.user,
+                "reststroke_inbox:decision",
+                len(decidable_calls(request.user)),
+            ),
             "stop_url": inbox_url("stop_agent", call, kind=kind),
             "page_url": page_url,
         },
@@ -686,11 +692,13 @@ class PersonalRuleRow:
             already loaded.
         tool: The server and the name of the tool, with each hidden character
             shown as a visible escape.
+        what_it_does: The sentence of the tool, or "".
         remove_url: The page that removes the rule.
     """
 
     rule: Rule
     tool: str
+    what_it_does: str
     remove_url: str
 
 
@@ -714,6 +722,7 @@ def personal_rules(request: HttpRequest) -> HttpResponse:
         PersonalRuleRow(
             rule=rule,
             tool=show_hidden(str(rule.tool)),
+            what_it_does=show_text(rule.tool.what_it_does),
             remove_url=reverse("reststroke_inbox:remove_rule", args=[rule.pk]),
         )
         for rule in personal_rules_of(request.user)
@@ -772,13 +781,13 @@ def notification_choices(
         else reverse("reststroke_inbox:person_notifications", args=[target.pk])
     )
     if request.method == "POST":
-        form = NotificationChoiceForm(target, request.POST)
+        form = NotificationChoiceForm(target, request.POST, own=own)
         if form.is_valid():
             form.save()
             messages.success(request, gettext("The notification choice is saved."))
             return HttpResponseRedirect(page_url)
     else:
-        form = NotificationChoiceForm(target)
+        form = NotificationChoiceForm(target, own=own)
     others = allowed.exclude(pk=request.user.pk).order_by(
         get_user_model().USERNAME_FIELD, "pk"
     )

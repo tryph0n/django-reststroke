@@ -26,12 +26,12 @@ The waiting text ({py:class}`~reststroke.models.WaitingRuleText`) has these fiel
 | --- | --- | --- |
 | "effect" | "Accept", "Refuse" or "Ask a person" | Each rule |
 | "argument name" | The name of an argument of the call, or empty | Each rule |
-| {term}`"comparison" <comparison>` | One of the five [comparisons](../reference/rules.md#the-comparisons); "Is exactly the value" by default | A rule with an argument name |
-| "argument value" | A text | "Is exactly the value" |
-| "texts" | Texts, one on each line | "Ends with one of the texts" |
-| "does not match" | A box | "Ends with one of the texts" |
-| "lower bound" | A number | "Is at least the lower bound", "Is between the two bounds" |
-| "upper bound" | A number | "Is at most the upper bound", "Is between the two bounds" |
+| {term}`"comparison" <comparison>` | One of the five [comparisons](../reference/rules.md#the-comparisons); "Is exactly" by default | A rule with an argument name |
+| "argument value" | A text | "Is exactly" |
+| "texts" | Texts, one on each line | "Ends with" |
+| "does not match" | A box | "Ends with" |
+| "lower bound" | A number | "Is at least", "Is between" |
+| "upper bound" | A number | "Is at most", "Is between" |
 | {term}`"daily budget" <daily budget>` | A number of calls, or empty for no limit | "Accept" |
 | "start date", "end date" | A day, or empty | Each rule |
 | "mode" | "Active", by default, or "On trial" ({term}`rule on trial`) | Each rule |
@@ -53,7 +53,7 @@ The inbox shows {term}`proposed rules <proposed rule>`, from the decisions that 
 
 The page says before the press: "It will start on trial, once another person activates it, in the admin." After it: "The rule is written. Another person must activate it, in the admin." The press sends the address of the proposal and nothing else: no argument and no text come back from the browser, and reststroke reads the proposal again.
 
-The button writes a rule for every requester, with you as the author of its waiting text. The text has the effect, the argument name and the text of the proposal, the comparison "Is exactly the value" and the mode "On trial".
+The button writes a rule for every requester, with you as the author of its waiting text. The text has the effect, the argument name and the text of the proposal, the comparison "Is exactly" and the mode "On trial".
 
 :::{note}
 The activation keeps the mode "On trial", so the rule still decides no call. To make it decide, set its mode to "Active" on its change page, and have that text activated (step 3).
@@ -93,7 +93,7 @@ The other person activates the text:
 
 1. In the admin, open the change page of the rule.
 2. In the field "activation", follow the link "Activate the waiting text".
-3. Read the notices, then the table "In force" and "Waiting". Each line whose waiting value differs from the value in force ends with the words "This line changes."; all the lines stay, because you activate the whole text. A rule with no text in force marks no line.
+3. Read the notices, then the page. Under "What changes", each line whose value changes has the columns "In force" and "If you activate"; a field that loses its value, or gets one, shows there too, with "empty" on the side with no value. Then "What does not change" lists the lines with the same value, and one line "Empty: ..." names the fields that are empty in both texts. All the lines stay on the page, because you activate the whole text. A rule with no text in force shows only the values "If you activate", with no title about a change.
 4. Press "Activate".
 
 The page says "The text is activated." and gives the state of the rule after the activation ("Active", "On trial", "Not yet in force" or "Ended"): the activation keeps the mode and the dates of the text. The text becomes a new version in force, and a {py:class}`~reststroke.models.RuleActivation` records who activated it ({py:func}`~reststroke.rules.activations.activate_rule`).
@@ -197,11 +197,11 @@ approvals needed
 Accept
 Refuse
 Ask a person
-Is exactly the value
-Ends with one of the texts
-Is at most the upper bound
-Is at least the lower bound
-Is between the two bounds
+Is exactly
+Ends with
+Is at most
+Is at least
+Is between
 Active :: rule
 On trial
 By tool

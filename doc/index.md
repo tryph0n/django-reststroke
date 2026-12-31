@@ -3,11 +3,6 @@ myst:
   html_meta:
     "property=og:title": django-reststroke
     "property=og:description": "Human-in-the-loop approval for the tool calls of AI agents, in Django: a rule or a person accepts or refuses each call before it reaches its tool."
-    "property=og:image": https://django-reststroke.readthedocs.io/en/latest/_static/preview.png
-    "property=og:image:width": "1200"
-    "property=og:image:height": "630"
-    "property=og:image:alt": "A call of an AI agent that would send the client list to contact@example.org, marked \"sends data out\", waits for a person to accept or refuse it."
-    "twitter:card": summary_large_image
 ---
 
 ```{include} ../README.md

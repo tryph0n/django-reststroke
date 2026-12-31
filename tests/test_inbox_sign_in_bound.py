@@ -1,9 +1,12 @@
 """A session whose sign-in way the host does not name opens no page of the inbox."""
 
 import pytest
+from django.contrib import messages
 from django.contrib.auth.models import Group, Permission
+from django.contrib.messages.storage.session import SessionStorage
 from django.db import connections
-from django.test import Client
+from django.http import HttpResponse
+from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.views.generic import RedirectView
 from inbox_helpers import arrive, url
@@ -122,6 +125,22 @@ def test_the_403_page_shows_no_tab_and_no_data_of_reststroke(reference, call, ot
         call.compute_fingerprint(),
     ):
         assert shown not in reference
+
+
+def test_the_403_page_shows_no_message_that_waits_in_the_session(
+    settings, barred, call
+):
+    settings.MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
+    request = RequestFactory().get("/")
+    request.session = stored = barred.session
+    waiting = SessionStorage(request)
+    waiting.add(messages.SUCCESS, "Kept for later")
+    waiting.update(HttpResponse())
+    stored.save()
+
+    page = barred.get(url("decision", call)).content.decode()
+
+    assert "Kept for later" not in page
 
 
 def test_every_route_of_the_inbox_gives_the_reference_page(

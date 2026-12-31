@@ -15,10 +15,7 @@ import reststroke
 
 PACKAGE = Path(reststroke.__file__).parent
 TEMPLATES = sorted((PACKAGE / "templates").rglob("*.html"))
-# Each page loads one of the two (ADR-006).
-OLD_SHEET = PACKAGE / "static" / "reststroke" / "reststroke.css"
-NEW_SHEET = PACKAGE / "static" / "reststroke" / "pages.css"
-SHEETS = [OLD_SHEET, NEW_SHEET]
+SHEET = PACKAGE / "static" / "reststroke" / "pages.css"
 PUBLIC_API = Path(__file__).parent.parent / "doc" / "reference" / "public-api.md"
 
 SCRIPT = PACKAGE / "static" / "reststroke" / "refresh.js"
@@ -206,9 +203,8 @@ def faults(sheet):
     return found
 
 
-@pytest.mark.parametrize("sheet", SHEETS, ids=lambda path: path.name)
-def test_each_sheet_keeps_its_names_and_scopes(sheet):
-    assert faults(sheet.read_text()) == []
+def test_the_sheet_keeps_its_names_and_scopes():
+    assert faults(SHEET.read_text()) == []
 
 
 @pytest.mark.parametrize(
@@ -253,8 +249,8 @@ def test_the_check_of_the_sheets_finds_a_missing_scope_or_prefix(css, fault):
 
 
 def colours(theme):
-    """Return the colours of the new sheet, by the name of their property."""
-    sheet = NEW_SHEET.read_text()
+    """Return the colours of the sheet, by the name of their property."""
+    sheet = SHEET.read_text()
     if theme == "no light-dark()":
         return dict(re.findall(r"--reststroke-([\w-]+): (#[0-9a-f]{6});", sheet))
     both = re.findall(
@@ -279,7 +275,7 @@ def contrast(one, other):
 
 
 @pytest.mark.parametrize("theme", ["light", "dark", "no light-dark()"])
-def test_each_text_of_the_new_sheet_has_a_contrast_of_4_5_on_its_background(theme):
+def test_each_text_of_the_sheet_has_a_contrast_of_4_5_on_its_background(theme):
     texts = {
         "paper": ["ink", "ink-soft", "pen", "mark"],
         "desk": ["ink", "ink-soft", "pen"],
@@ -302,7 +298,7 @@ def test_each_text_of_the_new_sheet_has_a_contrast_of_4_5_on_its_background(them
 
 @pytest.mark.django_db
 @override_settings(ROOT_URLCONF="new_sheet_urls")
-def test_a_page_that_names_the_new_sheet_does_not_load_the_old_one(admin_client):
+def test_a_page_that_extends_the_base_loads_the_one_sheet(admin_client):
     html = admin_client.get("/new-sheet/inbox/").content.decode()
 
     assert re.findall(r'href="/static/reststroke/(\w+)\.css"', html) == ["pages"]
@@ -350,7 +346,7 @@ def package_names():
 
     A class built from a value is its prefix, which ends with a dash.
     """
-    css = "\n".join(sheet.read_text() for sheet in SHEETS)
+    css = SHEET.read_text()
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
     names = set(re.findall(r"\.(reststroke-[\w-]*)", css))
     names |= set(re.findall(r"--reststroke-[\w-]+", css))

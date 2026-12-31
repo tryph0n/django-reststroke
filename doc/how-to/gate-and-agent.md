@@ -162,7 +162,7 @@ These calls stay refused if you enable the agent again, so the agent program sen
 
 Optional: let the persons who decide the calls of an agent {term}`stop it <stop an agent>` from the inbox. Give their group the permission "Can stop an agent from the inbox" (`reststroke.stop_agent`, on the model "agent").
 
-The page of a call they may decide then shows "Stop the agent" while the agent is active, and asks to confirm. A stop refuses each open call of the agent, also the calls that the person cannot see. The inbox has no restart: an administrator enables the agent again on this page.
+The page of a call they may decide then shows "Stop the agent" while the agent is active, and asks to confirm. A stop refuses each open call of the agent, also the calls that the person cannot see and the accepted calls that did not leave. The page gives no number of calls. The inbox has no restart: an administrator enables the agent again on this page.
 
 This permission is apart from the change permission on agents, which also makes keys and sets the requesters. The admin and the inbox record each stop and restart in an {py:class}`~reststroke.models.AgentStateEntry`, with the person who acted. Code that disables agents calls `save()` on each agent, not `QuerySet.update()`, and writes no record.
 

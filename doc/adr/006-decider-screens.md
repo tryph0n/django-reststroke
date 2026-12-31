@@ -21,14 +21,13 @@ The screens of the {term}`person who decides` show text that a model wrote, and 
 ### The contract of the templates and the sheet
 
 - The inbox pages extend `reststroke/base.html`. It has the blocks `title`, `style_sheet`, `extra_head`, `header`, `nav`, `help`, `account`, `messages` and `content`. A host that overrides a template overrides one of these blocks.
-- Each page loads one style sheet. The pages change to a new design one after the other: a page with the old design loads `reststroke/reststroke.css`, and a page with the new one loads `reststroke/pages.css`. No page loads the two. An inbox page chooses its sheet in the block `style_sheet`, an admin page in the block `extrastyle` of the admin. When the last page has changed, `reststroke/reststroke.css` goes away.
-- In the two sheets, each class starts with `reststroke-` and each custom property with `--reststroke-`. Each selector starts with one of two scopes, also a selector for `body`, a title, a link, a button or a field: `.reststroke-inbox` for the inbox pages and `.reststroke-admin` for the admin pages that use reststroke markup (the page of a call, its decision page, and the pages of the tool review). In `reststroke/pages.css`, a rule on an element of the admin (a title, a link, a button) reaches only the inside of `.reststroke-page`, the block that holds the markup of reststroke. The rules of `.reststroke-admin` set no colour of their own, only the colours of the admin, so the admin keeps its look in light and dark mode. The custom properties of `reststroke/pages.css` follow the same rule: on `.reststroke-admin`, each colour is a variable of the admin.
+- The package has one style sheet, `reststroke/pages.css`. The block `style_sheet` of `reststroke/base.html` loads it, so an inbox page names it in no override, and an admin page loads it in the block `extrastyle` of the admin. The old sheet, `reststroke/reststroke.css`, went away when the last page changed.
+- In the sheet, each class starts with `reststroke-` and each custom property with `--reststroke-`. Each selector starts with one of two scopes, also a selector for `body`, a title, a link, a button or a field: `.reststroke-inbox` for the inbox pages and `.reststroke-admin` for the admin pages that use reststroke markup (the page of a call, its decision page, and the pages of the tool review). In `reststroke/pages.css`, a rule on an element of the admin (a title, a link, a button) reaches only the inside of `.reststroke-page`, the block that holds the markup of reststroke. The rules of `.reststroke-admin` set no colour of their own, only the colours of the admin, so the admin keeps its look in light and dark mode. The custom properties of `reststroke/pages.css` follow the same rule: on `.reststroke-admin`, each colour is a variable of the admin.
 - Only `@font-face`, `@keyframes`, `@view-transition` and `::view-transition-*` have no scope, because CSS gives them none. The names that they define start with `reststroke-`.
 
 Why:
 
 - With no inline style, a strict policy passes the inbox pages with no exception. The fonts of `reststroke/pages.css` are files of the package, never a `data:` address, which `default-src 'self'` blocks.
-- The new design uses the same names for other rules, so a page with the two sheets would take rules from both.
 - A host can load a sheet of reststroke in a page of its own. A rule with no scope would change the titles, links and buttons of that page.
 - A host restyles the pages by these blocks and names, so they are public. The list of each block, class and custom property is on [Public API](../reference/public-api.md#templates-and-style-sheet).
 
@@ -79,7 +78,7 @@ Why:
 ## Evidence
 
 :::{dropdown} The code, the tests and the runs
-- Code: `src/reststroke/templates/reststroke/base.html` (the blocks), `src/reststroke/static/reststroke/reststroke.css` and `src/reststroke/static/reststroke/pages.css` (the two sheets), `src/reststroke/templates/reststroke/refresh.html` (the one script element), and the `SECURE_CSP` of `demo/config/settings.py`.
-- Tests: `tests/test_inbox_base.py` (`test_no_template_holds_what_a_strict_csp_blocks`, `test_each_sheet_keeps_its_names_and_scopes`, `test_a_page_that_names_the_new_sheet_does_not_load_the_old_one`).
+- Code: `src/reststroke/templates/reststroke/base.html` (the blocks), `src/reststroke/static/reststroke/pages.css` (the sheet), `src/reststroke/templates/reststroke/refresh.html` (the one script element), and the `SECURE_CSP` of `demo/config/settings.py`.
+- Tests: `tests/test_inbox_base.py` (`test_no_template_holds_what_a_strict_csp_blocks`, `test_the_sheet_keeps_its_names_and_scopes`, `test_a_page_that_extends_the_base_loads_the_one_sheet`).
 - Runs: a browser run of the inbox pages and of the admin pages of reststroke, under the policy of the demo.
 :::
