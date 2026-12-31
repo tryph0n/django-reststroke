@@ -50,6 +50,17 @@ The arguments are the exact call that goes out: a decision carries the {term}`fi
 
 A value is long when it has 12 lines or more, or more than 480 characters, as the page shows it. The page shows each long value to its end, tells its size ("12 lines, all shown", "481 characters, all shown") and ends it with "End of ..." so that you know that nothing is cut. A long main argument comes first among the long values. On a narrow screen, a reminder just before the buttons gives the request, the main argument when it is not long, and the size of each long value. The decision always comes after the last value.
 
+### Check the call itself
+
+The request and the call can agree and both be wrong, because the agent sent both. When a mistake would do harm, check in your own tools before you accept.
+
+Be careful when:
+
+- the call has a recipient, a quantity or a content that the request does not name;
+- the agent sends a refused call again without a correction.
+
+In doubt, ask the requester, the contact group of the agent (in "Details of the call") or an administrator.
+
 ## 3. Accept or refuse
 
 :::{warning}
@@ -71,7 +82,7 @@ To refuse, press "Refuse": the reasons open, one button each. One click on a rea
 | "Asked for, but not allowed here" | The requester wants it, and a rule of your organisation forbids it. | Optional |
 | "Other (give details)" | None of the others is true. | Needed |
 
-Write the details before you press the reason. The agent gets [the code of the reason](../reference/reason-codes.md#a-person-decides-a-call) and nothing else: not the details, and not the name of the wrong argument. The requester reads both, so say there what a correct value is.
+Write the details before you press the reason. The agent gets [the code of the reason](../reference/reason-codes.md#a-person-decides-a-call) and nothing else: not the details, and not the name of the wrong argument. The requester reads both, so say in the details what you would accept, for example the correct value.
 
 A refusal that lacks its reason or its details is not sent. The page comes back with your text, one line at the top that says what is missing, and a link "Correct it" to the place. The key Enter in the details sends no reason, so it only asks for one. When the call waits no more, or its content changed, the line says that and nothing else.
 
