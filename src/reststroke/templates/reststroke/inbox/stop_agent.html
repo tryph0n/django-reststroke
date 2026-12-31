@@ -1,25 +1,24 @@
 {% extends "reststroke/base.html" %}
-{% load i18n %}
+{% load i18n reststroke_text %}
 {% block title %}{% translate "Stop the agent" %}{% endblock %}
 {% block content %}
 <div class="reststroke-line">
-  <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{{ page_url }}">{% blocktranslate with n=call.pk %}Call {{ n }}{% endblocktranslate %}</a> / </span>{% translate "Stop the agent" %}</p></nav>
+  <nav aria-label="{% translate "Breadcrumb" %}"><p><a href="{{ page_url }}">{% blocktranslate with n=call.pk %}Call {{ n }}{% endblocktranslate %}</a> / {% translate "Stop the agent" %}</p></nav>
 </div>
-<div class="reststroke-beside">
-<div>
-<h1>{% blocktranslate with agent=agent_name %}Stop the agent {{ agent }}{% endblocktranslate %}</h1>
-<p>{% translate "Its open calls are refused." %}</p>
-<p class="reststroke-note">{% translate "That includes the calls that you cannot see and the accepted calls that did not leave. The refusals are final." %}</p>
-<form class="reststroke-choices" method="post" action="{{ stop_url }}">
-  {% csrf_token %}
-  <button type="submit" class="reststroke-button">{% translate "Stop the agent" %}</button>
-</form>
-<p class="reststroke-apart"><a href="{{ page_url }}">{% blocktranslate with n=call.pk %}Back to call {{ n }}{% endblocktranslate %}</a></p>
-</div>
-<section aria-labelledby="happens-title">
-  <h2 id="happens-title">{% translate "What happens" %}</h2>
-  <p class="reststroke-note">{% translate "Every new call is refused at entry." %}</p>
-  <p class="reststroke-note">{% translate "Only an administrator can start it again." %}</p>
-</section>
-</div>
+<article class="reststroke-slip reststroke-one-rule">
+  <header class="reststroke-effect"><h1>{% blocktranslate with agent=agent_name %}Stop the agent {{ agent }}{% endblocktranslate %}</h1>{% if agent_purpose %}<p class="reststroke-by">{{ agent_purpose|marked }}</p>{% endif %}</header>
+  <section aria-labelledby="happens-title">
+    <h2 id="happens-title">{% translate "What happens" %}</h2>
+    <p>{% translate "Its open calls are refused." %} {% translate "That includes the calls that you cannot see and the accepted calls that did not leave. The refusals are final." %}</p>
+    <p>{% translate "Every new call is refused at entry." %}</p>
+    <p>{% translate "Only an administrator can start it again." %}</p>
+  </section>
+  <div class="reststroke-act">
+    <form method="post" action="{{ stop_url }}">
+      {% csrf_token %}
+      <button type="submit" class="reststroke-button">{% translate "Stop the agent" %}</button>
+      <a href="{{ page_url }}">{% blocktranslate with n=call.pk %}Back to call {{ n }}{% endblocktranslate %}</a>
+    </form>
+  </div>
+</article>
 {% endblock %}

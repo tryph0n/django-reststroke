@@ -89,6 +89,8 @@ def test_the_page_names_what_a_stop_refuses_and_counts_no_call(tool, call):
     def shown():
         with override("en"):
             page = client.get(url("stop_agent", call)).content.decode()
+        # The tab "To decide" counts the calls of the reader, not of the agent.
+        page = page[page.index("<main") :]
         return re.sub(r'name="csrfmiddlewaretoken" value="[^"]*"', "", page)
 
     one_call = shown()
@@ -105,6 +107,14 @@ def test_the_page_names_what_a_stop_refuses_and_counts_no_call(tool, call):
         "Only an administrator can start it again.",
     ):
         assert text in one_call
+
+
+def test_the_page_shows_the_purpose_of_the_agent_and_a_hidden_character(tool, call):
+    Agent.objects.filter(pk=call.agent_id).update(purpose="Answers\u202e customers.")
+
+    page = client_of(stopper(tool)).get(url("stop_agent", call)).content.decode()
+
+    assert 'Answers<span class="reststroke-escape">\\u202e</span> customers.' in page
 
 
 def test_the_message_after_the_stop_counts_no_call(tool, call):

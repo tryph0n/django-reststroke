@@ -2682,7 +2682,7 @@ html:has(.reststroke-admin .reststroke-reasons) {
   padding: 14px 26px 16px;
 }
 
-.reststroke-inbox .reststroke-halves + .reststroke-act {
+.reststroke-inbox .reststroke-one-rule > :is(section, .reststroke-halves) + .reststroke-act {
   border-top: 3px solid var(--reststroke-pen);
 }
 

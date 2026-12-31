@@ -112,7 +112,7 @@ from reststroke.rules.personal import (
 )
 from reststroke.sign_in_ways import sign_in_allowed
 from reststroke.statuses import CallStatus
-from reststroke.utils.characters import show_hidden
+from reststroke.utils.characters import show_hidden, show_text
 
 ACCEPTED = Decision.Outcome.ACCEPTED
 REFUSED = Decision.Outcome.REFUSED
@@ -264,6 +264,12 @@ def stop_agent_page(request: HttpRequest, call_id: int) -> HttpResponse:
         {
             "call": call,
             "agent_name": show_hidden(call.agent.name),
+            "agent_purpose": show_text(call.agent.purpose),
+            "tabs": inbox_tabs(
+                request.user,
+                "reststroke_inbox:decision",
+                len(decidable_calls(request.user)),
+            ),
             "stop_url": inbox_url("stop_agent", call, kind=kind),
             "page_url": page_url,
         },

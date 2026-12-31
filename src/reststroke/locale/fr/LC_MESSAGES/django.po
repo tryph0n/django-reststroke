@@ -3592,15 +3592,15 @@ msgstr ""
 "Cela comprend les appels que vous ne voyez pas et les appels acceptés qui ne "
 "sont pas partis. Les refus sont définitifs."
 
-#, python-format
-msgid "Back to call %(n)s"
-msgstr "Revenir à l’appel %(n)s"
-
 msgid "Every new call is refused at entry."
 msgstr "Tout nouvel appel est refusé à l’entrée."
 
 msgid "Only an administrator can start it again."
 msgstr "Seul un administrateur peut le relancer."
+
+#, python-format
+msgid "Back to call %(n)s"
+msgstr "Revenir à l’appel %(n)s"
 
 msgid "See the call as it is now"
 msgstr "Voir l’appel tel qu’il est maintenant"
