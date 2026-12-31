@@ -60,7 +60,7 @@ def test_a_person_lists_and_removes_their_rule_and_their_next_call_waits(
     with translation.override("en"):
         page = client.get(reverse("reststroke_inbox:rules")).content.decode()
     state = "Active" if in_force else "Waits for activation"
-    assert re.search(rf"<b>docs/search</b> <span>{state}</span>", page)
+    assert re.search(rf"<code>docs/search</code></th>\s*<td[^>]*>{state}</td>", page)
     assert "Remove this rule" in page
 
     response = client.post(remove_url(rule))
@@ -95,7 +95,22 @@ def test_the_list_shows_if_a_rule_in_force_decides_calls_today(
     with translation.override("en"):
         page = client_of(requester).get(reverse("reststroke_inbox:rules"))
 
-    assert re.search(rf"<b>docs/search</b> <span>{state}</span>", page.content.decode())
+    assert re.search(
+        rf"<code>docs/search</code></th>\s*<td[^>]*>{state}</td>",
+        page.content.decode(),
+    )
+
+
+def test_the_list_says_what_the_tool_does_and_shows_a_hidden_character(requester, tool):
+    Tool.objects.filter(pk=tool.pk).update(what_it_does="Searches\u202e the docs.")
+    make_personal_rule(requester, tool)
+
+    page = client_of(requester).get(reverse("reststroke_inbox:rules"))
+
+    assert (
+        'Searches<span class="reststroke-escape">\\u202e</span> the docs.'
+        in page.content.decode()
+    )
 
 
 def test_a_person_with_no_rule_sees_the_empty_list_and_no_button(requester):

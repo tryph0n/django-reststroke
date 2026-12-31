@@ -2213,7 +2213,7 @@ html:has(.reststroke-admin .reststroke-reasons) {
 /* The head and the bar of the refusal stay in view. A browser scrolls a focused element
    to the edge of the window, so each one keeps the height of the head free above it, and
    the height of the bar below it (WCAG 2.2, 2.4.11). */
-.reststroke-inbox .reststroke-list thead th {
+.reststroke-inbox .reststroke-list thead :is(th, td) {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -3010,12 +3010,29 @@ html:has(.reststroke-admin .reststroke-reasons) {
   padding-top: 20px;
 }
 
-.reststroke-inbox .reststroke-beside h1 + .reststroke-note {
+.reststroke-inbox .reststroke-beside > :is(header, .reststroke-list, .reststroke-strong) {
+  grid-column: 1 / -1;
+}
+
+.reststroke-inbox .reststroke-beside h1 {
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-beside > header p {
+  max-width: 72ch;
   margin-top: 4px;
+}
+
+.reststroke-inbox .reststroke-beside > .reststroke-strong {
+  margin-top: 14px;
 }
 
 .reststroke-inbox .reststroke-beside > section {
   padding-top: 8px;
+}
+
+.reststroke-inbox .reststroke-beside > :is(.reststroke-list, .reststroke-strong) + section {
+  padding-top: 24px;
 }
 
 .reststroke-inbox .reststroke-beside > section > p {
@@ -3047,6 +3064,7 @@ html:has(.reststroke-admin .reststroke-reasons) {
 
 .reststroke-inbox .reststroke-choice > .reststroke-tick {
   min-height: 44px;
+  padding: 6px 0;
   font-size: 1rem;
 }
 
@@ -3062,10 +3080,12 @@ html:has(.reststroke-admin .reststroke-reasons) {
 .reststroke-inbox .reststroke-choice summary {
   padding: 3px 0;
   color: var(--reststroke-pen);
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
 .reststroke-inbox .reststroke-choice summary .reststroke-note {
+  font-size: inherit;
   margin-left: 8px;
   overflow-wrap: anywhere;
 }
@@ -3084,7 +3104,11 @@ html:has(.reststroke-admin .reststroke-reasons) {
 @media (max-width: 56.25em) {
   .reststroke-inbox .reststroke-beside {
     grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
+    gap: 0;
+  }
+
+  .reststroke-inbox .reststroke-beside > section {
+    padding-top: 28px;
   }
 
   .reststroke-inbox .reststroke-choice details .reststroke-tick {
@@ -3096,48 +3120,30 @@ html:has(.reststroke-admin .reststroke-reasons) {
   }
 }
 
-/* The rules of a person: one row for each rule, with the button that removes it. A rule
-   shows its tool, its state and its date, which wrap under each other on a narrow screen. */
-.reststroke-inbox .reststroke-rules {
-  max-width: 47.5rem;
-  margin-top: 14px;
-  list-style: none;
+/* The rules of a person: a table with the button that removes a rule in each row. */
+.reststroke-inbox .reststroke-beside > .reststroke-list td {
+  vertical-align: middle;
 }
 
-.reststroke-inbox .reststroke-rules li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 24px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--reststroke-rule);
+@media (min-width: 56.3125em) {
+  .reststroke-inbox .reststroke-beside > .reststroke-list td {
+    white-space: nowrap;
+  }
+
+  .reststroke-inbox .reststroke-beside > .reststroke-list :is(th, td):last-child {
+    width: 1%;
+    padding-right: 0;
+  }
 }
 
-.reststroke-inbox .reststroke-rules li > span {
-  display: flex;
-  flex: 1 1 14rem;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-  overflow-wrap: anywhere;
-}
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-beside > .reststroke-list .reststroke-cell-date {
+    order: 0;
+  }
 
-.reststroke-inbox .reststroke-rules b {
-  font-weight: 600;
-}
-
-/* The page of a sign-in way that is not allowed: a title and one sentence, no more. */
-.reststroke-inbox .reststroke-barred {
-  max-width: 47.5rem;
-  padding-top: 20px;
-}
-
-.reststroke-inbox .reststroke-barred p {
-  margin-top: 8px;
-}
-
-.reststroke-inbox .reststroke-beside > div > p {
-  margin-top: 8px;
+  .reststroke-inbox .reststroke-beside > .reststroke-list td:last-child {
+    margin-top: 6px;
+  }
 }
 
 /* The review page of a tool in the admin: the text of the definition keeps its line

@@ -692,11 +692,13 @@ class PersonalRuleRow:
             already loaded.
         tool: The server and the name of the tool, with each hidden character
             shown as a visible escape.
+        what_it_does: The sentence of the tool, or "".
         remove_url: The page that removes the rule.
     """
 
     rule: Rule
     tool: str
+    what_it_does: str
     remove_url: str
 
 
@@ -720,6 +722,7 @@ def personal_rules(request: HttpRequest) -> HttpResponse:
         PersonalRuleRow(
             rule=rule,
             tool=show_hidden(str(rule.tool)),
+            what_it_does=show_text(rule.tool.what_it_does),
             remove_url=reverse("reststroke_inbox:remove_rule", args=[rule.pk]),
         )
         for rule in personal_rules_of(request.user)

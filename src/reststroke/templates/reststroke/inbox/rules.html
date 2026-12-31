@@ -1,27 +1,40 @@
 {% extends "reststroke/base.html" %}
-{% load i18n %}
+{% load i18n reststroke_text %}
 {% block title %}{% translate "My rules" %}{% endblock %}
 {% block content %}
 <div class="reststroke-beside">
-<div>
+<header>
 <h1 id="rules-title">{% translate "My rules" %}</h1>
-<p class="reststroke-note">{% translate "They accept your own calls, once another person activates them." %}</p>
+<p>{% translate "They accept your own calls, once another person activates them." %}</p>
+</header>
 {% if rows %}
-<ul class="reststroke-rules" aria-labelledby="rules-title">
-  {% for row in rows %}
-  <li>
-    <span><b>{{ row.tool }}</b> <span>{{ row.rule.state }}</span> <span class="reststroke-note">{% blocktranslate with date=row.rule.created_at %}Made on {{ date }}{% endblocktranslate %}</span></span>
-    <form method="post" action="{{ row.remove_url }}">
-      {% csrf_token %}
-      <button type="submit" class="reststroke-button">{% translate "Remove this rule" %}<span class="reststroke-sr-only"> {{ row.tool }}</span></button>
-    </form>
-  </li>
-  {% endfor %}
-</ul>
+{% translate "state" as state_word %}
+<table class="reststroke-list reststroke-follow" role="table" aria-labelledby="rules-title">
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader">{% translate "Tool" %}</th>
+      <th scope="col" role="columnheader">{{ state_word|capfirst }}</th>
+      <th scope="col" role="columnheader">{% translate "Date" %}</th>
+      <td role="cell"></td>
+    </tr>
+  </thead>
+  <tbody role="rowgroup">
+    {% for row in rows %}
+    <tr role="row">
+      <th scope="row" role="rowheader">{% if row.what_it_does %}<span class="reststroke-sentence">{{ row.what_it_does|marked }}</span>{% endif %}<code>{{ row.tool }}</code></th>
+      <td role="cell">{{ row.rule.state }}</td>
+      <td role="cell" class="reststroke-cell-date">{% blocktranslate with date=row.rule.created_at|date:"SHORT_DATETIME_FORMAT" %}Made on {{ date }}{% endblocktranslate %}</td>
+      <td role="cell"><form method="post" action="{{ row.remove_url }}">
+        {% csrf_token %}
+        <button type="submit" class="reststroke-button">{% translate "Remove this rule" %}<span class="reststroke-sr-only"> {{ row.tool }}</span></button>
+      </form></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
 {% else %}
-<p class="reststroke-apart">{% translate "You have no personal rule." %}</p>
+<p class="reststroke-strong">{% translate "You have no personal rule." %}</p>
 {% endif %}
-</div>
 <section aria-labelledby="happens-title">
   <h2 id="happens-title">{% translate "What happens" %}</h2>
   <p class="reststroke-note">{% translate "Remove a rule, waiting or in force: your next calls to its tool go by its other rules, or wait for a person." %}</p>

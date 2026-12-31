@@ -3,14 +3,15 @@
 {% block title %}{% translate "Notifications" %}{% endblock %}
 {% block content %}
 <div class="reststroke-beside">
-<div>
+<header>
 {% if own %}
 <h1 id="notifications-title">{% translate "When do you want a message?" %}</h1>
-<p class="reststroke-note">{% translate "For the calls that you may decide." %}</p>
+<p>{% translate "For the calls that you may decide." %}</p>
 {% else %}
 <h1 id="notifications-title">{% blocktranslate with name=person_name %}When {{ name }} gets a message{% endblocktranslate %}</h1>
-<p class="reststroke-note">{% translate "For the calls that this person may decide." %}</p>
+<p>{% translate "For the calls that this person may decide." %}</p>
 {% endif %}
+</header>
 <form class="reststroke-choices" method="post" action="{{ action }}">
   {% csrf_token %}
   {{ form.non_field_errors }}
@@ -33,7 +34,6 @@
   </fieldset>
   <button type="submit" class="reststroke-button">{% translate "Save" %}</button>
 </form>
-</div>
 <section aria-labelledby="happens-title">
   <h2 id="happens-title">{% translate "What happens" %}</h2>
   <p class="reststroke-note">{% translate "Your organization sends the messages, and only those that it set up: reststroke sends none." %}</p>
