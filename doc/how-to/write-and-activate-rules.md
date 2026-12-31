@@ -91,6 +91,14 @@ A press reads your rights and the proposals again before it writes. When the pro
 
 The other person activates the text:
 
+```{clip} second-person
+a second person activates the text that the first one wrote.
+```
+
+What the clip shows: a rule accepts small credit notes, and Bob wrote a new limit: 50, not 20. The state is "Active, a change waits", and his page says that another person must activate it.
+
+Dave signs in, reads the two limits and activates the text. The state is then "Active", and the change is in force.
+
 1. In the admin, open the change page of the rule.
 2. In the field "activation", follow the link "Activate the waiting text".
 3. Read the notices, then the page. Under "What changes", each line whose value changes has the columns "In force" and "If you activate"; a field that loses its value, or gets one, shows there too, with "empty" on the side with no value. Then "What does not change" lists the lines with the same value, and one line "Empty: ..." names the fields that are empty in both texts. All the lines stay on the page, because you activate the whole text. A rule with no text in force shows only the values "If you activate", with no title about a change.

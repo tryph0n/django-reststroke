@@ -2435,6 +2435,10 @@ msgid "Rule on trial"
 msgstr "Règle à l’essai"
 
 #, python-format
+msgid "Rule on trial, %(tool)s"
+msgstr "Règle à l’essai, %(tool)s"
+
+#, python-format
 msgid "Accept %(tool)s"
 msgstr "Accepter %(tool)s"
 
@@ -3105,8 +3109,8 @@ msgstr ""
 "référence."
 
 #, python-format
-msgid "Content emptied on %(date)s."
-msgstr "Contenu vidé le %(date)s."
+msgid "Content emptied on %(date)s"
+msgstr "Contenu vidé le %(date)s"
 
 msgid ""
 "Empty here does not mean empty when it was sent. The decision and the "

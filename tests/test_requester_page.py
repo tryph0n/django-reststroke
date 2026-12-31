@@ -4,6 +4,7 @@ A leak is the risk here, so each thing that the page must not show has a text of
 own, and the page of a person who decides must show that same text.
 """
 
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -145,6 +146,27 @@ def test_an_emptied_call_says_so_and_keeps_its_decision(known, tool, decider):
     assert "by other, " in page
     assert ARGUMENT not in page
     assert "No argument." not in page
+
+
+@pytest.mark.parametrize(
+    ("language", "start", "end"),
+    [
+        ("en", "Content emptied on", "p.m.</p>"),
+        ("fr", "Contenu vidé le", "2027 16:30.</p>"),
+    ],
+)
+def test_the_emptied_date_ends_with_one_full_stop(
+    known, tool, decider, settings, language, start, end
+):
+    settings.LANGUAGE_CODE = language
+    call = refused_by_another_person(known, tool, decider)
+    empty_content(0, now=datetime(2027, 1, 5, 15, 30, tzinfo=UTC))
+
+    page = text_of(known, call)
+
+    sentence = re.search(rf"{start} [^<]*</p>", page).group()
+    assert sentence.endswith(end)
+    assert ".." not in sentence
 
 
 def test_the_call_of_another_person_is_not_found_nor_is_its_state(known):

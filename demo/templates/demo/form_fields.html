@@ -5,7 +5,7 @@
 {% else %}
 <p class="reststroke-field">
   {{ field.label_tag }}
-  {% if field.errors %}<span class="reststroke-error" id="{{ field.auto_id }}_error">{{ field.errors.0 }}</span>{% endif %}
+  {% if field.errors %}<span class="reststroke-error" id="{{ field.auto_id }}_error" tabindex="-1"{% if not form.non_field_errors %}{% ifchanged "first" %} autofocus{% endifchanged %}{% endif %}>{{ field.errors.0 }}</span>{% endif %}
   {{ field }}
 </p>
 {% endif %}

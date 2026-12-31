@@ -44,10 +44,9 @@ For the maintainers of the code.
 :end-before: <!-- clip -->
 ```
 
-<video id="clip" controls preload="metadata" width="480" height="600" style="max-width: 100%; height: auto" aria-label="Clip of 29 seconds with no sound: a person refuses a call that a hidden instruction caused. The text under it says what it shows.">
-<source src="_static/hidden-instruction.mp4" type="video/mp4">
-<a href="_static/hidden-instruction.mp4">Download the clip (MP4)</a>
-</video>
+```{clip} hidden-instruction
+a person refuses a call that a hidden instruction caused.
+```
 
 ```{include} ../README.md
 :relative-images:

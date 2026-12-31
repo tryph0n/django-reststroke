@@ -85,6 +85,14 @@ def test_an_account_with_no_factor_signs_in_with_its_address_and_password():
     assert response.url == reverse("reststroke_inbox:list")
 
 
+def test_an_empty_sign_in_gives_the_focus_to_the_error_of_the_first_field_only():
+    html = sign_in(Client(), "", "").content.decode()
+
+    focused = re.findall(r"<[^>]*\bautofocus\b[^>]*>", html)
+    first = re.search(r'<span class="reststroke-error"[^>]*>', html).group()
+    assert focused == [first]
+
+
 @pytest.mark.parametrize(
     ("email", "password"),
     [

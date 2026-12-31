@@ -2,6 +2,7 @@
 
 import re
 import tomllib
+from html import escape
 from pathlib import Path
 
 from babel.messages.pofile import read_po
@@ -31,8 +32,8 @@ myst_enable_extensions = ["colon_fence"]
 # output lines.
 copybutton_exclude = ".linenos, .gp, .go"
 html_theme = "furo"
-# The home page plays a clip from here. Sphinx copies no file that only a
-# <video> element names.
+# The directive "clip" plays the files of this folder. Sphinx copies no file
+# that only a <video> element names.
 html_static_path = ["clips"]
 
 # The reference reads src/reststroke without importing it, so the build needs
@@ -142,7 +143,46 @@ def french_catalog():
         ]
 
 
+CLIPS = Path(__file__).resolve().parent / "clips"
+CLIP = """\
+<video id="clip" controls preload="metadata" width="480" height="600"
+ style="max-width: 100%; height: auto" aria-label="{label}">
+<source src="{source}" type="video/mp4">
+<a href="{source}">Download the clip (MP4)</a>
+</video>
+"""
+
+
+class Clip(SphinxDirective):
+    """Play a clip of ``doc/clips/`` with its controls (rule 21 of "Write the docs").
+
+    The argument is the name of the MP4 file, without its suffix. The content
+    is one sentence for a person who cannot see the clip. A page has one clip
+    at most, so its anchor is always ``#clip``. The directive fails when the
+    file is missing: the build does not check the file that a <video> element
+    names.
+    """
+
+    required_arguments = 1
+    has_content = True
+
+    def run(self):
+        """Return the <video> element."""
+        self.assert_has_content()
+        path = CLIPS / f"{self.arguments[0]}.mp4"
+        self.env.note_dependency(str(path))
+        if not path.is_file():
+            raise self.error(f"Clip: doc/clips/{path.name} does not exist")
+        label = f"Clip with no sound: {' '.join(self.content)} The text under it says what it shows."
+        html = CLIP.format(
+            label=escape(label),
+            source=f"{'../' * self.env.docname.count('/')}_static/{path.name}",
+        )
+        return [nodes.raw("", html, format="html")]
+
+
 def setup(app):
-    """Connect the hook that writes the version, and the French labels."""
+    """Connect the hook that writes the version, and the two directives."""
     app.connect("source-read", put_the_version)
     app.add_directive("french-labels", FrenchLabels)
+    app.add_directive("clip", Clip)

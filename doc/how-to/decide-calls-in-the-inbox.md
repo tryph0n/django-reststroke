@@ -2,6 +2,12 @@
 
 For a {term}`person who decides`: read a call, compare what the {term}`requester` asked with what the agent sends, then accept or refuse it. This page gives the steps, what a mark or a decision means, and what to do in each case. When a call only carries your name, read [A call in your name](#a-call-in-your-name). [The labels in French](#the-labels-in-french) are at the end of the page.
 
+```{clip} accept-a-call
+a person accepts a call that does what was asked.
+```
+
+What the clip shows: three calls wait for Bob, and in one an agent wants to issue a credit note of 120.00. Alice asked for one because of a late delivery, and the call names the same invoice and the same reason. Bob accepts the call, and the agent may make it once.
+
 ## Before you start
 
 - A right to decide the calls to the tool. Who may decide which call is in [Give the rights](add-a-tool.md#6-give-the-rights). You need no right to read a call in your name.
@@ -307,7 +313,7 @@ The agent says
 How to check?
 Details of the call
 Content emptied
-Content emptied on %(date)s.
+Content emptied on %(date)s
 not verified
 Written by an administrator
 You decide

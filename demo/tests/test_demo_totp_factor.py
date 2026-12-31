@@ -65,6 +65,24 @@ def test_the_code_page_is_in_french_and_holds_no_inline_style_or_script():
     ] == []
 
 
+@pytest.mark.usefixtures("sign_in_on")
+def test_a_wrong_code_puts_the_focus_on_its_error():
+    person("alice@acme.example", password=PASSWORD)
+    out = StringIO()
+    call_command("add_totp_factor", "alice@acme.example", stdout=out)
+    uri = re.search(r"otpauth://\S+", out.getvalue()).group(0)
+    client = Client()
+    password_step(client, "alice@acme.example")
+    wrong = f"{(int(code_of(secret_in(uri))) + 1) % 10**6:06d}"
+
+    html = code_step(client, wrong).content.decode()
+
+    focused = re.findall(r"<[^>]*\bautofocus\b[^>]*>", html)
+    assert len(focused) == 1
+    assert 'id="id_code_error"' in focused[0]
+    assert "_auth_user_id" not in client.session
+
+
 def test_the_admin_shows_no_page_of_the_authenticators():
     client = Client()
     client.force_login(superuser("root@acme.example", password=PASSWORD))

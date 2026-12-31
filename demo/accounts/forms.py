@@ -34,6 +34,12 @@ class SignInForm(AuthenticationForm):
         "invalid_login": _("Enter a valid email address and password."),
     }
 
+    def __init__(self, *args, **kwargs):
+        """Leave the focus to the error, not to the address, once the form came back."""
+        super().__init__(*args, **kwargs)
+        if self.is_bound:
+            self.fields["username"].widget.attrs.pop("autofocus", None)
+
 
 class AdminSignInForm(AdminAuthenticationForm):
     """The form of the admin login; it keeps the refusal of an account that is
