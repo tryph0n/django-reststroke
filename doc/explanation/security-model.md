@@ -13,6 +13,8 @@ This page lists what reststroke does not protect: read it before you use reststr
 | [Sign-in mode](#sign-in-mode) | Tokens and signing keys |
 | [Regulatory position](#regulatory-position) | The AI Act |
 
+The [diagram of the trust boundaries](guarantees-map.md#the-trust-boundaries) shows who holds which key, and what crosses from one part to another.
+
 (limits)=
 
 ## The persons who decide

@@ -4,12 +4,29 @@ An AI agent that calls tools can act on your systems: read data, send messages, 
 
 ```{figure} ../diagrams/call-checks.drawio.png
 :width: 100%
-:alt: The eight checks of one tool call, in two rows. At once: 1, the gate entrance checks the Host and Origin headers, then the agent key or the token of the user (401, 403, 421, or 503 no_answer); 2, the gate filter lets only tools/list and tools/call reach a tool server (JSON-RPC error -32601, Method not found); 3, the arrival checks the agent, its key and end date, the requester, the arguments, the target record and the daily limit above the rights (refused; a stored call gets an audit entry); 4, the rules, where the strictest wins and an accept rule never passes a tool that may send data out, a tool to review or a call that needs several approvals (refused, or waits for a person). An arrow "a rule accepts" goes from check 4 to check 7. When a person decides: 5, the person who decides needs a right that covers the level, a sign-in way that the host allows, several different persons, and the deadline (the decision is refused; past the deadline, the call expires); 6, the come back checks the sealed handle, the same content and the deadline (unknown_handle, call_changed, call_expired); 7, the forward check, under a row lock, checks the fingerprint, then the rights again (refused, or waits again and can then only be refused); 8, the send, once, with the tool key, to the tool server (no new send; with no report, the outcome is unknown). A band under all checks: while reststroke gives no usable answer, the gate refuses (no_answer), and a call that already waits keeps waiting.
+:alt: The eight checks of a tool call, in three rows: at once, if a person must decide, and before any accepted call goes out.
 
-The checks of one call, each with the answer that a failure of the check gives.
+The checks of one call. The arrows give their order, and the red box under a check gives the answer when it fails.
 ```
 
-The table gives each part, where it runs and the keys that it holds.
+Checks 1 to 4 run at once. Checks 5 and 6 run only if a person must decide: a call that a rule accepts goes from check 4 to check 7.
+
+| Check | What it checks | When it fails |
+|---|---|---|
+| 1. Gate: entrance | The Host and Origin headers, then the {term}`agent key` or, in {term}`sign-in mode`, the {term}`token` of the user | Refused with 401, 403, 421, or 503 `no_answer` |
+| 2. Gate: filter | The method of the request: only `tools/list` and `tools/call` reach a {term}`tool server` | Refused with the JSON-RPC error -32601 |
+| 3. reststroke: {term}`arrival` | The agent and its key, the {term}`requester`, the arguments, the {term}`target record`, the daily limit {term}`above the rights` | Refused; a stored call gets an {term}`audit entry` |
+| 4. reststroke: rules | The strictest rule wins, and an "accept" rule [still leaves some calls to a person](#rules-and-requester-rights) | Refused, or the call waits for a person |
+| 5. {term}`Person who decides <person who decides>` | A right for the {term}`sensitivity level`, a {term}`sign-in way` that the host allows, a call unchanged since shown, the {term}`deadline`, several persons if needed | The decision is refused; past the deadline, the call expires |
+| 6. Gate: {term}`come back` | The {term}`handle` and its owner, the deadline, then the content of the call | Refused with `unknown_handle`, `call_expired` or `call_changed` |
+| 7. reststroke: {term}`forward` | Under a row lock, the {term}`fingerprint`, then the rights again | Refused; if the fingerprint differs, the call waits again and a person can only refuse it |
+| 8. Gate: send | The "yes" of the forward names the same requester; then the call goes to the tool server once, with the {term}`tool key` | `call_changed` if the requester differs; `forward_failed` if the tool server gives no result: no new send, and the {term}`outcome "unknown"` later |
+
+While reststroke gives no usable answer, the gate refuses with `no_answer`, and a call that already waits keeps waiting.
+
+To accept a call to a tool that may send data out, a person types the value of its {term}`main argument` again. This is not asked for a value that has a {term}`precedent`, names a target record or cannot be typed ([Read the call](../how-to/decide-calls-in-the-inbox.md#2-read-the-call)).
+
+This table gives each part, where it runs and the keys that it holds.
 
 | Part | Where it runs | What it holds |
 |---|---|---|
@@ -139,14 +156,7 @@ A text that can lower the level or the number of an active "ask" rule needs a su
 
 The models and the admin of reststroke refuse to change the activation records and the audit entries: they are {term}`append-only`. Only the command `purge_audit` deletes them, once they are older than the {term}`retention` that the host gives ([Remove the old audit records](../how-to/personal-data.md#remove-the-old-audit-records)).
 
-::::{dropdown} The full path of a call
-```{figure} ../diagrams/call-path-activity.drawio.png
-:width: 100%
-:alt: Activity diagram of the path of one tool call, in key mode and in sign-in mode, with one lane for each part and the key that each part holds (the gate holds the handle secret; only the gate reaches the tool servers, a requirement of the host), the open of the handle at the come back with its unknown_handle outcome, the check of the content with its call_changed outcome, the new handle of a first call and the same handle of a come back when the call waits again, and the check of the requester before the call to the tool with its own call_changed outcome
-
-The path of one tool call, in key mode and in sign-in mode, with each choice and each error case.
-```
-::::
+The whole path of a call, case by case, is in the tables of [Gate behaviour](../reference/gate-behaviour.md#the-checks-of-a-call), and the order of the requests is in the [sequence of ADR-004](../adr/004-gate-interface.md#decision).
 
 ## See also
 

@@ -4,7 +4,7 @@ A pull request that changes how to install, run or check the project also update
 
 A pull request that adds, moves or removes a package of `src/reststroke/` updates [the map of the code](doc/project/code-map.md). No test checks it.
 
-A pull request that adds or removes a part, a route between parts or a key holder, or that adds a new key of a part, also updates the diagrams of the path of a tool call: `doc/diagrams/call-path-readme.drawio.png` (`README.md`, section "How a tool call passes"), `doc/diagrams/call-path-activity.drawio.png` (`doc/explanation/how-it-works.md`, the dropdown "The full path of a call" at the end) and `doc/diagrams/call-path-sequence.drawio.png` (ADR-004, section "Decision"). The diagram of the trust boundaries, `doc/diagrams/trust-boundaries.drawio.png` (`doc/explanation/guarantees-map.md`, after the introduction), joins this rule (a part, a route between parts, a key holder or a key) and also changes with a flow that leaves the host. The diagram of the personal data, `doc/diagrams/personal-data.drawio.png` (`doc/how-to/personal-data.md`, at the top), changes with a content field, a retention setting, a removal command or a flow out of the database. A pull request that adds or removes a check of a tool call, or changes the answer that a check gives when it fails, updates the band of the checks, `doc/diagrams/call-checks.drawio.png` (`doc/explanation/how-it-works.md`, at the top). A pull request that adds, removes or renames a workflow, a job of a workflow or a local hook updates the path from a commit to PyPI, `doc/diagrams/build-checks.drawio.png` (`doc/project/how-it-is-built.md`, at the top). A pull request that adds or removes a service, a network, a published port or a secret in a Compose file of the demo (`compose.yaml`, `compose.real.yaml`) also updates `doc/diagrams/demo-containers.drawio.png` (`demo/README.md`, section "The containers"), because a diagram that no rule keeps up to date goes false at the next change of the demo. A pull request that changes the steps of "The workflow" in `README.md` updates `doc/diagrams/workflow.drawio.png`. Each diagram is a pair in `doc/diagrams/`: the text source `<name>.drawio` (one element per line, so that a pull request shows the changed cells) and the PNG `<name>.drawio.png` exported from it. To change a diagram, edit the source (in draw.io, or as text), run `scripts/diagrams.sh` (or `scripts/diagrams.sh <name>`), and commit both files. The export needs draw.io desktop 30.2.4 or later (older versions write the copy of the diagram in a form that strict PNG readers refuse, or cannot read it back) and a display, or `xvfb-run` when `DISPLAY` is not set; the script unsets `DBUS_SESSION_BUS_ADDRESS`, which hangs the export on WSL2. `scripts/check_diagrams.py` checks, with no draw.io, that each PNG holds the text of its source; prek runs it on each commit that changes a file of `doc/diagrams/`, and the job "Lint and build" runs it too.
+Each diagram is listed in [`doc/diagrams/README.md`](doc/diagrams/README.md), with what makes it false and how to export it. Before the merge, run `uv run --no-project python -I scripts/check_diagrams.py --since origin/main` and read each diagram that it names. If one is false, correct it in the same pull request.
 
 A pull request that changes a screen, a label or a demo text of a clip of `doc/clips/` follows [rule 21 of "Write the docs"](doc/project/write-the-docs.md#clips).
 
@@ -103,7 +103,7 @@ The release steps, including the online audits of zizmor, are in section 9.
 
 The owner of the repository runs the steps marked "(owner)", because they publish the package.
 
-1. The release pull request, with the title `chore: release v<version>` (the check "PR" accepts a description with no `Closes #N` line only for this title). Before it, the maintainer films again each clip whose screen changed ([rule 21 of "Write the docs"](doc/project/write-the-docs.md#clips)). The pull request names the passing run of "Newest versions" on its branch (step 2) and the result of the online audit of zizmor (step 3), because the release waits until both pass. It sets the version in `pyproject.toml`, in `uv.lock` (run `uv lock`: `uv.lock` holds the version of the project, and a change of `pyproject.toml` alone fails the hook `uv-lock` and the step `uv sync --locked` of the CI) and in the pin of `examples/minimal_host/requirements.txt` (the job "Start without Django" fails when the pin is not that version), and holds the section of the new version of `CHANGELOG.md`, generated from the commits on `main` (git-cliff, locked in the `release` group, settings in `cliff.toml`). It also points each image of `README.md` to the file at the tag `v<version>`. The clip of the README is a `<picture>` of two GIFs (`hidden-instruction.narrow.gif`, `hidden-instruction.wide.gif` in `doc/clips/`): a new GIF exists in no tag until the release, so the pull request that brings it leaves the README on the last tag, and the release pull request sets both addresses. The page of a version on PyPI then keeps the images of that version. Other PRs do not edit `CHANGELOG.md`:
+1. The release pull request, with the title `chore: release v<version>` (the check "PR" accepts a description with no `Closes #N` line only for this title). Before it, the maintainer films again each clip whose screen changed ([rule 21 of "Write the docs"](doc/project/write-the-docs.md#clips)). The pull request names the passing run of "Newest versions" on its branch (step 2) and the result of the online audit of zizmor (step 3), because the release waits until both pass. It sets the version in `pyproject.toml`, in `uv.lock` (run `uv lock`: `uv.lock` holds the version of the project, and a change of `pyproject.toml` alone fails the hook `uv-lock` and the step `uv sync --locked` of the CI) and in the pin of `examples/minimal_host/requirements.txt` (the job "Start without Django" fails when the pin is not that version), and holds the section of the new version of `CHANGELOG.md`, generated from the commits on `main` (git-cliff, locked in the `release` group, settings in `cliff.toml`). It also points each image of `README.md` to the file at the tag `v<version>`. The clip of the README is a `<picture>` of two GIFs (`hidden-instruction.narrow.gif`, `hidden-instruction.wide.gif` in `doc/clips/`), and its diagrams are PNGs of `doc/diagrams/`. The last tag does not hold a new or changed image. So the pull request that brings it gives it the same address on `main` (`https://raw.githubusercontent.com/tryph0n/django-reststroke/main/<path>`), which shows on GitHub just after the merge. The release pull request replaces `main` with the tag in each of these addresses. The page of a version on PyPI then keeps the images of that version. Other PRs do not edit `CHANGELOG.md`:
 
    ```sh
    uv run --locked --only-group release git-cliff --unreleased --tag v<version> --prepend CHANGELOG.md
@@ -185,13 +185,21 @@ The maintainer merges a pull request with a merge commit, so `main` keeps each c
 
 So each commit of the branch is one real change in one part of the code, its message reads alone, and no commit only corrects an earlier one of the same branch:
 
-1. Commit a correction for the commit that it corrects:
+1. Look for a diagram that the branch made false:
+
+   ```sh
+   uv run --no-project python -I scripts/check_diagrams.py --since origin/main
+   ```
+
+   It names each diagram whose watched files changed in the commits of the branch, with these files and what makes the diagram false. Read each one, and correct a false one. A diagram that it names is not a failure. In a clone of a fork (section 10), give `upstream/main`.
+
+2. Commit a correction for the commit that it corrects:
 
    ```sh
    git commit --fixup=<commit>
    ```
 
-2. Before the merge, and each time `main` moves, rebase the branch. The command puts each correction into its commit. In the list that it opens, you can also change the order of the commits, or reword one with `reword`:
+3. Before the merge, and each time `main` moves, rebase the branch. The command puts each correction into its commit. In the list that it opens, you can also change the order of the commits, or reword one with `reword`:
 
    ```sh
    git fetch origin main
@@ -199,14 +207,14 @@ So each commit of the branch is one real change in one part of the code, its mes
    ```
 
    In a clone of a fork (section 10), the remote is `upstream`, not `origin`. Do not merge `main` into the branch: the check "PR" refuses it, and so it refuses the merge commit that the button "Update branch" of GitHub makes by default.
-3. Check the commits as the check "PR" does:
+4. Check the commits as the check "PR" does:
 
    ```sh
    scripts/check-commits.sh origin/main
    ```
 
    Output: `ok: each commit between 'origin/main' and HEAD can reach main.` Else it names each commit to correct.
-4. Push the branch:
+5. Push the branch:
 
    ```sh
    git push --force-with-lease

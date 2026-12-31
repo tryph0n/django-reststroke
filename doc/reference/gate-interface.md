@@ -21,6 +21,8 @@ This page gives the routes that a gate calls, the shape of each request and answ
 | `POST tools/refused/` | `reststroke:tools_refused` | the notice that reststroke refused the tool report of a server | 200, `{}` |
 | `POST agents/check/` | `reststroke:agent_check` | whether an agent key is the key of an active agent whose key has not ended | 200 |
 
+The sequence of [ADR-004](../adr/004-gate-interface.md#decision) shows in which order the gate sends these requests for one call. The tool report and its notice are not in it.
+
 ## The arrival
 
 `POST calls/`. The body is one JSON object:

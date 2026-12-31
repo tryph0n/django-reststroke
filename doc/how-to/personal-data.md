@@ -1,13 +1,30 @@
 # Personal data and retention
 
-reststroke keeps personal data in its database, and the host is the data controller. This page gives the tasks of the controller, where the data is and what leaves. It also tells how to empty, remove or erase the data.
+reststroke keeps personal data in its database, and the host is the data controller. This page gives what goes and how, what leaves, the tasks of the controller and where the data is. It also tells how to empty, remove or erase the data.
 
-```{figure} ../diagrams/personal-data.drawio.png
-:width: 100%
-:alt: Diagram of the personal data of one call in the database of your host, in two lanes, with the flows that leave it. Lane 1, the content of the call (the arguments, the message of the requester, the justification, the quoted text and the details of a refusal): the command empty_content, run by your host after the setting RESTSTROKE_CONTENT_RETENTION_DAYS and on final calls only, empties it, and it is then marked as emptied while the proof stays. Lane 2, the proof of the call (who asked, who decided, when, the status, the reason code and the fingerprint): the command purge_audit, run by your host after the setting RESTSTROKE_AUDIT_RETENTION_DAYS, removes it. Below the proof, the user rows of your host are cited by the records through a protected key (PROTECT); you deactivate or anonymize a user row, which erases nothing, and you delete the row only once no record cites it. Outside the database, the flows out. From the content, the arguments of an accepted call go to the gate and then to the tool server. From the proof, the requester goes to the gate, which sends it to the tool server in the _meta of the call. The reason code of a refusal goes to the gate, then to the agent program, then to the AI provider in the next prompt. The results of the tools go from the tool server through the gate and the agent program to the AI provider and are never in the database; a call keeps only an outcome code. Nothing goes to the maintainers of reststroke. A pending call, or an accepted call not yet forwarded, keeps its content: only a final call (refused, expired or forwarded with an outcome) is emptied.
+## What goes, and how
 
-What happens to the content and to the proof of one call, and what leaves the database.
-```
+Two commands and one change of your own remove personal data. reststroke runs none of them by itself.
+
+| What | Command | Setting | What remains |
+|---|---|---|---|
+| The content of a call: the arguments, the message of the {term}`requester`, the {term}`justification`, the {term}`quoted text`, the details of a refusal | `empty_content` | [`RESTSTROKE_CONTENT_RETENTION_DAYS`](../reference/settings.md#reststroke_content_retention_days) | The proof, and a mark that the content was emptied. Only a final call is emptied (refused, expired, or forwarded with an outcome), [with one exception](#the-calls-that-keep-their-content). |
+| The call with its proof: who asked, who decided, when, the status, the {term}`reason code`, the {term}`fingerprint` | `purge_audit` | [`RESTSTROKE_AUDIT_RETENTION_DAYS`](../reference/settings.md#reststroke_audit_retention_days) | Nothing of the call, its audit entries and its decisions, also for an accepted call never sent. A pending call, and a forwarded call with no outcome, stay. The session reference stays. |
+| The row of the user | None: you change your own user model | None | Anonymize: the name, the email and the other personal fields go, the records stay. Deactivate: nothing is erased. Delete: only once no record cites the user. |
+
+Each row has its task in [The tasks of the data controller](#the-tasks-of-the-data-controller), and its steps in [Empty the content fields](#empty-the-content-fields), [Remove the old audit records](#remove-the-old-audit-records) and [Erase a user](#erase-a-user). The table [Where the data is](#where-the-data-is) also lists the data outside a call.
+
+## What leaves
+
+This table gives who gets data of a call, and what they never get.
+
+| To | What it gets | What stays out |
+|---|---|---|
+| The {term}`tool server` | The arguments of an accepted call. In the `_meta` of the call, the requester and the {term}`stable identifier`. | The message of the requester, the justification and the quoted text. |
+| The {term}`agent program`, and its AI provider | The reason code of a refusal, in the next prompt. The result of a tool, which reststroke never stores: a call keeps only an outcome code. | The details of a refusal. |
+| The logs, [the line of each transition](../reference/public-api.md#the-line-of-each-transition) | The call number, the stable identifier, the statuses, the reason code, the rule and its version, and the user id of the person who acted. | The name of a person, and any content. Other log lines can hold more, such as an error report of Django: [Other paths of content](host-advice.md#other-paths-of-content). |
+
+Nothing goes to the maintainers of reststroke.
 
 ## The tasks of the data controller
 
@@ -113,7 +130,7 @@ This rule protects only at the time of the run. A call that comes later in the s
 
 A pending or accepted call keeps its content, because:
 
-- A decision computes the {term}`fingerprint` again from the content (`reststroke.calls.decisions.decide()`), so an emptied pending call can no longer be accepted.
+- A decision computes the fingerprint again from the content (`reststroke.calls.decisions.decide()`), so an emptied pending call can no longer be accepted.
 - The forward computes it again too (`forward_call()` in `reststroke.calls.forwards`), so an emptied accepted call goes back to pending and can no longer be accepted.
 
 An emptied call also counts as a call that lacks its arguments (`requirements_now()` reads `call.arguments or {}`). So an "ask" rule on an argument covers it, when the rule has a {term}`sensitivity level` or a {term}`number of approvals` above 1. A person whose right is below that level can no longer open its page, unless they are its requester. The page to decide shows that number of approvals.

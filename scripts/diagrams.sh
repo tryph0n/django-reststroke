@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exports each diagram source of doc/diagrams/ to its PNG with draw.io desktop
-# (30.2.4 or later), then checks each PNG against its source:
+# (30.2.4 or later), then checks each PNG against its source, and the list of the
+# diagrams (README.md of the same folder):
 #   scripts/diagrams.sh              every source
 #   scripts/diagrams.sh workflow     the sources that are named (no extension)
 # The export keeps a copy of the diagram in the PNG (-e), with a border of 10,

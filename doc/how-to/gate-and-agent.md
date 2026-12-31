@@ -272,7 +272,7 @@ Ask the team of the authorization server for:
 - a user name claim that the user cannot change;
 - the right to offline tokens for the users, because a stock MCP client also asks for the scope `offline_access` ([The right to offline tokens](sign-in-production.md#the-right-to-offline-tokens)).
 
-The agent program sends the token in the header of each HTTP request. It sends its agent key in the `_meta` of each call and of each come back (step 6).
+The agent program sends the token in the header of each HTTP request. It sends its agent key in the `_meta` of each call and of each come back (step 6). [The two proofs of a call](sign-in-production.md#the-two-proofs-of-a-call) shows who checks each one.
 
 A request with no valid token gets HTTP 401, with a pointer to the protected resource metadata of the gate. A client finds the authorization server there.
 

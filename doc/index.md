@@ -129,5 +129,6 @@ project/code-map
 project/how-it-is-built
 how-to/add-a-rule-type
 project/write-the-docs
+diagrams/README
 adr/index
 ```

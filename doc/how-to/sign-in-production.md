@@ -2,6 +2,22 @@
 
 This page sets the {term}`authorization server`, the gate and the proxy for the {term}`sign-in mode` of [step 12 of the gate guide](gate-and-agent.md#12-connect-an-authorization-server) in production. It covers only Keycloak, at version 26.8.2, the version that [`docker/idp-https/compose.yaml`](https://github.com/tryph0n/django-reststroke/blob/main/docker/idp-https/compose.yaml) runs in the CI job "Sign-in mode over HTTPS".
 
+## The two proofs of a call
+
+In sign-in mode, a call carries two proofs. Each one travels in its own place, and a different part checks it.
+
+```{figure} ../diagrams/sign-in-proofs.drawio.png
+:width: 100%
+:alt: Flow of a request: the gate checks the token of the user, and reststroke checks the agent key that the gate passes on.
+
+The two proofs, 1 and 2. A dashed arrow is an answer of the authorization server: the token for the agent program, the signing keys for the gate.
+```
+
+1. **The {term}`token` says who the user is.** The {term}`agent program` sends it in the header `Authorization` of each HTTP request. The gate checks it with the signing keys of the authorization server, and passes it on to no one.
+2. **The {term}`agent key` says which agent calls.** The agent program sends it in the `_meta` of each call and of each {term}`come back`. The gate passes it on with a new call, and reststroke checks it. At a come back, the gate itself checks that it is the key of the call.
+
+The two are easy to confuse, because in {term}`key mode` the header holds the agent key too.
+
 ## Checklist
 
 Each row is a setting that the gate needs, where to set it at Keycloak, and whether [`realm.json`](https://github.com/tryph0n/django-reststroke/blob/main/docker/idp-https/realm.json), the realm of that job, sets it:
@@ -10,7 +26,7 @@ Each row is a setting that the gate needs, where to set it at Keycloak, and whet
 | --- | --- | --- | --- |
 | HTTPS with the hybrid key exchange on each endpoint | A proxy with TLS in front of Keycloak, in re-encrypt or edge mode | Differs: Keycloak serves TLS itself, with no proxy, so it gives `x25519`; `sslRequired` is `all` | [Endpoints](#each-endpoint-over-https-with-the-hybrid-key-exchange) |
 | An `iss` equal to `issuer` | The host name option: the public `https` name | Not in the realm: `KC_HOSTNAME` of `compose.yaml` sets it | [Endpoints](#each-endpoint-over-https-with-the-hybrid-key-exchange) |
-| The gate URL in `aud` | An Audience mapper on each {term}`agent program` client | Yes: the mapper `gate-audience` on both clients | [Audience](#the-gate-url-in-aud) |
+| The gate URL in `aud` | An Audience mapper on each agent program client | Yes: the mapper `gate-audience` on both clients | [Audience](#the-gate-url-in-aud) |
 | A claim that the user cannot change | User profile: Who can edit of `email` and `username` is Admin only | Yes, and `editUsernameAllowed` is false | [Requester](#one-person-for-each-value-of-requester_claim) |
 | No user who registers alone | Login tab: User registration off, the default | Yes: `registrationAllowed` is false, and the user `alice` has `emailVerified` true | [Requester](#one-person-for-each-value-of-requester_claim) |
 | One client for each agent program | A public client with PKCE (S256), the standard flow and no direct access grant | Differs: both clients allow the password grant, because the run has no browser | [Clients](#one-client-for-each-agent-program) |
@@ -87,7 +103,7 @@ An example is the `clientId` setting of the [MCP authentication of agentgateway]
 1. Keep the realm default of 5 minutes for the [Access Token Lifespan](https://www.keycloak.org/docs/latest/server_admin/index.html#_timeouts).
 2. Check that no agent program client sets a longer Access Token Lifespan in its Advanced settings, because [a client value replaces the realm value](https://www.keycloak.org/docs/latest/server_admin/index.html#_client_advanced_settings_oidc).
 
-The gate accepts a {term}`token` until its `exp` and asks the server about no revocation. So a long access token life is a long time of access after a cancel, and MCP asks for short-lived tokens ([Token Theft](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#token-theft)).
+The gate accepts a token until its `exp` and asks the server about no revocation. So a long access token life is a long time of access after a cancel, and MCP asks for short-lived tokens ([Token Theft](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#token-theft)).
 
 ### A refresh token that works once, and offline sessions with an end
 

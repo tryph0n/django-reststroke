@@ -1,35 +1,9 @@
-import os
 import subprocess
 from pathlib import Path
 
 import pytest
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
-
-
-@pytest.fixture
-def git(tmp_path, monkeypatch):
-    """Run git in a new repository: one commit on main, then the branch "work"."""
-    for name in [name for name in os.environ if name.startswith("GIT_")]:
-        monkeypatch.delenv(name)
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
-    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
-    for role in ("AUTHOR", "COMMITTER"):
-        monkeypatch.setenv(f"GIT_{role}_NAME", "Ana")
-        monkeypatch.setenv(f"GIT_{role}_EMAIL", "ana@acme.example")
-    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
-    monkeypatch.chdir(tmp_path)
-
-    def run(*args):
-        done = subprocess.run(
-            ["git", *args], capture_output=True, text=True, check=True
-        )
-        return done.stdout.strip()
-
-    run("init", "--initial-branch=main")
-    run("commit", "--allow-empty", "-m", "chore: start")
-    run("switch", "--create", "work")
-    return run
 
 
 def commit(git, subject):

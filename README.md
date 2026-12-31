@@ -57,27 +57,20 @@ An agent framework gives a pause and a yes or no. It does not check the rights o
 
 The agent sends each tool call to the gate, an MCP gateway that runs apart from Django and holds the keys of your tools. The gate asks your Django project if the call may pass, and sends only an accepted call to its tool ([how it works](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html)).
 
-<details>
-<summary><strong>Diagram:</strong> the path of one tool call, in key mode: a rule decides at once, or the call waits for a person; the key that each part holds</summary>
-
-![Sequence diagram of the path of one tool call in key mode, with five lifelines (the agent program, the gate, reststroke, the person who decides, the tool server), the key that each part holds (the gate holds the gate key, the tool keys and the handle secret; only the gate reaches the tool server, a requirement of the host), a call that a rule accepts at once and a call that waits for a person (the answer pending with a deadline, the handle that the gate gives the agent, the come back that opens the handle, asks the later answer and checks the content against the handle), then, on both paths, the forward with its requester, the call to the tool with the tool key, the report of the outcome and the result](https://raw.githubusercontent.com/tryph0n/django-reststroke/v0.1.0/doc/diagrams/call-path-readme.drawio.png)
-
-The [full diagram](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html), with each choice, the main error cases and sign-in mode, is on the page "How it works".
-
-</details>
+![The agent, with no tool key, calls the gate, which holds the keys and reaches your tools. The gate asks reststroke if a call may pass.](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/call-overview.drawio.png)
 
 ## Design decisions and checks
 
 Read the [security model](https://django-reststroke.readthedocs.io/en/latest/explanation/security-model.html), the [map of the guarantees to the guidance](https://django-reststroke.readthedocs.io/en/latest/explanation/guarantees-map.html), the [design decisions](https://django-reststroke.readthedocs.io/en/latest/adr/index.html) and [how reststroke is built and checked](https://django-reststroke.readthedocs.io/en/latest/project/how-it-is-built.html).
 
-**How it is built:** the maintainer takes every design decision; AI agents write the code, the tests and the docs, and a separate agent checks each commit.
+**How it is built:** the maintainer takes every design decision; AI agents write the code, the tests and the docs, and a separate agent checks the commits of each issue.
 
 <details>
 <summary>The workflow</summary>
 
-The maintainer sets the plan and shapes each issue with an AI agent, which writes it. The maintainer reads each issue, and each pull request before its merge. One agent builds each issue, a separate agent checks each commit against its issue, and the CI runs the tests and the checks before each merge.
+The maintainer sets the plan and shapes each issue with an AI agent, which writes it. The maintainer reads each issue, and each pull request before its merge. One agent builds the issue, and another checks its commits together. The CI runs the tests and the checks before each merge. When a check or the CI fails, an agent fixes it and the changed lines are checked again. After two failed cycles, the maintainer decides. `main` keeps each commit.
 
-![Activity diagram of the workflow, with one lane for each actor: the maintainer, the agent that writes the issues, the agent that builds, the agent that checks each commit and the CI, and the loops when a check or the CI fails](https://raw.githubusercontent.com/tryph0n/django-reststroke/v0.1.0/doc/diagrams/workflow.drawio.png)
+![Five steps from left to right: plan and issue, build, check, tests, read and merge. An arrow goes back from check to build: fixed, then checked again.](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/workflow.drawio.png)
 
 </details>
 

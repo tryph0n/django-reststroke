@@ -18,6 +18,10 @@ sys.modules["check_diagrams"] = check_diagrams
 spec.loader.exec_module(check_diagrams)
 
 SOURCE = '<mxGraphModel>\r\n  <root><mxCell id="0" value="café" /></root>\r\n</mxGraphModel>\r\n'
+SECTION = """- **False when:** a step comes or goes.
+- **Look at it when these change:**
+  - `scripts/diagrams.sh`
+"""
 
 
 def chunk(kind: bytes, body: bytes) -> bytes:
@@ -35,17 +39,23 @@ def png_with(text: bytes | None, raw_deflate: bool = False) -> bytes:
     return check_diagrams.PNG_SIGNATURE + chunks + chunk(b"IEND", b"")
 
 
+def list_of(directory: Path, *names: str, section: str = SECTION) -> None:
+    text = "".join(f"## {name}\n\n{section}\n" for name in names)
+    (directory / "README.md").write_text(f"# The diagrams\n\n{text}")
+
+
 def pair(directory: Path, name: str, source: str, png: bytes) -> None:
     (directory / f"{name}.drawio").write_bytes(source.encode())
     (directory / f"{name}.drawio.png").write_bytes(png)
 
 
-def test_each_diagram_of_the_repository_matches_its_source():
+def test_each_diagram_of_the_repository_matches_its_source_and_the_list():
     assert check_diagrams.problems(DIAGRAMS) == []
 
 
 def test_a_png_that_holds_its_source_passes_with_crlf_and_non_ascii_text(tmp_path):
     pair(tmp_path, "a", SOURCE, png_with(SOURCE.encode()))
+    list_of(tmp_path, "a")
 
     assert check_diagrams.problems(tmp_path) == []
 
@@ -65,6 +75,7 @@ def test_a_diagram_that_does_not_match_fails_with_the_file_and_the_fix(
     tmp_path, capsys, case, file_named
 ):
     source = SOURCE.encode()
+    list_of(tmp_path, "a")
     if case == "source_changed_and_not_exported":
         pair(tmp_path, "a", SOURCE.replace("0", "1"), png_with(source))
     elif case == "source_with_no_png":
@@ -91,6 +102,146 @@ def test_a_diagram_that_does_not_match_fails_with_the_file_and_the_fix(
         assert "scripts/diagrams.sh a" in message
 
 
+@pytest.mark.parametrize(
+    ("names", "section", "named"),
+    [
+        pytest.param([], SECTION, "a.drawio has no section", id="diagram_not_listed"),
+        pytest.param(
+            ["a", "gone"], SECTION, "gone has no diagram", id="section_with_no_diagram"
+        ),
+        pytest.param(["a", "a"], SECTION, "a has 2 sections", id="two_sections"),
+        pytest.param(
+            ["a"],
+            "- **False when:** a step comes or goes.\n",
+            "a has no file to watch",
+            id="no_file_to_watch",
+        ),
+        pytest.param(
+            ["a"],
+            SECTION + "  - `scripts/moved.sh`\n",
+            "a lists scripts/moved.sh",
+            id="path_that_does_not_exist",
+        ),
+        pytest.param(
+            ["a"],
+            SECTION + "  - `scripts`\n",
+            "a lists scripts,",
+            id="folder_in_place_of_a_file",
+        ),
+        pytest.param(
+            ["a"],
+            SECTION + "  - `./scripts/diagrams.sh`\n",
+            "a lists ./scripts/diagrams.sh",
+            id="path_that_git_writes_in_another_form",
+        ),
+        pytest.param(
+            ["a"],
+            SECTION + "* `scripts/moved.sh`\n",
+            "a lists scripts/moved.sh",
+            id="item_with_another_mark_and_no_indent",
+        ),
+        pytest.param(
+            ["a"],
+            "- **Look at it when these change:**\n  - `scripts/diagrams.sh`\n",
+            "a has no line",
+            id="nothing_that_makes_it_false",
+        ),
+    ],
+)
+def test_a_list_that_is_not_complete_fails_with_the_diagram_or_the_path(
+    tmp_path, capsys, names, section, named
+):
+    pair(tmp_path, "a", SOURCE, png_with(SOURCE.encode()))
+    list_of(tmp_path, *names, section=section)
+
+    status = check_diagrams.main(["check_diagrams.py", str(tmp_path)])
+
+    lines = capsys.readouterr().err.splitlines()
+    assert status == 1
+    assert len(lines) == 1
+    assert named in lines[0]
+
+
+@pytest.fixture
+def branch(git, tmp_path, monkeypatch):
+    """The branch "work", on a main with two diagrams that watch one file each."""
+    monkeypatch.setattr(check_diagrams, "ROOT", tmp_path)
+    diagrams = tmp_path / "doc" / "diagrams"
+    diagrams.mkdir(parents=True)
+    text = ""
+    for name, file, reason in (
+        ("path", "gate.py", "a route comes or goes."),
+        ("checks", "rules.py", "a check comes or goes."),
+    ):
+        pair(diagrams, name, SOURCE, png_with(SOURCE.encode()))
+        (tmp_path / file).write_text("start = 1\n")
+        text += (
+            f"## {name}\n\n- **False when:** {reason}\n"
+            f"- **Look at it when these change:**\n  - `{file}`\n\n"
+        )
+    (diagrams / "README.md").write_text(text)
+    git("add", ".")
+    git("commit", "-m", "docs: add the diagrams")
+    git("branch", "--force", "main")
+    return git
+
+
+def change(git, path: Path) -> None:
+    path.write_text("changed = 1\n")
+    git("add", ".")
+    git("commit", "-m", f"fix: change {path.name}")
+
+
+def test_since_names_the_diagram_the_file_and_the_reason_of_a_change_of_the_branch(
+    branch, tmp_path, capsys
+):
+    change(branch, tmp_path / "gate.py")
+    branch("switch", "main")
+    change(branch, tmp_path / "rules.py")
+    branch("switch", "work")
+
+    status = check_diagrams.main(["check_diagrams.py", "--since", "main"])
+
+    shown = capsys.readouterr().out
+    assert status == 0
+    assert "path.drawio.png" in shown
+    assert "changed: gate.py" in shown
+    assert "false when: a route comes or goes." in shown
+    assert "checks.drawio.png" not in shown
+
+
+def test_since_says_that_no_watched_file_changed(branch, tmp_path, capsys):
+    change(branch, tmp_path / "other.py")
+
+    status = check_diagrams.main(["check_diagrams.py", "--since", "main"])
+
+    assert status == 0
+    assert "No watched file of a diagram changed" in capsys.readouterr().out
+
+
+def test_since_names_the_diagram_of_a_file_that_moved_under_its_old_name(
+    branch, capsys
+):
+    branch("mv", "gate.py", "door.py")
+    branch("commit", "-m", "refactor: rename the gate")
+
+    status = check_diagrams.main(["check_diagrams.py", "--since", "main"])
+
+    shown = capsys.readouterr()
+    assert status == 1
+    assert "changed: gate.py" in shown.out
+    assert "path lists gate.py" in shown.err
+
+
+def test_since_fails_when_the_base_is_unknown(branch, capsys):
+    status = check_diagrams.main(["check_diagrams.py", "--since", "nowhere"])
+
+    shown = capsys.readouterr()
+    assert status == 1
+    assert "Cannot read the changes since 'nowhere'" in shown.err
+    assert shown.out == ""
+
+
 @pytest.fixture
 def fake_tools(tmp_path):
     """A folder that is the whole PATH: the tools of scripts/diagrams.sh, no drawio yet."""
@@ -101,6 +252,7 @@ def fake_tools(tmp_path):
     diagrams = tmp_path / "diagrams"
     diagrams.mkdir()
     pair(diagrams, "a", SOURCE, png_with(SOURCE.encode()))
+    list_of(diagrams, "a")
     (tmp_path / "ready.png").write_bytes(png_with(SOURCE.encode()))
     return bin_dir
 
