@@ -171,7 +171,7 @@ The rule acts only after another person activates it ({term}`activation by anoth
 Tick the box only if you will accept every later call to the tool unread: once active, the rule accepts them with no person.
 :::
 
-The tab "My rules" lists your personal rules with their state today. A rule shows "Waits for activation" until another person activates it, then "Active" while it decides your calls. The other states are in [The states of a rule](write-and-activate-rules.md#check-that-it-works).
+The tab "My rules" lists your personal rules: what the tool of each one does, its state today and a date. A rule shows "Waits for activation" until another person activates it, then "Active" while it decides your calls. The other states are in [The states of a rule](write-and-activate-rules.md#check-that-it-works).
 
 Each rule has a button "Remove this rule", for a rule that waits or is in force. After the removal, your later calls to the tool go by its other rules, and wait for a person when no rule decides them.
 
