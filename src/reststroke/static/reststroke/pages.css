@@ -497,6 +497,10 @@
     gap: 0 8px;
   }
 
+  .reststroke-inbox .reststroke-product {
+    padding-block: 8px;
+  }
+
   .reststroke-inbox .reststroke-tab {
     padding: 3px 6px 0;
   }
