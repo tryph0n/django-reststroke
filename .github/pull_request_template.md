@@ -1,6 +1,7 @@
 <!--
-Title: Conventional Commits, `type(scope)!: description`, written for a user
-of the package. The title becomes the line of the CHANGELOG.
+Title and subject of each commit: Conventional Commits,
+`type(scope)!: description`. The subject of a commit becomes a line of the
+CHANGELOG: write it for a user of the package.
 Types: feat, fix, perf and revert reach the CHANGELOG; build, chore, ci, docs,
 refactor, style and test do not. Add `!` for a breaking change.
 Example: fix(gate): stop the gate at start on a bad tool key file
