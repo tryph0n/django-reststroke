@@ -13,21 +13,32 @@ an argument of that call.
 For such a person, the calls that they may open are found by groups
 (``calls_open_to()``). A rule that gives a level above theirs, by an argument with
 several hundred values, makes too many groups to answer in a second: they then get
-no numbers.
+no numbers, and the table holds the ones that they may open among the
+``NEWEST_READ`` newest calls to the tool during the trial.
+
+What a person who only decides gets must not depend on whether a hidden call met
+the condition of the rule: not a number, a place in the table, a number of pages,
+nor whether the page exists. The purge of the audit makes one exception, the total:
+it keeps an old version only when a record cites it, and the end of the trial
+before it is known only while that version is there.
 
 The audit cites a rule by a text and a number with no index, so each read goes
 over the calls of the tool once or twice. It gives facts, and no text for a page.
 """
 
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from operator import itemgetter
 
 from django.contrib.auth.models import AbstractUser
+from django.core.paginator import Page, Paginator
 from django.db.models import Count, Q, QuerySet
 
-from reststroke.calls.decisions import closed_by_person
+from reststroke.calls.decisions import closed_by_person, decisions_with_persons
 from reststroke.models import (
+    AuditEntry,
     Call,
     Decision,
     Rule,
@@ -35,7 +46,7 @@ from reststroke.models import (
     RuleVersion,
     Tool,
 )
-from reststroke.rights import calls_open_to, can_decide, can_write_rules
+from reststroke.rights import call_access, calls_open_to, can_decide, can_write_rules
 from reststroke.rules.evaluation import (
     ALL_OBSERVATION_CODES,
     OBSERVATION_CODES,
@@ -58,11 +69,15 @@ _OPPOSITE = {
 # The groups that a page can read in less than a second, measured with 200,000 calls.
 _MOST_GROUPS = 1_000
 
+# How many of the newest calls to the tool during the trial the table looks at when
+# there are more groups than that, whether the rule matched them or not.
+NEWEST_READ = 5_000
+
 
 def _is_opposite(code: str, closed: str) -> bool:
     """Return whether a person decided the opposite of what the rule would have done.
 
-    The one test of the opposite.
+    The one test of the opposite: the counts, the order and the mark read it.
 
     Args:
         code: The observation code of the rule on the call.
@@ -118,6 +133,50 @@ class RuleTrial:
     version: RuleVersion
     personal: bool | None
     counts: TrialCounts | None
+
+
+@dataclass(frozen=True)
+class TrialCall:
+    """One call that the rule matched or could not compare.
+
+    Attributes:
+        call: The call, with its agent, its requester, its tool, its decisions
+            and its audit entries loaded.
+        code: What the rule alone would have done, one of
+            ``ALL_OBSERVATION_CODES``.
+        opposite: Whether a person decided the opposite.
+        may_open: Whether the reader may open the call.
+    """
+
+    call: Call
+    code: str
+    opposite: bool
+    may_open: bool
+
+
+@dataclass(frozen=True)
+class TrialPage(RuleTrial):
+    """One version of a rule on trial, with a page of its calls.
+
+    Attributes:
+        tool: The tool of the rule.
+        only_open_calls: Whether the numbers and the table hold only the calls
+            that the reader may open. When ``counts`` is None too, the table
+            holds only those among the ``NEWEST_READ`` newest calls to the tool
+            during the trial.
+        page: The page of ``TrialCall``: first those where a person decided the
+            opposite, then the others, each newest first.
+    """
+
+    tool: Tool
+    only_open_calls: bool
+    page: Page
+
+
+# The pk of a call that the rule matched, its observation code, and the value of
+# ``closed_by_person()``. A plain tuple, because a page can read 200,000 of them.
+_Match = tuple[int, str, str]
+_code_and_closed = itemgetter(1, 2)
 
 
 def rules_on_trial(reader: AbstractUser, tool: Tool) -> list[RuleTrial]:
@@ -185,6 +244,74 @@ def rules_on_trial(reader: AbstractUser, tool: Tool) -> list[RuleTrial]:
     ]
 
 
+def read_trial(
+    reader: AbstractUser, version_pk: int, *, page: object, per_page: int
+) -> TrialPage | None:
+    """Return one version of a rule on trial, with its numbers and a page of its calls.
+
+    The version may be replaced, and its rule deleted. The number of queries does
+    not grow with the calls. The calls that the rule matched are read once, whole,
+    as small tuples: the numbers and the order come from the same rows.
+
+    Args:
+        reader: The person who reads the page.
+        version_pk: The pk of the ``RuleVersion``.
+        page: The number of the page as the request gives it; a wrong value gives
+            the nearest page.
+        per_page: The number of calls on a page.
+
+    Returns:
+        None, with nothing that tells which, when no version on trial has this
+        pk, when its tool was removed or is not known, when the reader neither
+        decides the calls to the tool nor writes its rules, and when the trial
+        has ended with no call that a reader who only decides may open.
+    """
+    version = RuleVersion.objects.filter(
+        pk=version_pk, mode=Rule.Mode.OBSERVATION
+    ).first()
+    if version is None:
+        return None
+    rule = Rule.objects.filter(pk=version.rule).select_related("tool").first()
+    removal = None
+    if rule is None:
+        removal = RuleRemoval.objects.filter(rule=version.rule).first()
+    tool = _tool_of(version, rule, removal)
+    writes = tool is not None and can_write_rules(reader, tool)
+    if not writes and not can_decide(reader, tool):
+        return None
+    ended_at, end_known = _end_of(version, rule, removal)
+    window = _window(version, ended_at)
+    counted = _calls_counted(reader, tool, writes)
+    if counted is None:
+        calls = _open_among_the_newest(reader, tool, window)
+    else:
+        calls = counted.filter(window)
+    matches = list(
+        calls.filter(_cited_with(version))
+        .order_by("-created_at", "-pk")
+        .annotate(closed=closed_by_person())
+        .values_list("pk", "audit_entries__reason_code", "closed")
+    )
+    runs = rule is not None and rule.in_force_id == version.pk
+    if not writes and not matches and not runs:
+        # The purge keeps an old version only when a record cites it, and a removed
+        # rule can have its tool from a call only: a page with no call would tell
+        # that the rule matched a hidden one.
+        return None
+    found = Counter(map(_code_and_closed, matches))
+    counts = None
+    if counted is not None:
+        counts = _counts(version, calls.count() if end_known else None, found)
+    return TrialPage(
+        version=version,
+        personal=_is_personal(rule or removal),
+        counts=counts,
+        tool=tool,
+        only_open_calls=not writes,
+        page=_page_of(reader, _opposite_first(matches, found), page, per_page),
+    )
+
+
 def _is_personal(known: Rule | RuleRemoval | None) -> bool | None:
     """Return whether the rule covers one person only, None when nothing says so."""
     return None if known is None else known.person_id is not None
@@ -215,6 +342,53 @@ def _calls_counted(
     return None if calls is None else calls.exclude(rights_class="")
 
 
+def _open_among_the_newest(
+    reader: AbstractUser, tool: Tool, window: Q
+) -> QuerySet[Call]:
+    """Return the calls that the reader may open among the newest of a trial.
+
+    The cut counts the calls that the rule did not match too. With a cut on the
+    calls that it matched, a hidden call would push an old one out of the table
+    only when it meets the condition of the rule, and so tell one of its arguments.
+
+    Args:
+        reader: The person who reads the page.
+        tool: The tool.
+        window: The condition of ``_window()``.
+    """
+    newest = (
+        Call.objects.filter(window, tool=tool)
+        .exclude(rights_class="")
+        .select_related("tool")
+        .defer("requester_message", "justification", "evidence")
+        .order_by("-created_at", "-pk")[:NEWEST_READ]
+    )
+    access = call_access(reader, newest)
+    return Call.objects.filter(pk__in=[pk for pk, right in access.items() if right])
+
+
+def _end_of(
+    version: RuleVersion, rule: Rule | None, removal: RuleRemoval | None
+) -> tuple[datetime | None, bool]:
+    """Return when the trial of the version ended, and whether this is known.
+
+    The purge of the audit can remove the version that came next, or the record of
+    the removal. The time is then the one of the first later change that is left,
+    or None: the trial ended before it. A trial that still runs has None too, and
+    this is known.
+    """
+    following = (
+        RuleVersion.objects.filter(rule=version.rule, number__gt=version.number)
+        .order_by("number")
+        .first()
+    )
+    if following is not None:
+        return following.created_at, following.number == version.number + 1
+    if removal is not None:
+        return removal.created_at, removal.rule_version == version.number
+    return None, rule is not None
+
+
 def _window(version: RuleVersion, ended_at: datetime | None) -> Q:
     """Return the condition on a call that arrived while the version was on trial.
 
@@ -243,6 +417,37 @@ def _cited_with(version: RuleVersion) -> Q:
     )
 
 
+def _tool_of(
+    version: RuleVersion, rule: Rule | None, removal: RuleRemoval | None
+) -> Tool | None:
+    """Return the tool of the version, None when it was removed or is not known.
+
+    No version stores its tool. The calls of the trial have a link to it, which
+    holds after a change of its names. With no such call, the record of the removal
+    gives the names; a tool created again under them later is another tool.
+    """
+    if rule is not None:
+        return rule.tool
+    entry = (
+        AuditEntry.objects.filter(
+            rule=version.rule,
+            rule_version=version.number,
+            reason_code__in=ALL_OBSERVATION_CODES,
+        )
+        .select_related("call__tool")
+        .first()
+    )
+    if entry is not None:
+        return entry.call.tool
+    if removal is None:
+        return None
+    return Tool.objects.filter(
+        server=removal.server_name,
+        name=removal.tool_name,
+        created_at__lte=version.created_at,
+    ).first()
+
+
 def _counts(version: RuleVersion, total: int | None, found: Counter) -> TrialCounts:
     """Return the numbers of a version.
 
@@ -267,3 +472,40 @@ def _counts(version: RuleVersion, total: int | None, found: Counter) -> TrialCou
         waits_opposite=opposite[OBSERVED_ACCEPT_WAITS],
         failed=seen[OBSERVED_FAILED],
     )
+
+
+def _opposite_first(matches: Sequence[_Match], found: Counter) -> list[_Match]:
+    """Return the matches where a person decided the opposite, then the others.
+
+    Each part keeps the order of ``matches``. ``found`` holds the few pairs of a
+    code and an outcome that ``matches`` has, so each pair is tested once.
+    """
+    opposite = {pair for pair in found if _is_opposite(*pair)}
+    first = [match for match in matches if _code_and_closed(match) in opposite]
+    rest = [match for match in matches if _code_and_closed(match) not in opposite]
+    return first + rest
+
+
+def _page_of(
+    reader: AbstractUser, matches: Sequence[_Match], number: object, per_page: int
+) -> Page:
+    """Return the page of ``TrialCall``, with the calls of that page only loaded."""
+    page = Paginator(matches, per_page).get_page(number)
+    calls = (
+        Call.objects.select_related("agent", "requester", "tool")
+        .prefetch_related(decisions_with_persons(), "audit_entries")
+        .in_bulk([pk for pk, _, _ in page.object_list])
+    )
+    access = call_access(reader, calls.values())
+    page.object_list = [
+        TrialCall(
+            call=calls[pk],
+            code=code,
+            opposite=_is_opposite(code, closed),
+            may_open=access[pk] is not None,
+        )
+        for pk, code, closed in page.object_list
+        # The purge can remove a call between the two reads.
+        if pk in calls
+    ]
+    return page
