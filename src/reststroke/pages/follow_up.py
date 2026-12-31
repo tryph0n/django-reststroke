@@ -316,19 +316,17 @@ def named_groups(
             else None
         )
         last = closing_decision(call)
+        by_a_rule = last if last is not None and last.decided_by_id is None else None
         accepted_by_rule = (
-            last is not None
-            and last.decided_by_id is None
-            and last.outcome == Decision.Outcome.ACCEPTED
+            by_a_rule is not None and by_a_rule.outcome == Decision.Outcome.ACCEPTED
         )
-        rule_decided = last is not None and last.decided_by_id is None
         row = NamedRow(
             call=call,
             sight=sight,
             decision=_decision_word(call),
             by=(
                 gettext("a rule")
-                if rule_decided
+                if by_a_rule is not None
                 else (closing.by if closing is not None else "")
             ),
             reason=(closing.reason or "") if closing else "",

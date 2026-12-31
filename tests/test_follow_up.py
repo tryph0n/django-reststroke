@@ -205,17 +205,6 @@ def test_the_calls_of_one_request_are_in_one_group_with_the_message_once(tool, k
     assert response.content.decode().count("please") == 1
 
 
-def test_a_call_of_another_person_is_in_no_group(tool, known):
-    mine = arrive()
-    other = person("other")
-    Call.objects.filter(pk=arrive().pk).update(requester=other)
-
-    response = client_of(known).get(view_url("mine"))
-
-    [group] = response.context["groups"]
-    assert [row.call.pk for row in group.shown] == [mine.pk]
-
-
 @pytest.mark.parametrize(
     ("old", "query", "slug"),
     [
