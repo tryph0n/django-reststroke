@@ -47,7 +47,7 @@ A {term}`personal rule` comes from the inbox, not from this form, and has its ow
 
 The inbox shows {term}`proposed rules <proposed rule>`, from the decisions that persons repeated on a tool. Write one of them as a waiting text:
 
-1. In the inbox, open the tab "History", then the link "proposed rules" next to the tool.
+1. In the inbox, open "Follow-up", then "By tool", the tool, and its link "Proposed rules".
 2. Read the proposal: its effect, its argument, its calls and, for "accept", its warning.
 3. Press "Write this rule" under the proposal.
 
@@ -78,7 +78,7 @@ What the page shows depends on your rights on the tool:
 
 | Your rights on the tool | The page |
 | --- | --- |
-| The {term}`right to decide` its calls and the right to write its rules | The proposals, and the link "proposed rules" in the tab "History" |
+| The {term}`right to decide` its calls and the right to write its rules | The proposals, and the link "Proposed rules" on the page of the tool in "By tool" |
 | These two rights and the model permission to add a rule | Each proposal with the button "Write this rule" |
 | These two rights, with a right to decide below the highest sensitivity level of the calls that persons decided on the tool | One sentence and no proposal: a missing proposal would tell something about a call that you may not see. A superuser is never below |
 | One of the two rights only, or none | The answer of a page that does not exist (404) |
@@ -202,8 +202,8 @@ Is at least the lower bound
 Is between the two bounds
 Active :: rule
 On trial
-History
-proposed rules
+By tool
+Proposed rules
 Write this rule
 This proposal no longer holds, so no rule is written.
 activation

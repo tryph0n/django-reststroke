@@ -108,7 +108,7 @@ After the delete, the rules and the rights of the tool go with it. The forward r
 
 In the admin, these calls show as refused, with the label "The tool of the call was removed".
 
-In the inbox, the list "To decide" does not show them, because it lists only pending calls. The pages "Decided" and "Calls in my name" still list them, for a person who accepted one and for its requester. The tab "Decided" shows only while the person may decide the calls of a tool.
+In the inbox, the list "To decide" does not show them, because it lists only pending calls. The views "Decided by me" and "In my name" of "Follow-up" still list them, for a person who accepted one and for its requester. The view "Decided by me" shows only while the person may decide the calls of a tool.
 
 A delete in code writes a record with no person who acted for each rule (`RuleRemoval`) and for each right to decide (`DecisionRightEntry`). A delete in a data migration writes neither of them, because a data migration uses historical models, which have no receivers.
 
@@ -206,7 +206,7 @@ After each of these crashes:
 
 - In the inbox, the page of the call says "Accepted, waiting for the result". It becomes "Accepted, unknown result" when `expire_calls` runs, [`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds) after the forward (one hour when unset).
 - For an unknown result, the page says that the tool may have acted, and tells to check in the tool.
-- The tool history, the tabs "Decided" and "Calls in my name", and the earlier calls of a session show it after the decision. For example: "Forwarded · Not reported yet", then "Forwarded · Unknown (the call may have run or not)".
+- The page of a tool in "By tool", the views "Decided by me" and "In my name", and the earlier calls of a session show it after the decision. For example: "Forwarded · Not reported yet", then "Forwarded · Unknown (the call may have run or not)".
 - The admin shows the outcome on the page of the call too.
 
 ### Reasons and limits after a crash

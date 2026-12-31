@@ -265,7 +265,7 @@ The function of your project that tells whether the sign-in of a request opens t
 
 ### `RESTSTROKE_DECISION_COUNTS`
 
-Turns on the inbox page "Decision counts", which gives the number of calls that each person of a team accepted and refused over a period.
+Turns on the view "Decisions by person" of the inbox page "Follow-up", which gives the number of calls that each person of a team accepted and refused over a period.
 
 | Value | Default | Checked | Read by |
 | --- | --- | --- | --- |

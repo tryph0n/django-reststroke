@@ -60,7 +60,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 | One argument for each rule | A rule reads one top-level argument, so none reads an amount with its currency. |
 | Sign and unit | "At least 1000" matches neither -5000 nor 10 in a tool that counts in thousands. |
 | Earlier calls | The tool history and the decision view show a call above the reader's level: its time, decision, requester, decider and reason, not its arguments nor the details that a person wrote with a refusal. |
-| Rules | "Rules on trial" and the History tell which rule a call above the reader's level matched. An "ask" rule can then tell one argument's value. |
+| Rules | "Rules on trial" and the page of the tool tell which rule a call above the reader's level matched. An "ask" rule can then tell one argument's value. |
 | Admin | The admin pages of the calls ignore the level: active staff who may view or change calls see each call and its arguments. |
 | {term}`Own calls <own call>` | A requester may decide their own call at each level of their right, unless it is above their rights or the tool reserves own calls. |
 | Call that a rule accepted | It is {term}`forwarded <forward>` even if a rule that gives it a level is activated before the forward: no right of a person is compared. |
@@ -70,14 +70,14 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 **Host.** It chooses the sign and the unit of each bound. No rule reserves own calls above a value: the host reserves all own calls of the tool ({py:class}`~reststroke.models.OwnCallRight`), or asks for more approvals.
 
 :::{dropdown} What a person learns of a call above their level
-- The history of the tool and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the {term}`status <status of a call>`, who decided and the reason.
-- The details that a person wrote with a refusal need the right to open that call: a right to decide that covers its level now, the place of its requester, or the right of active staff to view the calls in the admin. The person who wrote them also reads them in "Decided", even after losing that right. In their place, another person reads "Only the persons who can open this call read the details.", with or without details. A refusal by a rule has no details.
-- The history also shows the requester. So does the section on the earlier calls, when the requester differs from that of the open call. The decision page of the hidden call answers "not found".
+- The page of a tool in "By tool" and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the {term}`status <status of a call>`, who decided and the reason.
+- The details that a person wrote with a refusal need the right to open that call: a right to decide that covers its level now, the place of its requester, or the right of active staff to view the calls in the admin. In their place, a person without that right reads "Only the persons who can open this call read the details.", with or without details. A refusal by a rule has no details.
+- The page of a tool also shows the requester. So does the section on the earlier calls, when the requester differs from that of the open call. The decision page of the hidden call answers "not found".
 - The page of the proposed rules groups the arguments of the decided calls, so a missing proposal can tell that a hidden call differs. It shows proposals only to a superuser, or to a person who may write the rules and decide the highest level of those calls. Another person with both rights reads one sentence.
-- The page "Rules on trial" of a tool lists each call that a {term}`rule on trial` matched, with its number, the rule and the level. The History names the rule that decided a call, so the reader learns that the call matched its argument test.
+- The page "Rules on trial" of a tool lists each call that a {term}`rule on trial` matched, with its number, the rule and the level. The page of the tool names the rule that decided a call, so the reader learns that the call matched its argument test.
 - For an "accept" rule, the entry `observed_accept_waits` also tells that the tool or the call keeps the rule from passing the call. A reader who knows that the tool was reviewed, not marked and needed one approval learns that the requester or the agent lacked a right.
 - A person who may decide the calls to a tool and write its rules sees its "ask" rules in the admin, values and levels included. An "ask" rule on one argument with a level above theirs can then tell the value of that argument in a hidden call.
-- These ways stay, because that reader already holds a trusted role on the tool. Closing them would hide rows of the History or rule numbers, which the persons use each day.
+- These ways stay, because that reader already holds a trusted role on the tool. Closing them would hide rows of the page of the tool or rule numbers, which the persons use each day.
 :::
 
 ### The sign-in of the persons who decide
@@ -155,7 +155,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 ### Data that leave reststroke
 
-**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the quoted text can hold data that the requester can read but the person who decides cannot. The details of a refusal can quote what a person who sees more has read. The requester reads them in "Calls in my name", with the name of the person who refused.
+**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the quoted text can hold data that the requester can read but the person who decides cannot. The details of a refusal can quote what a person who sees more has read. The requester reads them in "In my name", with the name of the person who refused.
 
 **reststroke.** Of a refusal by a person, the agent gets [one of four codes](../reference/reason-codes.md#a-person-decides-a-call) and never the details. reststroke sends nothing to its maintainers, and [Personal data](../how-to/personal-data.md) gives these flows.
 

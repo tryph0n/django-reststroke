@@ -753,7 +753,7 @@ def rule_tools(user: AbstractUser) -> QuerySet[Tool]:
 
 
 def history_tools(user: AbstractUser) -> QuerySet[Tool]:
-    """Return the tools that the user reads in the tab "History".
+    """Return the tools that the user reads in the view "By tool" of "Follow-up".
 
     The tools whose calls the user can decide and the tools on which the user
     can write rules (``decision_tools()`` and ``rule_tools()``).

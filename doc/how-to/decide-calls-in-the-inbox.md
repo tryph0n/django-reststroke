@@ -11,7 +11,7 @@ For a {term}`person who decides`: read a call, compare what the {term}`requester
 
 Sign in and open the {term}`inbox` at the prefix that your host chose (for example `/inbox/`; see [Install in your project](../getting-started/install.md), step 3).
 
-The tab "To decide" shows the number of calls that wait for you, for example "To decide (3)". A person who may decide no tool does not see it, and is sent to "Calls in my name".
+The tab "To decide" shows the number of calls that wait for you, for example "To decide (3)". A person who may decide no tool does not see it, and is sent to the page "Follow-up", on "In my name".
 
 The list is one table of the calls that you may decide, with one row for each call:
 
@@ -53,7 +53,7 @@ A value is long when it has 12 lines or more, or more than 480 characters, as th
 ## 3. Accept or refuse
 
 :::{warning}
-The requester reads the {term}`details` of your refusal in "Calls in my name", with your name. Each person who can open the call reads them too. Write nothing in the details that you want to keep from these persons. The agent gets only the reason.
+The requester reads the {term}`details` of your refusal in "In my name", with your name. Each person who can open the call reads them too. Write nothing in the details that you want to keep from these persons. The agent gets only the reason.
 :::
 
 The block "You decide" comes after the values. While the call waits, the top of the page shows the {term}`deadline`. A call that is not accepted by its deadline expires and does not go to its tool, also when it has only a part of its approvals.
@@ -185,11 +185,12 @@ The agent stops at once. All its open calls are refused for good, also the calls
 
 ## 8. The other tabs
 
-- "Decided": the calls that you decided, with their decision and the result of the tool. A person who may decide no tool does not see the tab. A call that you may no longer decide (you lost the right, or a rule raised its level above it) still shows here, but its link answers as if the call did not exist. An accepted call refused before its forward shows the decision "Refused".
-- "History": the calls to each tool that you decide, and the {term}`rules on trial <rule on trial>` of each tool whose calls you decide or whose rules you write ([Give the rights](add-a-tool.md#6-give-the-rights)). If you also write the rules of a tool, you see its {term}`proposed rules <proposed rule>`. A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
-- "Calls in my name": the calls that name you as the requester. If you did not ask for one, tell the contact group of its agent, or an administrator if it has none. You cannot cancel a call here: a person who may decide it can refuse it. Under the refusal of a person, the list says to ask the agent to make the call again after a mistake. When a value was wrong, tell the agent which one: it does not know it.
+- "Follow-up" is one page with a menu of views. The menu of views shows the number of calls that you decided and the number that name you.
+- "Decided by me": the calls that you decided, with their decision and the result of the tool. A person who may decide no tool does not see the view. A call that you may no longer decide (a rule raised its level above your right) still shows here, but with no link, no value and no details, and its link answers as if the call did not exist. An accepted call refused before its forward shows the decision "Refused".
+- "By tool": the tools that you decide or whose rules you write. Open a tool to read its calls, newest first. The page of a tool also links the {term}`rules on trial <rule on trial>` of the tool, when it has some, and, if you also write its rules, its {term}`proposed rules <proposed rule>` ([Give the rights](add-a-tool.md#6-give-the-rights)). A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
+- "In my name": the calls that name you as the requester. If you did not ask for one, tell the contact group of its agent, or an administrator if it has none. You cannot cancel a call here: a person who may decide it can refuse it. Under the refusal of a person, the list says to ask the agent to make the call again after a mistake. When a value was wrong, tell the agent which one: it does not know it.
+- "Decisions by person": a view of "Follow-up" that shows only when your host turns it on ([Settings](../reference/settings.md#reststroke_decision_counts)) and you may read the counts of a team.
 - "Notifications": choose the events for which you want a message and press "Save the choice". Your host sends the messages, and only for the events that it set up. The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
-- "Decision counts": shows only when your host turns it on ([Settings](../reference/settings.md#reststroke_decision_counts)) and you may read the counts of a team.
 
 ## The same call in the admin
 
@@ -226,7 +227,6 @@ The inbox shows these labels in French when the language of the person is French
 
 ```{french-labels}
 To decide
-Calls in my name
 Help
 All
 No kind
@@ -308,9 +308,13 @@ Next call
 Stop the agent
 Stop the agent %(agent)s
 Back to the call
-Decided
-History
+Follow-up
+Decided by me
+In my name
+By tool
+Decisions by person
+Rules on trial
+Proposed rules
 Notifications
 Save the choice
-Decision counts
 ```
