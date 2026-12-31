@@ -1,0 +1,15 @@
+name: Need
+description: There is something you want to do with reststroke and cannot.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: Describe the need, not the solution. The maintainer chooses the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: blocker
+    attributes:
+      label: What stops you today

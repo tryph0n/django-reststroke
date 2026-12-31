@@ -1,0 +1,42 @@
+name: Bug
+description: reststroke does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Before you paste, remove keys, tokens and personal data: the arguments of a call and the logs of a host can hold them.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens
+      description: What you did, what you saw and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of reststroke
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part concerned
+      options:
+        - Gate
+        - Inbox
+        - Admin
+        - Django API
+        - Other
+  - type: input
+    id: versions
+    attributes:
+      label: Versions of Python, Django and PostgreSQL
+      placeholder: Python 3.13, Django 5.2, PostgreSQL 17
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      render: text

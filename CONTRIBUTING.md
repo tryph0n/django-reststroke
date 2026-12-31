@@ -163,7 +163,7 @@ The owner of the repository runs the steps marked "(owner)", because they publis
 
 Anyone can propose a change. The CI of this repository does not run at each push of a contributor: the contributor runs it in their own fork, and the maintainer approves one run of this repository on the last commit.
 
-1. Open an issue first, because the check "PR" refuses a pull request whose description has no line `Closes #N`. A vulnerability goes to [`.github/SECURITY.md`](.github/SECURITY.md), never to an issue.
+1. Open an issue first, with one of the forms of the button "New issue" (bug, error in the docs, need), because the check "PR" refuses a pull request whose description has no line `Closes #N`. A vulnerability goes to [`.github/SECURITY.md`](.github/SECURITY.md), never to an issue.
 2. Fork the repository, and turn the workflows on in the tab "Actions" of the fork, because [workflows do not run in forked repositories by default](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflows-in-forked-repositories). Section 2 clones this repository: in that clone, `gh repo fork --remote` makes the fork `origin` and this repository `upstream`.
 3. Push a branch that is up to date with the `main` of this repository (`git fetch upstream`, then `git merge upstream/main`), and start "CI" on it. The trigger `push` of the workflow names only `main`, so a push of a branch in the fork starts nothing, and the start is by hand ([run a workflow manually](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)): in the fork, "Actions", "CI", "Run workflow", then the branch; or
 
