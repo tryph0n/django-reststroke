@@ -9,14 +9,15 @@ browser.
 from dataclasses import dataclass
 from datetime import datetime
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import AbstractUser
 from django.core.paginator import Page, Paginator
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.http import urlencode
-from django.utils.translation import ngettext
+from django.utils.translation import gettext, ngettext
 from django.views.decorators.http import require_http_methods
 
 from reststroke.models import Tool
@@ -39,6 +40,7 @@ from reststroke.rights import (
     can_write_proposed_rule,
     covers_proposals,
 )
+from reststroke.rules.from_proposal import ProposalWrite, write_rule_from_proposal
 from reststroke.rules.proposal_address import find_proposal, proposal_token
 from reststroke.rules.proposals import ProposalsRead, read_proposals
 
@@ -197,8 +199,54 @@ def proposal_page(request: HttpRequest, tool_id: int, token: str) -> HttpRespons
                 )
                 for call in proposal.calls[:CALLS_SHOWN]
             ],
-            "tool_id": tool.pk,
+            "write_url": reverse(
+                "reststroke_inbox:write_proposed_rule", args=[tool.pk, token]
+            ),
             "may_write": can_write_proposed_rule(request.user, tool),
         }
     status = 404 if proposal is None and not context["above"] else 200
     return render(request, "reststroke/inbox/proposal.html", context, status=status)
+
+
+def _write_message(outcome: ProposalWrite) -> str:
+    if outcome == ProposalWrite.WRITTEN:
+        return gettext(
+            "The rule is written. Another person must activate it, in the admin."
+        )
+    if outcome == ProposalWrite.ABOVE:
+        return gettext(
+            "Some earlier calls to this tool are above your sensitivity level, so "
+            "no rule is written."
+        )
+    return gettext("This proposal no longer holds, so no rule is written.")
+
+
+@login_required
+@sign_in_bound
+@require_http_methods(["POST"])
+def write_proposed_rule(request: HttpRequest, tool_id: int, token: str) -> HttpResponse:
+    """Write a rule text in observation mode from a proposal, then show the tool.
+
+    The address names the proposal by its token and the body holds nothing but
+    the CSRF token, so no value of a call comes back from the browser or reaches
+    a log (``find_proposal()`` reads the proposal again). A tool that does not
+    exist and a person who lacks one of the two rights or the permission to add a
+    rule (see ``write_rule_from_proposal()``) get the not-found response,
+    whatever the token. Else the page of the tool shows a message: the text waits
+    for a second person, or the proposal no longer holds, or the person is below
+    the level of the calls that the proposals read. Only a POST writes.
+
+    Args:
+        request: The request of a logged-in person.
+        tool_id: The pk of the tool.
+        token: The token of the address (``proposal_token()``).
+    """
+    tool = Tool.objects.filter(pk=tool_id).first()
+    if tool is None or not can_write_proposed_rule(request.user, tool):
+        return _not_found(request)
+    outcome = write_rule_from_proposal(request.user, tool_id, token)
+    if outcome == ProposalWrite.FORBIDDEN:
+        return _not_found(request)
+    level = messages.SUCCESS if outcome == ProposalWrite.WRITTEN else messages.WARNING
+    messages.add_message(request, level, _write_message(outcome))
+    return HttpResponseRedirect(reverse(TOOL_PAGE, args=[tool_id]))

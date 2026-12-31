@@ -49,7 +49,9 @@ The inbox shows {term}`proposed rules <proposed rule>`, from the decisions that 
 
 1. In the inbox, open "Follow-up", then "By tool", and the tool. Its page lists each proposal as a sentence, for example "Refuse docs/search when q is exactly x", 100 at a time, with the links to the other pages. Open the one that you want.
 2. Read the page of the proposal: the rule as a sentence, the calls that it comes from, and what it would do.
-3. Press "Write this rule".
+3. Press "Write this rule", or follow "Write nothing" to go back to the tool. "Write nothing" stores nothing: the proposal stays on the page of the tool while the decisions that it comes from stand.
+
+The page says before the press: "It will start on trial, once another person activates it, in the admin." After it: "The rule is written. Another person must activate it, in the admin." The press sends the address of the proposal and nothing else: no argument and no text come back from the browser, and reststroke reads the proposal again.
 
 The button writes a rule for every requester, with you as the author of its waiting text. The text has the effect, the argument name and the text of the proposal, the comparison "Is exactly the value" and the mode "On trial".
 
@@ -83,7 +85,7 @@ What the page shows depends on your rights on the tool:
 | These two rights, with a right to decide below the highest sensitivity level of the calls that persons decided on the tool | One sentence and no proposal: a missing proposal would tell something about a call that you may not see. A superuser is never below |
 | One of the two rights only, or none | The answer of a page that does not exist (404), for any address |
 
-A press reads your rights and the proposals again before it writes. When the proposal no longer holds, the page says "This proposal no longer holds, so no rule is written." Examples: a decision of the other outcome, a rule that now holds the same text, or a tool now marked "may send data out".
+A press reads your rights and the proposals again before it writes. When the proposal no longer holds, the page of the tool says "This proposal no longer holds, so no rule is written." and nothing is written. Examples: a decision of the other outcome, a rule that another person (or a second press) wrote with the same text, or a tool now marked "may send data out". When you lost one of the two rights or the permission, the answer is the page that does not exist (404). When your level fell below the calls that the proposals read, the page says "Some earlier calls to this tool are above your sensitivity level, so no rule is written."
 
 ## 3. Activate the waiting text
 
@@ -208,6 +210,7 @@ Decides nothing
 What it would do
 This proposal is gone
 Write this rule
+Write nothing
 This proposal no longer holds, so no rule is written.
 activation
 Activate the waiting text

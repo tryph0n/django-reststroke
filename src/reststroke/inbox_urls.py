@@ -79,8 +79,8 @@ urlpatterns = [
         name="proposal",
     ),
     path(
-        "history/<int:tool_id>/proposals/write/",
-        tool_history.write_proposed_rule,
+        "follow-up/tools/<int:tool_id>/proposals/<slug:token>/write/",
+        proposal_page.write_proposed_rule,
         name="write_proposed_rule",
     ),
     path(

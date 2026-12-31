@@ -346,8 +346,9 @@ def test_a_proposal_that_a_rule_now_holds_is_gone(tool, settings):
     url = address(tool, "refuse", "q", "a")
     user = reader(tool, add=True)
     client_of(user).post(
-        reverse("reststroke_inbox:write_proposed_rule", args=[tool.pk]),
-        {"effect": "refuse", "argument": "q", "value": "a"},
+        reverse(
+            "reststroke_inbox:write_proposed_rule", args=[tool.pk, url.split("/")[-2]]
+        )
     )
 
     assert page_of(user, url).status_code == 404

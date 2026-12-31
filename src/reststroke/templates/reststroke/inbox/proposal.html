@@ -41,14 +41,13 @@
     {% endfor %}
   </section>
   {% if may_write %}
-  <form method="post" action="{% url 'reststroke_inbox:write_proposed_rule' tool_id %}">
+  <p>{% translate "It will start on trial, once another person activates it, in the admin." %}</p>
+  <form method="post" action="{{ write_url }}">
     {% csrf_token %}
-    <input type="hidden" name="effect" value="{{ proposal.effect }}">
-    <input type="hidden" name="argument" value="{{ proposal.argument }}">
-    <input type="hidden" name="value" value="{{ proposal.value }}">
     <input type="submit" class="reststroke-button" value="{% translate "Write this rule" %}">
   </form>
   {% endif %}
+  <p><a href="{{ tool_url }}">{% translate "Write nothing" %}</a> <span class="reststroke-by">{% translate "Nothing is written. The proposal stays on the page of the tool while these decisions stand." %}</span></p>
 </article>
 {% else %}
 <h1>{% translate "This proposal is gone" %}</h1>

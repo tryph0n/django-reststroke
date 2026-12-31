@@ -194,7 +194,7 @@ def proposal_writer(decider, call):
     ("target", "data"),
     [
         ("remove_rule", {}),
-        ("write_proposed_rule", {"effect": "accept", "argument": "q", "value": "a"}),
+        ("write_proposed_rule", {}),
         ("notifications", {"every_event": "on"}),
         ("stop_agent", {}),
     ],
@@ -206,7 +206,7 @@ def test_a_post_that_writes_a_rule_removes_one_or_saves_a_choice_changes_nothing
     rules_before = set(Rule.objects.values_list("pk", flat=True))
     arguments = {
         "remove_rule": [own.pk],
-        "write_proposed_rule": [call.tool_id],
+        "write_proposed_rule": [call.tool_id, "0" * 64],
         "notifications": [],
         "stop_agent": [call.pk],
     }[target]

@@ -1,4 +1,4 @@
-"""The pages about the rules of a tool: on trial, and the write of a proposal.
+"""The pages about the rules of a tool on trial.
 
 The calls of a tool are a view of the page Follow-up (``pages.follow_up``), which links here.
 """
@@ -6,11 +6,10 @@ The calls of a tool are a view of the page Follow-up (``pages.follow_up``), whic
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import AbstractUser
 from django.core.paginator import Paginator
-from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.translation import gettext
@@ -31,7 +30,6 @@ from reststroke.pages.reasons import reason_label
 from reststroke.pages.sign_in_bound import sign_in_bound
 from reststroke.rights import (
     can_decide,
-    can_write_proposed_rule,
     can_write_rules,
 )
 from reststroke.rules.evaluation import (
@@ -41,7 +39,6 @@ from reststroke.rules.evaluation import (
     OBSERVED_FAILED,
     OBSERVED_REFUSE,
 )
-from reststroke.rules.from_proposal import ProposalWrite, write_rule_from_proposal
 from reststroke.utils.characters import show_hidden
 
 HISTORY_TAB = "reststroke_inbox:follow_up"
@@ -195,55 +192,4 @@ def tool_observation(request: HttpRequest, tool_id: int) -> HttpResponse:
             "page": page,
             "tabs": tabs,
         },
-    )
-
-
-def _write_message(outcome: ProposalWrite) -> str:
-    if outcome == ProposalWrite.WRITTEN:
-        return gettext(
-            'The rule is written, with the mode "On trial". Its text waits for '
-            "another person to activate it in the admin."
-        )
-    if outcome == ProposalWrite.ABOVE:
-        return gettext(
-            "Some earlier calls to this tool are above your sensitivity level, so "
-            "no rule is written."
-        )
-    return gettext("This proposal no longer holds, so no rule is written.")
-
-
-@login_required
-@sign_in_bound
-@require_http_methods(["POST"])
-def write_proposed_rule(request: HttpRequest, tool_id: int) -> HttpResponse:
-    """Write a rule text in observation mode from a proposal, then show the tool.
-
-    The request gives the effect, the argument name and the text of the
-    proposal and nothing else. A tool that does not exist, a person who lacks
-    one of the two rights or the permission to add a rule (see
-    ``write_rule_from_proposal()``) get the not-found response. Else the page of
-    the tool shows a message: the text waits for a second person, or the
-    proposal no longer holds, or the person is below the level of the calls that
-    the proposals read. Only a POST writes.
-
-    Args:
-        request: The request of a logged-in person.
-        tool_id: The pk of the tool.
-    """
-    tool = Tool.objects.filter(pk=tool_id).first()
-    if tool is None or not can_write_proposed_rule(request.user, tool):
-        return _not_found(request)
-    outcome = write_rule_from_proposal(
-        request.user,
-        tool_id,
-        request.POST.get("effect", ""),
-        request.POST.get("argument", ""),
-        request.POST.get("value", ""),
-    )
-    if outcome == ProposalWrite.FORBIDDEN:
-        return _not_found(request)
-    level = messages.SUCCESS if outcome == ProposalWrite.WRITTEN else messages.WARNING
-    messages.add_message(request, level, _write_message(outcome))
-    return HttpResponseRedirect(
-        reverse("reststroke_inbox:follow_up_tool", args=[tool_id])
     )
