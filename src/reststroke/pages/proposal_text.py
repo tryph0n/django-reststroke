@@ -2,17 +2,20 @@
 
 A proposal is one of four kinds: accept or refuse, on one value of one argument
 or on every call. Each kind has its sentences here, and no page writes its own.
-The texts keep each hidden character as a visible escape (``show_hidden()``).
+A sentence that quotes a name or a value is a list of parts, so that a page shows
+it apart from the words. The texts keep each hidden character as a visible escape
+(``show_hidden()``).
 """
 
 from django.utils.translation import gettext, ngettext
 
 from reststroke.models import Rule
+from reststroke.pages.text_parts import Part, parts_of
 from reststroke.rules.proposals import Proposal
 from reststroke.utils.characters import show_hidden
 
 
-def proposal_sentence(tool_name: str, proposal: Proposal) -> str:
+def proposal_sentence(tool_name: str, proposal: Proposal) -> list[Part]:
     """Return the rule of the proposal as one sentence.
 
     Args:
@@ -38,10 +41,10 @@ def proposal_sentence(tool_name: str, proposal: Proposal) -> str:
             if accepts
             else gettext("Refuse %(tool)s, for all calls")
         )
-    return text % names
+    return parts_of(text, names)
 
 
-def proposal_effect(proposal: Proposal) -> str:
+def proposal_effect(proposal: Proposal) -> list[Part]:
     """Return what the rule would do, in one sentence."""
     names = {"arg": show_hidden(proposal.argument)}
     accepts = proposal.effect == Rule.Effect.ACCEPT
@@ -60,10 +63,10 @@ def proposal_effect(proposal: Proposal) -> str:
             if accepts
             else gettext("Refuse every call to this tool")
         )
-    return text % names
+    return parts_of(text, names)
 
 
-def proposal_consequences(proposal: Proposal) -> list[str]:
+def proposal_consequences(proposal: Proposal) -> list[list[Part]]:
     """Return the sentences under "what it would do", in their order.
 
     Only an "accept" proposal on one argument speaks of the other arguments,
@@ -74,44 +77,50 @@ def proposal_consequences(proposal: Proposal) -> list[str]:
     total = len(proposal.calls)
     if proposal.effect == Rule.Effect.REFUSE:
         if proposal.argument:
-            return [gettext("Any other value goes by the other rules.")]
+            return [[Part(gettext("Any other value goes by the other rules."))]]
         return [
-            gettext(
-                "Every new call would be refused: a rule that refuses comes "
-                "before all the others."
-            )
+            [
+                Part(
+                    gettext(
+                        "Every new call would be refused: a rule that refuses comes "
+                        "before all the others."
+                    )
+                )
+            ]
         ]
     if not proposal.argument:
         return [
-            gettext(
-                "Nobody would read these calls any more. "
-                "A rule with a limit lets less through."
-            )
+            [
+                Part(
+                    gettext(
+                        "Nobody would read these calls any more. "
+                        "A rule with a limit lets less through."
+                    )
+                )
+            ]
         ]
+    count = [Part(str(total))]
     lines = []
     if proposal.varied:
-        lines.append(
-            ngettext(
-                "Across these %(n)s calls, %(names)s changed from call to call: "
-                "the rule would not look at it.",
-                "Across these %(n)s calls, %(names)s changed from call to call: "
-                "the rule would not look at them.",
-                len(proposal.varied),
-            )
-            % {
-                "n": total,
-                "names": ", ".join(show_hidden(name) for name in proposal.varied),
-            }
+        text = ngettext(
+            "Across these %(n)s calls, %(names)s changed from call to call: "
+            "the rule would not look at it.",
+            "Across these %(n)s calls, %(names)s changed from call to call: "
+            "the rule would not look at them.",
+            len(proposal.varied),
         )
+        names: list[Part] = []
+        for name in proposal.varied:
+            names += [Part(", ")] if names else []
+            names.append(Part(show_hidden(name), True))
+        lines.append(parts_of(text, {"n": count, "names": names}))
     elif proposal.has_others:
-        lines.append(
-            gettext(
-                "Across these %(n)s calls, the other values were always the same. "
-                "The rule would also let different values through."
-            )
-            % {"n": total}
+        text = gettext(
+            "Across these %(n)s calls, the other values were always the same. "
+            "The rule would also let different values through."
         )
-    lines.append(gettext("Nobody would read these calls any more."))
+        lines.append(parts_of(text, {"n": count}))
+    lines.append([Part(gettext("Nobody would read these calls any more."))])
     return lines
 
 

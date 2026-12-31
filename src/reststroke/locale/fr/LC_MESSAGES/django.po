@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 08:22+0000\n"
+"POT-Creation-Date: 2026-12-31 08:38+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -3336,20 +3336,6 @@ msgstr "étape 3 sur 5 : une personne décide"
 msgid "Agent %(agent)s · arrived on %(time)s"
 msgstr "Agent %(agent)s · arrivé le %(time)s"
 
-#, python-format
-msgid "Back to %(tool_name)s"
-msgstr "Retour à %(tool_name)s"
-
-msgid ""
-"A rule on trial decides nothing. reststroke notes what it would have "
-"answered."
-msgstr ""
-"Une règle à l’essai ne décide rien. reststroke note ce qu’elle aurait "
-"répondu."
-
-msgid "A person makes it active in the admin."
-msgstr "Une personne la rend active dans l’admin."
-
 msgid "Arrival"
 msgstr "Arrivée"
 
@@ -3364,6 +3350,16 @@ msgstr "La règle seule :"
 
 msgid "No call to show yet."
 msgstr "Aucun appel à montrer pour l’instant."
+
+msgid ""
+"A rule on trial decides nothing. reststroke notes what it would have "
+"answered."
+msgstr ""
+"Une règle à l’essai ne décide rien. reststroke note ce qu’elle aurait "
+"répondu."
+
+msgid "A person makes it active in the admin."
+msgstr "Une personne la rend active dans l’admin."
 
 msgid ""
 "The rules that you made with the box \"Do not ask me again\". A rule decides "

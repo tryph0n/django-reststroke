@@ -71,7 +71,10 @@ def test_a_person_who_may_decide_a_tool_sees_the_tab_the_tool_and_its_history(
     on_history = client_of(decider).get(history_url)
 
     assert on_list.status_code == on_history.status_code == 200
-    assert f'<a href="{history_url}">docs/search</a>' in on_list.content.decode()
+    assert (
+        f'<a href="{history_url}"><code>docs/search</code></a>'
+        in on_list.content.decode()
+    )
     for page in (on_list, on_history):
         assert re.search(
             rf'<a class="reststroke-tab" href="{reverse("reststroke_inbox:follow_up")}"'
@@ -175,12 +178,12 @@ def pending(known, tool, decider):
 @pytest.mark.parametrize(
     ("build", "expected"),
     [
-        (forwarded_by_a_rule, ("rule {rule}, version 1", "")),
-        (forwarded_by_a_rule_with_no_version, ("rule {rule}", "")),
-        (accepted_by_a_person, ("decider", "")),
-        (refused_by_a_person, ("decider", "Other\nToo late")),
-        (refused_at_arrival, ("", "Not allowed, see the audit")),
-        (pending, ("", "")),
+        (forwarded_by_a_rule, ("rule {rule}, version 1", "", "")),
+        (forwarded_by_a_rule_with_no_version, ("rule {rule}", "", "")),
+        (accepted_by_a_person, ("decider", "", "")),
+        (refused_by_a_person, ("decider", "Other", "Too late")),
+        (refused_at_arrival, ("", "Not allowed, see the audit", "")),
+        (pending, ("", "", "")),
     ],
     ids=lambda case: getattr(case, "__name__", None),
 )
@@ -190,11 +193,12 @@ def test_decided_by_gives_the_person_or_the_rule_with_its_version_and_the_reason
     settings.LANGUAGE_CODE = "en"
     build(known, tool, decider)
     rule = Rule.objects.first()
-    by, reason = expected
+    by, *reason = expected
 
     (row,) = history_of(decider, tool).context["rows"]
 
-    assert (row.by, row.reason) == (by.format(rule=rule.pk if rule else ""), reason)
+    assert row.by == by.format(rule=rule.pk if rule else "")
+    assert [row.reason, row.details] == reason
 
 
 def test_details_that_equal_the_code_of_a_rule_show_as_written_and_a_rule_shows_its_label(
@@ -214,11 +218,12 @@ def test_details_that_equal_the_code_of_a_rule_show_as_written_and_a_rule_shows_
     by_rule = arrive(answer="no")
 
     rows = {
-        row.call.pk: row.reason for row in history_of(decider, tool).context["rows"]
+        row.call.pk: (row.reason, row.details)
+        for row in history_of(decider, tool).context["rows"]
     }
     assert rows == {
-        by_person.pk: f"Other\n{REFUSED_BY_RULE}",
-        by_rule.pk: "Refused by a rule",
+        by_person.pk: ("Other", REFUSED_BY_RULE),
+        by_rule.pk: ("Refused by a rule", ""),
     }
 
 
@@ -234,23 +239,26 @@ def test_the_history_and_the_calls_in_my_name_show_the_emptied_details_of_a_pers
             reverse("reststroke_inbox:follow_up_view", args=["mine"])
         )
         return [
-            row.reason
+            (row.reason, row.details)
             for group in response.context["groups"]
             for row in group.shown + group.by_rule
         ]
 
     def history_reasons():
-        return [row.reason for row in history_of(decider, tool).context["rows"]]
+        return [
+            (row.reason, row.details)
+            for row in history_of(decider, tool).context["rows"]
+        ]
 
     before = {"history": history_reasons(), "mine": mine_reasons()}
 
     empty_content(0, now=timezone.now() + timedelta(days=2))
     after = {"history": history_reasons(), "mine": mine_reasons()}
 
-    emptied = "Other\nDetails emptied, if there were any."
-    not_allowed = "Not allowed, see the audit"
+    emptied = ("Other", "Details emptied, if there were any.")
+    not_allowed = ("Not allowed, see the audit", "")
     for name, reasons in before.items():
-        assert sorted(reasons) == sorted(["Other\nToo late", not_allowed])
+        assert sorted(reasons) == sorted([("Other", "Too late"), not_allowed])
         assert sorted(after[name]) == sorted([emptied, not_allowed])
 
 
@@ -266,7 +274,7 @@ def test_a_tool_name_and_a_user_name_with_a_hidden_character_show_it_as_an_escap
     on_list = client_of(decider).get(LIST).content.decode()
     on_history = history_of(decider, tool).content.decode()
 
-    assert "docs/se\\u202earch" in on_list
+    assert '<code>docs/se<span class="reststroke-escape">\\u202e</span>arch' in on_list
     assert "docs/se\\u202earch" in on_history
     assert "re\\u200bq" in on_history
     assert chr(0x202E) not in on_list + on_history

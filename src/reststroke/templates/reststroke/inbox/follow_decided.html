@@ -18,10 +18,10 @@
     <tr role="row">
       <td role="cell" class="reststroke-cell-number">{{ row.call_id }}</td>
       <th scope="row" role="rowheader" class="reststroke-cell-action">{% include "reststroke/inbox/_call_sight.html" with sight=row.sight only %}</th>
-      <td role="cell" class="reststroke-cell-decision"><b>{{ row.decision }}</b>{% if row.reason %} <span class="reststroke-reason"><b>{{ row.reason|marked }}</b>{% if row.details %} <span>{{ row.details|marked }}</span>{% endif %}</span>{% endif %}</td>
+      <td role="cell" class="reststroke-cell-decision"><b>{{ row.decision }}</b>{% include "reststroke/inbox/_reason.html" with row=row only %}</td>
       <td role="cell" class="reststroke-cell-tool" data-label="{% translate "Tool:" %}">{% if row.failed %}<b>{{ row.status }}</b>{% else %}{{ row.status }}{% endif %} <span class="reststroke-by">{{ row.result }}</span></td>
       <td role="cell" class="reststroke-cell-requester">{{ row.requester }} <span class="reststroke-by">{% include "reststroke/inbox/_requester.html" with proof=row.proof agent=row.agent only %}</span></td>
-      <td role="cell" class="reststroke-cell-date">{{ row.decided_at }}</td>
+      <td role="cell" class="reststroke-cell-date" data-label="{% translate "Date" %}">{{ row.decided_at|date:"SHORT_DATETIME_FORMAT" }}</td>
     </tr>
     {% endfor %}
   </tbody>

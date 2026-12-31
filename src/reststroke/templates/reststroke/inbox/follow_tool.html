@@ -14,7 +14,7 @@
 {% if proposals %}
 <p>{{ proposals.lead }}</p>
 <ul>
-  {% for link in proposals.links %}<li><a href="{{ link.url }}">{{ link.sentence|marked }}</a></li>
+  {% for link in proposals.links %}<li><a href="{{ link.url }}">{% sentence link.sentence %}</a></li>
   {% endfor %}
 </ul>
 {% if proposals.page.paginator.num_pages > 1 %}
@@ -43,7 +43,7 @@
       <td role="cell" class="reststroke-cell-decision">{% include "reststroke/inbox/_decision_cell.html" with row=row only %}</td>
       <td role="cell" class="reststroke-cell-tool" data-label="{% translate "Tool:" %}">{{ row.status }} <span class="reststroke-by">{{ row.result }}</span></td>
       <td role="cell" class="reststroke-cell-requester">{{ row.requester }}{% if row.agent %} <span class="reststroke-by">{% include "reststroke/inbox/_requester.html" with proof=row.proof agent=row.agent only %}</span>{% endif %}</td>
-      <td role="cell" class="reststroke-cell-date">{{ row.call.created_at }}</td>
+      <td role="cell" class="reststroke-cell-date" data-label="{% translate "Date" %}">{{ row.call.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
     </tr>
     {% endfor %}
   </tbody>

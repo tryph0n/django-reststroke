@@ -5,6 +5,7 @@ from proposal_calls import decided_call
 from tools import allow_decisions, client_of, person, search_tool
 
 from reststroke.models import Rule, RuleRight, RuleText, WaitingRuleText
+from reststroke.pages.text_parts import text_of
 from reststroke.rules.from_proposal import ProposalWrite, write_rule_from_proposal
 from reststroke.rules.proposal_address import proposal_token
 from reststroke.rules.proposals import read_proposals
@@ -99,7 +100,7 @@ def test_the_page_answers_with_the_message_and_the_proposal_is_held_afterwards(
     assert "The rule is written. Another person must activate it, in the admin." in (
         response.content.decode()
     )
-    assert [link.sentence for link in response.context["proposals"].links] == [
+    assert [text_of(link.sentence) for link in response.context["proposals"].links] == [
         "Accept docs/search, for all calls"
     ]
     assert WaitingRuleText.objects.count() == 1

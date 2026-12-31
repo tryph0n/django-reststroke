@@ -222,7 +222,8 @@ class NamedRow:
             expired.
         by: Who closed it: the user name of a person, "a rule", or "" for a call
             that nobody decided.
-        reason: For a refused call, its reason as a page shows it; "".
+        reason: The label of the reason of a refused call, else "".
+        details: The rest of the reason (``split_reason()``), "" when it has none.
         advice: How to have a call that a person refused made again
             (``call_again_advice()``).
         result: What the tool did (``tool_text()``).
@@ -237,6 +238,7 @@ class NamedRow:
     decision: str
     by: str
     reason: str
+    details: str
     advice: tuple[str, ...]
     result: str
     status: str
@@ -312,6 +314,7 @@ def named_groups(
             if closed
             else None
         )
+        reason, details = split_reason((closing.reason or "") if closing else "")
         last = closing_decision(call)
         by_a_rule = last if last is not None and last.decided_by_id is None else None
         accepted_by_rule = (
@@ -326,7 +329,8 @@ def named_groups(
                 if by_a_rule is not None
                 else (closing.by if closing is not None else "")
             ),
-            reason=(closing.reason or "") if closing else "",
+            reason=reason,
+            details=details,
             advice=call_again_advice(call, last, reader),
             result=tool_text(call),
             status=status_text(call),
@@ -359,11 +363,12 @@ def _counts_body(request: HttpRequest) -> tuple[str, dict[str, Any]]:
     """Build the view "Decisions by person".
 
     The reader gives a first and a last day in the query (``first`` and ``last``,
-    as ``YYYY-MM-DD``); without a valid period the view shows the form with its
-    errors and no figure. A row shows a person with at least one decision in the
-    period.
+    as ``YYYY-MM-DD``). Without either, nobody sent the form and it shows no error;
+    with a wrong period it shows its errors, and no figure in both cases. A row
+    shows a person with at least one decision in the period.
     """
-    form = PeriodForm(request.GET)
+    sent = "first" in request.GET or "last" in request.GET
+    form = PeriodForm(request.GET if sent else None)
     rows, page, query, period = [], None, "", None
     if form.is_valid():
         period = form.cleaned_data
@@ -398,7 +403,8 @@ class ToolRow:
             expired.
         by: Who closed it, as the old history said it (the user names, or the rule
             with its version); "" for a call that nobody decided.
-        reason: For a refused call, its reason as a page shows it; "".
+        reason: The label of the reason of a refused call, else "".
+        details: The rest of the reason (``split_reason()``), "" when it has none.
         status: The status of the call with the result of the tool.
         result: What the tool did (``tool_text()``).
         waits: Whether the call waits for a decision, so that its deadline shows.
@@ -414,6 +420,7 @@ class ToolRow:
     decision: str
     by: str
     reason: str
+    details: str
     status: str
     result: str
     waits: bool
@@ -442,13 +449,15 @@ def tool_rows(
             if call.status != CallStatus.PENDING
             else None
         )
+        reason, details = split_reason((closing.reason or "") if closing else "")
         rows.append(
             ToolRow(
                 call=call,
                 sight=sight,
                 decision=_decision_word(call),
                 by=closing.by if closing else "",
-                reason=(closing.reason or "") if closing else "",
+                reason=reason,
+                details=details,
                 status=status_text(call),
                 result=tool_text(call),
                 waits=call.status == CallStatus.PENDING,

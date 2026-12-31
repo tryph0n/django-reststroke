@@ -334,7 +334,11 @@ def test_the_two_places_show_the_reason_and_not_the_details_of_a_call_above_the_
         history = client.get(reverse("reststroke_inbox:follow_up_tool", args=[tool.pk]))
         decision = client.get(url("decision", waiting))
         return (
-            [row.reason for row in history.context["rows"] if row.reason],
+            [
+                "\n".join(filter(None, (row.reason, row.details)))
+                for row in history.context["rows"]
+                if row.reason
+            ],
             [text for _, text in decision.context["decision_view"].earlier_refusals],
             history.content.decode() + decision.content.decode(),
         )

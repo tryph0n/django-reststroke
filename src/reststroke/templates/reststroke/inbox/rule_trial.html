@@ -1,37 +1,42 @@
-{% extends "reststroke/inbox/follow.html" %}
-{% load i18n reststroke_text %}
-{% block follow_body %}
-<p><a href="{{ tool_url }}">{% blocktranslate %}Back to {{ tool_name }}{% endblocktranslate %}</a></p>
-<p>{{ period }}</p>
-<p><strong>{% sentence sentence %}</strong></p>
-<p>{% translate "A rule on trial decides nothing. reststroke notes what it would have answered." %}{% if not ended %} {% translate "A person makes it active in the admin." %}{% endif %}</p>
-{% for line in counts %}<p>{% sentence line %}</p>
-{% endfor %}
-{% for note in notes %}<p>{{ note }}</p>
-{% endfor %}
-{% if rows %}
-<table class="reststroke-list reststroke-follow" role="table" aria-labelledby="follow-title">
-  <thead role="rowgroup">
-    <tr role="row">
-      <th scope="col" role="columnheader">{% translate "No." %}</th>
-      <th scope="col" role="columnheader">{% translate "Arrival" %}</th>
-      <th scope="col" role="columnheader">{% translate "The rule alone" %}</th>
-      <th scope="col" role="columnheader">{% translate "What happened" %}</th>
-    </tr>
-  </thead>
-  <tbody role="rowgroup">
-    {% for row in rows %}
-    <tr role="row">
-      <td role="cell" class="reststroke-cell-number">{% if row.row.sight.url %}<a href="{{ row.row.sight.url }}">{{ row.row.call.pk }}</a>{% else %}{{ row.row.call.pk }}{% endif %}</td>
-      <td role="cell" class="reststroke-cell-date">{{ row.row.call.created_at }}</td>
-      <td role="cell" class="reststroke-cell-tool" data-label="{% translate "The rule alone:" %}">{{ row.alone }}</td>
-      <td role="cell" class="reststroke-cell-decision">{% include "reststroke/inbox/_decision_cell.html" with row=row.happened only %}</td>
-    </tr>
+{% extends "reststroke/base.html" %}
+{% load i18n static reststroke_text %}
+{% block title %}{% blocktranslate %}Follow-up, {{ title }}{% endblocktranslate %}{% endblock %}
+{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
+{% block content %}
+{% include "reststroke/inbox/_rule_line.html" with here=title state=period %}
+<article class="reststroke-slip reststroke-one-rule">
+  <header class="reststroke-effect"><h1 id="rule-sentence">{% sentence sentence %}</h1>{% if what %}<p class="reststroke-by">{{ what|marked }}</p>{% endif %}</header>
+  <section aria-labelledby="rule-sentence">
+    {% if counts %}<p class="reststroke-strong">{% for line in counts %}{% sentence line %} {% endfor %}</p>
+    {% endif %}
+    {% for note in notes %}<p>{{ note }}</p>
     {% endfor %}
-  </tbody>
-</table>
-{% include "reststroke/inbox/_pages.html" %}
-{% else %}
-<p>{% translate "No call to show yet." %}</p>
-{% endif %}
+    {% if rows %}
+    <table class="reststroke-list reststroke-follow" role="table" aria-labelledby="rule-sentence">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">{% translate "No." %}</th>
+          <th scope="col" role="columnheader">{% translate "Arrival" %}</th>
+          <th scope="col" role="columnheader">{% translate "The rule alone" %}</th>
+          <th scope="col" role="columnheader">{% translate "What happened" %}</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {% for row in rows %}
+        <tr role="row">
+          <td role="cell" class="reststroke-cell-number">{% if row.row.sight.url %}<a href="{{ row.row.sight.url }}">{{ row.row.call.pk }}</a>{% else %}{{ row.row.call.pk }}{% endif %}</td>
+          <td role="cell" class="reststroke-cell-date" data-label="{% translate "Arrival" %}">{{ row.row.call.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+          <td role="cell" class="reststroke-cell-tool" data-label="{% translate "The rule alone:" %}">{{ row.alone }}</td>
+          <td role="cell" class="reststroke-cell-decision" data-label="{% translate "What happened" %}">{% include "reststroke/inbox/_decision_cell.html" with row=row.happened plain=row.plain only %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include "reststroke/inbox/_pages.html" %}
+    {% elif not counts %}
+    <p>{% translate "No call to show yet." %}</p>
+    {% endif %}
+    <p class="reststroke-by">{% translate "A rule on trial decides nothing. reststroke notes what it would have answered." %}{% if not ended %} {% translate "A person makes it active in the admin." %}{% endif %}</p>
+  </section>
+</article>
 {% endblock %}

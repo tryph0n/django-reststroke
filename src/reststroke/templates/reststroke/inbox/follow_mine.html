@@ -16,7 +16,7 @@
   {% for group in groups %}
   <tbody role="rowgroup">
     <tr role="row" class="reststroke-passed-on">
-      <td role="cell" colspan="5"><span class="reststroke-by">{% blocktranslate with agent=group.agent when=group.when %}Request passed on by {{ agent }}, {{ when }}{% endblocktranslate %}</span>{% if group.message %}<span class="reststroke-passed-text">{{ group.message|marked|linebreaksbr }}</span>{% endif %}</td>
+      <td role="cell" colspan="5"><span class="reststroke-by">{% blocktranslate with agent=group.agent when=group.when|date:"SHORT_DATETIME_FORMAT" %}Request passed on by {{ agent }}, {{ when }}{% endblocktranslate %}</span>{% if group.message %}<span class="reststroke-passed-text">{{ group.message|marked|linebreaksbr }}</span>{% endif %}</td>
     </tr>
     {% for row in group.shown %}
     <tr role="row">
@@ -24,13 +24,13 @@
       <th scope="row" role="rowheader" class="reststroke-cell-action">{% include "reststroke/inbox/_call_sight.html" with sight=row.sight only %}</th>
       <td role="cell" class="reststroke-cell-decision">{% include "reststroke/inbox/_decision_cell.html" with row=row only %}</td>
       <td role="cell" class="reststroke-cell-tool" data-label="{% translate "Tool:" %}">{{ row.status }} <span class="reststroke-by">{{ row.result }}</span></td>
-      <td role="cell" class="reststroke-cell-date">{{ row.call.created_at }}</td>
+      <td role="cell" class="reststroke-cell-date" data-label="{% translate "Date" %}">{{ row.call.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
     </tr>
     {% endfor %}
     {% if group.by_rule %}
     <tr role="row" class="reststroke-by-rule">
       <td role="cell" colspan="5"><details><summary>{% blocktranslate count n=group.by_rule|length %}{{ n }} other call in your name, accepted by a rule{% plural %}{{ n }} other calls in your name, accepted by a rule{% endblocktranslate %}</summary>
-        <ul>{% for row in group.by_rule %}<li>{% blocktranslate with n=row.call.pk status=row.status when=row.call.created_at %}No. {{ n }}: {% endblocktranslate %}{% include "reststroke/inbox/_call_sight.html" with sight=row.sight only %}{% blocktranslate with status=row.status when=row.call.created_at %}, {{ status }}, {{ when }}{% endblocktranslate %}</li>{% endfor %}</ul>
+        <ul>{% for row in group.by_rule %}<li>{% blocktranslate with n=row.call.pk %}No. {{ n }}: {% endblocktranslate %}{% include "reststroke/inbox/_call_sight.html" with sight=row.sight only %}{% blocktranslate with status=row.status when=row.call.created_at|date:"SHORT_DATETIME_FORMAT" %}, {{ status }}, {{ when }}{% endblocktranslate %}</li>{% endfor %}</ul>
       </details></td>
     </tr>
     {% endif %}
