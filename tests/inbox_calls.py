@@ -21,6 +21,12 @@ def accepted_by(call, user):
     )
 
 
+def expires_in(call, hours):
+    """Set the deadline of a call to this many hours from now, or to none."""
+    deadline = None if hours is None else timezone.now() + timedelta(hours=hours)
+    Call.objects.filter(pk=call.pk).update(deadline=deadline)
+
+
 def waiting_again(call):
     change_arguments(call)
     assert forward_call(call.pk)[0].status == CallStatus.PENDING
