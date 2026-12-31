@@ -10,6 +10,18 @@
 </ul>
 {% endif %}
 {% endblock %}
+{% block tool_proposals %}
+{% if proposals %}
+<p>{{ proposals.lead }}</p>
+<ul>
+  {% for link in proposals.links %}<li><a href="{{ link.url }}">{{ link.sentence|marked }}</a></li>
+  {% endfor %}
+</ul>
+{% if proposals.page.paginator.num_pages > 1 %}
+<nav aria-label="{% translate "Pages of proposed rules" %}">{% for number in proposals.page.paginator.page_range %}{% if number == proposals.page.number %}<strong aria-current="page">{{ number }}</strong>{% else %}<a href="?{% if page.number > 1 %}page={{ page.number }}&amp;{% endif %}proposals_page={{ number }}">{{ number }}</a>{% endif %} {% endfor %}</nav>
+{% endif %}
+{% endif %}
+{% endblock %}
 {% if rows is not None %}
 {% if rows %}
 <div class="reststroke-table-box" role="region" aria-labelledby="follow-title" tabindex="0">

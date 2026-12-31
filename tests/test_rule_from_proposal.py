@@ -6,11 +6,14 @@ from tools import allow_decisions, client_of, person, search_tool
 
 from reststroke.models import Rule, RuleRight, RuleText, WaitingRuleText
 from reststroke.rules.from_proposal import ProposalWrite, write_rule_from_proposal
+from reststroke.rules.proposal_address import proposal_token
+from reststroke.rules.proposals import read_proposals
 
 pytestmark = pytest.mark.django_db
 
 WRITE = "reststroke_inbox:write_proposed_rule"
-PROPOSALS = "reststroke_inbox:tool_proposals"
+TOOL_PAGE = "reststroke_inbox:follow_up_tool"
+PROPOSAL = "reststroke_inbox:proposal"
 EVERY_CALL = ("accept", "", "")
 ON_TEXT = ("accept", "q", "a")
 
@@ -82,12 +85,12 @@ def test_the_page_answers_with_the_message_and_the_proposal_is_held_afterwards(
 
     response = press(user, tool, argument="q", value="a", follow=True)
 
-    assert response.redirect_chain == [(reverse(PROPOSALS, args=[tool.pk]), 302)]
+    assert response.redirect_chain == [(reverse(TOOL_PAGE, args=[tool.pk]), 302)]
     assert "waits for another person to activate it in the admin" in (
         response.content.decode()
     )
-    assert [(r.effect, r.argument) for r in response.context["rows"]] == [
-        ("Accept", "")
+    assert [link.sentence for link in response.context["proposals"].links] == [
+        "Accept docs/search, for all calls"
     ]
     assert WaitingRuleText.objects.count() == 1
 
@@ -225,9 +228,12 @@ def test_the_button_shows_only_to_a_person_who_may_write(tool, settings, add, bu
     accepted_twice(tool)
     user = writer(tool, add=add)
 
-    response = client_of(user).get(reverse(PROPOSALS, args=[tool.pk]))
+    [every] = [p for p in read_proposals(tool).proposals if not p.argument]
+    url = reverse(PROPOSAL, args=[tool.pk, proposal_token(tool.pk, every)])
+
+    response = client_of(user).get(url)
 
     html = response.content.decode()
     assert response.status_code == 200
     assert ("Write this rule" in html) is button
-    assert "Accept: every call" in html
+    assert "Accept docs/search, for all calls" in html

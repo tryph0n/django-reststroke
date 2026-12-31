@@ -245,13 +245,13 @@ docker compose start --wait web
 
 ### Rules proposed from your decisions
 
-A person who may both decide a tool and write its rules (bob and dave) sees, on the page of each tool in "By tool" of "Follow-up", a link "Proposed rules" when the tool has proposals. A tool whose repeated decisions do not all have one outcome, such as `billing/issue_credit_note` after the scenes above, has no link "Proposed rules". Play the agent a second time, with a new run id, and refuse its `billing/send_message` as bob, as above:
+A person who may both decide a tool and write its rules (bob and dave) sees, on the page of each tool in "By tool" of "Follow-up", one link for each proposed rule, written as a sentence, when the tool has proposals. A tool whose repeated decisions do not all have one outcome, such as `billing/issue_credit_note` after the scenes above, has no such link. Play the agent a second time, with a new run id, and refuse its `billing/send_message` as bob, as above:
 
 ```sh
 docker compose exec agent python -m scripted_agent --gate-url http://gate:8100/mcp --run-id second
 ```
 
-Two refusals of one tool by persons make a proposal. Open "Follow-up", "By tool", the tool, then "Proposed rules" of `billing/send_message`: the page "Proposed rules for billing/send_message" lists "Refuse: every call" and one proposal for each argument with its exact text (for example "Refuse: the calls whose argument to is exactly contact@example.org"), each with its two calls and its own button "Write this rule". The page decides no call and stores nothing. The button of a proposal writes the rule for every requester, with the mode "On trial" and bob as author: the page says "The rule is written, with the mode "On trial". Its text waits for another person to activate it in the admin.", and the rule decides nothing, also after dave activates it: the activation keeps the mode "On trial". The second run also leaves a credit note that waits, as in step 4.
+Two refusals of one tool by persons make a proposal. Open "Follow-up", "By tool", the tool, `billing/send_message`: its page lists "Refuse billing/send_message, for all calls" and one proposal for each argument with its exact text (for example "Refuse billing/send_message when to is exactly contact@example.org"). Open one: its own page, with an address that holds no argument and no text, says "Decides nothing", names its two calls and says what the rule would do, and has the button "Write this rule". The page decides no call and stores nothing. The button of a proposal writes the rule for every requester, with the mode "On trial" and bob as author: the page of the tool says "The rule is written, with the mode "On trial". Its text waits for another person to activate it in the admin.", and the rule decides nothing, also after dave activates it: the activation keeps the mode "On trial". The second run also leaves a credit note that waits, as in step 4.
 
 ## Walk-through, part 2: the limits
 

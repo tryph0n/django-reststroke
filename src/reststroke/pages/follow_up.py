@@ -41,7 +41,9 @@ from reststroke.pages.inbox import (
     closing_of,
     decidable_calls,
     inbox_tabs,
+    tool_name,
 )
+from reststroke.pages.proposal_page import proposal_links
 from reststroke.pages.reasons import page_reason, split_reason
 from reststroke.pages.sign_in_bound import sign_in_bound
 from reststroke.pages.team_counts import (
@@ -477,16 +479,12 @@ def tool_rows(
     return rows
 
 
-def _tool_name(tool: Tool) -> str:
-    return show_hidden(f"{tool.server}/{tool.name}")
-
-
 def _tools_body(request: HttpRequest) -> tuple[str, dict[str, Any]]:
     tools = history_tools(request.user).order_by("server", "name", "pk")
     page = Paginator(tools, ROWS_PER_PAGE).get_page(request.GET.get("page"))
     return "reststroke/inbox/follow_tools.html", {
         "tools": [
-            (_tool_name(tool), reverse(FOLLOW_UP_TOOL, args=[tool.pk])) for tool in page
+            (tool_name(tool), reverse(FOLLOW_UP_TOOL, args=[tool.pk])) for tool in page
         ],
         "page": page,
     }
@@ -504,10 +502,13 @@ def _tool_body(request: HttpRequest, tool_id: int) -> tuple[str, dict[str, Any]]
     tool = Tool.objects.filter(pk=tool_id).first()
     if tool is None or not history_tools(request.user).filter(pk=tool.pk).exists():
         return None
+    proposals = proposal_links(request.user, tool, request.GET.get("proposals_page"))
     context: dict[str, Any] = {
-        "title": _tool_name(tool),
+        "title": tool_name(tool),
         "what": tool_sentence(tool),
         "links": tool_links(request.user, tool),
+        "proposals": proposals,
+        "query": "" if proposals is None else proposals.calls_query,
         "rows": None,
     }
     if can_decide(request.user, tool):
@@ -632,7 +633,7 @@ def menu_of(
             children=(
                 tuple(
                     FollowEntry(
-                        label=_tool_name(tool),
+                        label=tool_name(tool),
                         count=None,
                         url=reverse(FOLLOW_UP_TOOL, args=[tool.pk]),
                         current=tool.pk == tool_id,

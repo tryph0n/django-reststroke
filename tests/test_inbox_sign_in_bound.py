@@ -94,6 +94,7 @@ def ids_of(call, rule, other):
         "rule_id": rule.pk,
         "person_id": other.pk,
         "slug": "mine",
+        "token": "0" * 64,
     }
 
 

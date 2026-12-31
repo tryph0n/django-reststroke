@@ -31,7 +31,7 @@ from reststroke.calls.decisions import (
     decide,
 )
 from reststroke.calls.group_refusal import MOST_CALLS
-from reststroke.models import Call, Decision, Rule
+from reststroke.models import Call, Decision, Rule, Tool
 from reststroke.pages.after_decision import (
     GUARDED,
     call_after,
@@ -97,6 +97,11 @@ ACCEPTED = Decision.Outcome.ACCEPTED
 REFUSED = Decision.Outcome.REFUSED
 
 _RIGHT_CODES = frozenset({NO_RIGHT_TO_DECIDE, OWN_CALL_ABOVE_RIGHTS, OWN_CALL_RESERVED})
+
+
+def tool_name(tool: Tool) -> str:
+    """Return ``server/name`` of a tool, hidden characters escaped."""
+    return show_hidden(f"{tool.server}/{tool.name}")
 
 
 def _not_found(request: HttpRequest) -> HttpResponse:

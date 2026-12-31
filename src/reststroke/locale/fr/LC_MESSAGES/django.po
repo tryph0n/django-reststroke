@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 06:45+0000\n"
+"POT-Creation-Date: 2026-12-31 06:56+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1538,6 +1538,106 @@ msgstr "La date limite d’un appel en attente est proche"
 msgid "Every event, also a later one"
 msgstr "Chaque événement, aussi un événement futur"
 
+#, python-format
+msgid "A rule is proposed from past decisions."
+msgid_plural "%(total)s rules are proposed from past decisions."
+msgstr[0] "Une règle est proposée d’après les décisions passées."
+msgstr[1] "%(total)s règles sont proposées d’après les décisions passées."
+msgstr[2] "%(total)s de règles sont proposées d’après les décisions passées."
+
+#, python-format
+msgid "Accept %(tool)s when %(arg)s is exactly %(value)s"
+msgstr "Accepter %(tool)s quand %(arg)s est exactement %(value)s"
+
+#, python-format
+msgid "Refuse %(tool)s when %(arg)s is exactly %(value)s"
+msgstr "Refuser %(tool)s quand %(arg)s est exactement %(value)s"
+
+#, python-format
+msgid "Accept %(tool)s, for all calls"
+msgstr "Accepter %(tool)s, pour tous les appels"
+
+#, python-format
+msgid "Refuse %(tool)s, for all calls"
+msgstr "Refuser %(tool)s, pour tous les appels"
+
+#, python-format
+msgid ""
+"Accept the calls whose %(arg)s has exactly this value, whatever the other "
+"values"
+msgstr ""
+"Accepter les appels dont %(arg)s a exactement cette valeur, quelles que "
+"soient les autres valeurs"
+
+#, python-format
+msgid "Refuse the calls whose %(arg)s has exactly this value"
+msgstr "Refuser les appels dont %(arg)s a exactement cette valeur"
+
+msgid "Accept every call to this tool, whatever its values"
+msgstr "Accepter tout appel à cet outil, quelles que soient ses valeurs"
+
+msgid "Refuse every call to this tool"
+msgstr "Refuser tout appel à cet outil"
+
+msgid "Any other value goes by the other rules."
+msgstr "Toute autre valeur suit les autres règles."
+
+msgid ""
+"Every new call would be refused: a rule that refuses comes before all the "
+"others."
+msgstr ""
+"Tout nouvel appel serait refusé : une règle qui refuse passe avant toutes "
+"les autres."
+
+msgid ""
+"Nobody would read these calls any more. A rule with a limit lets less "
+"through."
+msgstr ""
+"Personne ne lirait plus ces appels. Une règle avec une borne laisse passer "
+"moins de choses."
+
+#, python-format
+msgid ""
+"Across these %(n)s calls, %(names)s changed from call to call: the rule "
+"would not look at it."
+msgid_plural ""
+"Across these %(n)s calls, %(names)s changed from call to call: the rule "
+"would not look at them."
+msgstr[0] ""
+"Dans ces %(n)s appels, %(names)s changeait d’un appel à l’autre : la règle "
+"ne le regarderait pas."
+msgstr[1] ""
+"Dans ces %(n)s appels, %(names)s changeaient d’un appel à l’autre : la règle "
+"ne les regarderait pas."
+msgstr[2] ""
+"Dans ces %(n)s appels, %(names)s changeaient d’un appel à l’autre : la règle "
+"ne les regarderait pas."
+
+#, python-format
+msgid ""
+"Across these %(n)s calls, the other values were always the same. The rule "
+"would also let different values through."
+msgstr ""
+"Dans ces %(n)s appels, les autres valeurs étaient toujours les mêmes. La "
+"règle laisserait aussi passer des valeurs différentes."
+
+msgid "Nobody would read these calls any more."
+msgstr "Personne ne lirait plus ces appels."
+
+#, python-format
+msgid "From %(total)s call accepted by a person"
+msgid_plural "From %(total)s calls accepted by persons"
+msgstr[0] "D’après %(total)s appel accepté par une personne"
+msgstr[1] "D’après %(total)s appels acceptés par des personnes"
+msgstr[2] "D’après %(total)s d’appels acceptés par des personnes"
+
+#, python-format
+msgid "From %(total)s call refused by a person"
+msgid_plural "From %(total)s calls refused by persons"
+msgstr[0] "D’après %(total)s appel refusé par une personne"
+msgstr[1] "D’après %(total)s appels refusés par des personnes"
+msgstr[2] "D’après %(total)s d’appels refusés par des personnes"
+
 msgid "Nothing is sent: choose a reason to refuse."
 msgstr "Rien n’est envoyé : choisissez un motif pour refuser."
 
@@ -1969,9 +2069,6 @@ msgstr "Le premier jour est après le dernier jour."
 
 msgid "Rules on trial"
 msgstr "Règles à l’essai"
-
-msgid "Proposed rules"
-msgstr "Règles proposées"
 
 msgid ""
 "The rule is written, with the mode \"On trial\". Its text waits for another "
@@ -2578,6 +2675,9 @@ msgstr ", %(status)s, %(when)s"
 msgid "No call names you as the requester."
 msgstr "Aucun appel ne vous nomme comme demandeur."
 
+msgid "Pages of proposed rules"
+msgstr "Pages des règles proposées"
+
 msgid "No call to this tool yet."
 msgstr "Aucun appel à cet outil pour l’instant."
 
@@ -2601,66 +2701,6 @@ msgstr "décision sur l’appel maintenant"
 
 msgid "No rule on trial matched a call to this tool yet."
 msgstr "Aucune règle à l’essai n’a encore reconnu un appel à cet outil."
-
-#, python-format
-msgid "Proposed rules for %(tool_name)s"
-msgstr "Règles proposées pour %(tool_name)s"
-
-msgid ""
-"Each proposal is a rule that the repeated decisions of persons on this tool "
-"could support. A proposal decides no call: it is computed now from the calls "
-"that persons decided, and nothing is stored."
-msgstr ""
-"Chaque proposition est une règle que les décisions répétées des personnes "
-"sur cet outil pourraient justifier. Une proposition ne décide aucun appel : "
-"elle est calculée maintenant à partir des appels que des personnes ont "
-"décidés, et rien n’est enregistré."
-
-msgid ""
-"Some earlier calls to this tool are above your sensitivity level, so no "
-"proposal is shown."
-msgstr ""
-"Des appels antérieurs à cet outil dépassent votre niveau de sensibilité : "
-"aucune proposition n’est affichée."
-
-#, python-format
-msgid "%(effect)s: the calls whose argument %(argument)s is exactly %(value)s"
-msgstr ""
-"%(effect)s : les appels dont l’argument %(argument)s est exactement %(value)s"
-
-#, python-format
-msgid "%(effect)s: every call"
-msgstr "%(effect)s : tous les appels"
-
-msgid "Warning:"
-msgstr "Attention :"
-
-msgid "this rule would accept every value of the other arguments."
-msgstr "cette règle accepterait toutes les valeurs des autres arguments."
-
-#, python-format
-msgid "These differed among the calls: %(names)s."
-msgstr "Ces arguments différaient d’un appel à l’autre : %(names)s."
-
-msgid "this rule would accept every call to the tool."
-msgstr "cette règle accepterait tous les appels à l’outil."
-
-#, python-format
-msgid "%(total)s call"
-msgid_plural "%(total)s calls"
-msgstr[0] "%(total)s appel"
-msgstr[1] "%(total)s d’appels"
-msgstr[2] "%(total)s appels"
-
-#, python-format
-msgid "(the %(shown)s newest are shown)"
-msgstr "(les %(shown)s plus récents sont affichés)"
-
-msgid "Write this rule"
-msgstr "Écrire cette règle"
-
-msgid "No proposal for this tool now."
-msgstr "Aucune proposition pour cet outil pour l’instant."
 
 msgid "Kind of work"
 msgstr "Type de travail"
@@ -2750,6 +2790,42 @@ msgstr "Enregistrer le choix"
 
 msgid "Other persons"
 msgstr "Autres personnes"
+
+msgid "Proposed rule"
+msgstr "Règle proposée"
+
+msgid "Decides nothing"
+msgstr "Ne décide rien"
+
+msgid ""
+"Some earlier calls to this tool are above your sensitivity level, so no "
+"proposal is shown."
+msgstr ""
+"Des appels antérieurs à cet outil dépassent votre niveau de sensibilité : "
+"aucune proposition n’est affichée."
+
+msgid "Decided"
+msgstr "Décidé le"
+
+#, python-format
+msgid "The %(shown)s newest of %(total)s."
+msgstr "Les %(shown)s plus récents sur %(total)s."
+
+msgid "What it would do"
+msgstr "Ce qu’elle ferait"
+
+msgid "Write this rule"
+msgstr "Écrire cette règle"
+
+msgid "This proposal is gone"
+msgstr "Cette proposition n’existe plus"
+
+msgid ""
+"The calls that it came from changed, or a rule now holds the same text. "
+"Nothing is written."
+msgstr ""
+"Les appels dont elle venait ont changé, ou une règle a maintenant le même "
+"texte. Rien n’est écrit."
 
 msgid "Refuse several calls"
 msgstr "Refuser plusieurs appels"

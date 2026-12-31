@@ -47,9 +47,9 @@ A {term}`personal rule` comes from the inbox, not from this form, and has its ow
 
 The inbox shows {term}`proposed rules <proposed rule>`, from the decisions that persons repeated on a tool. Write one of them as a waiting text:
 
-1. In the inbox, open "Follow-up", then "By tool", the tool, and its link "Proposed rules".
-2. Read the proposal: its effect, its argument, its calls and, for "accept", its warning.
-3. Press "Write this rule" under the proposal.
+1. In the inbox, open "Follow-up", then "By tool", and the tool. Its page lists each proposal as a sentence, for example "Refuse docs/search when q is exactly x", 100 at a time, with the links to the other pages. Open the one that you want.
+2. Read the page of the proposal: the rule as a sentence, the calls that it comes from, and what it would do.
+3. Press "Write this rule".
 
 The button writes a rule for every requester, with you as the author of its waiting text. The text has the effect, the argument name and the text of the proposal, the comparison "Is exactly the value" and the mode "On trial".
 
@@ -59,9 +59,9 @@ The activation keeps the mode "On trial", so the rule still decides no call. To 
 
 ### What a proposal holds
 
-A proposal is "accept" for calls that persons accepted, and "refuse" for calls that they refused. It covers every call to the tool, or the calls whose one argument is exactly one text. It shows its number of calls and the newest 20 of them, each with the time of its decision.
+A proposal is "accept" for calls that persons accepted, and "refuse" for calls that they refused. It covers every call to the tool, or the calls whose one argument is exactly one text. Its page shows its number of calls and the newest 20 of them, each with the time of its decision. The address of the page holds no part of the argument or of the text: it holds a keyed hash of them, made with the secret key of the host (`SECRET_KEY`), so the logs of the web server and the history of the browser do not keep them. A new secret key makes the old addresses lead to the page "This proposal is gone".
 
-An "accept" proposal warns that the rule would accept every value of the other arguments, and names those that differed. With no argument, it warns that the rule would accept every call to the tool. A proposal decides no call, is computed at each load, is stored nowhere, and names no requester and no person who decided.
+The page says what the rule would do. For an "accept" proposal on one argument it adds what the past calls had in their other arguments, because the rule does not look at them: the names that changed from call to call, or that the other values were always the same, and nothing when the calls have no other argument. For an "accept" proposal with no argument, it says that nobody would read these calls any more. A proposal decides no call, is computed at each load, is stored nowhere, and names no requester and no person who decided.
 
 :::{dropdown} Which calls a proposal counts
 - A proposal needs at least 2 calls, and all the decisions on its calls have one outcome.
@@ -78,10 +78,10 @@ What the page shows depends on your rights on the tool:
 
 | Your rights on the tool | The page |
 | --- | --- |
-| The {term}`right to decide` its calls and the right to write its rules | The proposals, and the link "Proposed rules" on the page of the tool in "By tool" |
+| The {term}`right to decide` its calls and the right to write its rules | The page of each proposal, and its link on the page of the tool in "By tool" |
 | These two rights and the model permission to add a rule | Each proposal with the button "Write this rule" |
 | These two rights, with a right to decide below the highest sensitivity level of the calls that persons decided on the tool | One sentence and no proposal: a missing proposal would tell something about a call that you may not see. A superuser is never below |
-| One of the two rights only, or none | The answer of a page that does not exist (404) |
+| One of the two rights only, or none | The answer of a page that does not exist (404), for any address |
 
 A press reads your rights and the proposals again before it writes. When the proposal no longer holds, the page says "This proposal no longer holds, so no rule is written." Examples: a decision of the other outcome, a rule that now holds the same text, or a tool now marked "may send data out".
 
@@ -203,7 +203,10 @@ Is between the two bounds
 Active :: rule
 On trial
 By tool
-Proposed rules
+Proposed rule
+Decides nothing
+What it would do
+This proposal is gone
 Write this rule
 This proposal no longer holds, so no rule is written.
 activation

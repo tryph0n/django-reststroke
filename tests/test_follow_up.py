@@ -232,10 +232,10 @@ def test_a_call_that_a_level_rule_closed_to_the_decider_shows_no_link_value_or_d
     [
         ("nothing", []),
         ("observed", ["Rules on trial"]),
-        ("proposed", ["Proposed rules"]),
+        ("proposed", []),
     ],
 )
-def test_the_page_of_a_tool_links_its_rules_only_when_there_are_some(
+def test_the_page_of_a_tool_links_its_rules_on_trial_only_when_there_are_some(
     tool, known, setup, labels
 ):
     reader = person("reader")

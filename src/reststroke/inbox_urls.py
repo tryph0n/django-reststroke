@@ -12,7 +12,13 @@ context processor, and a ``LOGIN_URL``.
 from django.urls import path
 from django.views.generic import RedirectView
 
-from reststroke.pages import follow_up, inbox, refuse_calls, tool_history
+from reststroke.pages import (
+    follow_up,
+    inbox,
+    proposal_page,
+    refuse_calls,
+    tool_history,
+)
 
 app_name = "reststroke_inbox"
 
@@ -62,8 +68,15 @@ urlpatterns = [
     ),
     path(
         "history/<int:tool_id>/proposals/",
-        tool_history.tool_proposals,
+        RedirectView.as_view(
+            pattern_name="reststroke_inbox:follow_up_tool", permanent=True
+        ),
         name="tool_proposals",
+    ),
+    path(
+        "follow-up/tools/<int:tool_id>/proposals/<slug:token>/",
+        proposal_page.proposal_page,
+        name="proposal",
     ),
     path(
         "history/<int:tool_id>/proposals/write/",

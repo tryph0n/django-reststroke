@@ -1,0 +1,58 @@
+{% extends "reststroke/base.html" %}
+{% load i18n reststroke_text %}
+{% block title %}{% if proposal %}{{ sentence }}{% else %}{% translate "Proposed rule" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="reststroke-line">
+  <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{% url 'reststroke_inbox:follow_up' %}">{% translate "Follow-up" %}</a> / <a href="{{ tool_url }}">{{ tool_name|marked }}</a> / </span>{% translate "Proposed rule" %}</p></nav>
+  <p>{% translate "Decides nothing" %}</p>
+</div>
+{% if above %}
+<p>{% translate "Some earlier calls to this tool are above your sensitivity level, so no proposal is shown." %}</p>
+<p><a href="{{ tool_url }}">{% translate "Back to the tool" %}</a></p>
+{% elif proposal %}
+<article>
+  <h1>{{ sentence|marked }}</h1>
+  <section aria-labelledby="proposal-source">
+    <h2 id="proposal-source">{{ source }}</h2>
+    <div class="reststroke-table-box" role="region" aria-labelledby="proposal-source" tabindex="0">
+    <table class="reststroke-calls">
+      <thead>
+        <tr>
+          <th scope="col">{% translate "No." %}</th>
+          <th scope="col">{% translate "Decided" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for call in calls %}
+        <tr>
+          <td><a href="{{ call.url }}">{{ call.number }}</a></td>
+          <td>{{ call.decided_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if total > calls_shown %}<p>{% blocktranslate with shown=calls_shown %}The {{ shown }} newest of {{ total }}.{% endblocktranslate %}</p>{% endif %}
+  </section>
+  <section aria-labelledby="proposal-effect">
+    <h2 id="proposal-effect">{% translate "What it would do" %}</h2>
+    <p><strong>{{ effect|marked }}</strong></p>
+    {% for line in consequences %}<p>{{ line|marked }}</p>
+    {% endfor %}
+  </section>
+  {% if may_write %}
+  <form method="post" action="{% url 'reststroke_inbox:write_proposed_rule' tool_id %}">
+    {% csrf_token %}
+    <input type="hidden" name="effect" value="{{ proposal.effect }}">
+    <input type="hidden" name="argument" value="{{ proposal.argument }}">
+    <input type="hidden" name="value" value="{{ proposal.value }}">
+    <input type="submit" class="reststroke-button" value="{% translate "Write this rule" %}">
+  </form>
+  {% endif %}
+</article>
+{% else %}
+<h1>{% translate "This proposal is gone" %}</h1>
+<p>{% translate "The calls that it came from changed, or a rule now holds the same text. Nothing is written." %}</p>
+<p><a href="{{ tool_url }}">{% translate "Back to the tool" %}</a></p>
+{% endif %}
+{% endblock %}
