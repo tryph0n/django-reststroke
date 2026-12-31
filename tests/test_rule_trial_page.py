@@ -314,6 +314,15 @@ def test_a_writer_reads_the_rule_its_numbers_and_the_opposite_call_first(
     assert known.get_username() not in html
 
 
+def test_a_trial_that_matched_no_call_says_it_once(tool, known, writer):
+    version = on_trial(tool)
+
+    html = client_of(writer).get(trial_url(version)).content.decode()
+
+    assert "It has matched no call yet." in html
+    assert "No call to show yet." not in html
+
+
 @pytest.mark.parametrize("deleted", [False, True])
 def test_a_personal_rule_on_trial_says_so_without_naming_the_person(
     tool, known, writer, deleted

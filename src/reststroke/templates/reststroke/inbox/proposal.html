@@ -3,10 +3,8 @@
 {% block title %}{% if proposal %}{{ title }}{% else %}{% translate "Proposed rule" %}{% endif %}{% endblock %}
 {% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block content %}
-<div class="reststroke-line">
-  <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{% url 'reststroke_inbox:follow_up' %}">{% translate "Follow-up" %}</a> / <a href="{{ tool_url }}"><code>{{ tool_name|marked }}</code></a> / </span>{% translate "Proposed rule" %}</p></nav>
-  <p>{% translate "Decides nothing" %}</p>
-</div>
+{% translate "Proposed rule" as here %}{% translate "Decides nothing" as state %}
+{% include "reststroke/inbox/_rule_line.html" %}
 <article class="reststroke-slip reststroke-one-rule">
 {% if above %}
   <header class="reststroke-effect"><h1>{% translate "Proposed rule" %}</h1></header>

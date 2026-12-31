@@ -26,14 +26,12 @@ from reststroke.calls.rule_trials import (
     end_limit,
     read_trial,
 )
-from reststroke.pages.decision_view import time_text
+from reststroke.pages.decision_view import time_text, tool_sentence
 from reststroke.pages.follow_up import (
     FOLLOW_UP,
     FOLLOW_UP_TOOL,
     ToolRow,
-    menu_of,
     tool_rows,
-    views_of,
 )
 from reststroke.pages.inbox import (
     ROWS_PER_PAGE,
@@ -63,11 +61,14 @@ class TrialRow:
         row: What the reader may see of the call, as in the other lists.
         alone: What the rule alone would have done.
         happened: The row with the decision as the cell shows it.
+        plain: Whether the decision shows with no emphasis, which goes only to the
+            opposite of the rule.
     """
 
     row: ToolRow
     alone: str
     happened: ToolRow
+    plain: bool
 
 
 def _notes(trial: TrialPage) -> list[str]:
@@ -149,6 +150,7 @@ def _rows(reader: AbstractUser, trial: TrialPage) -> list[TrialRow]:
                 row=row,
                 alone=alone_text(call.code, trial.version),
                 happened=happened,
+                plain=not call.opposite,
             )
         )
     return rows
@@ -184,13 +186,11 @@ def rule_trial_page(request: HttpRequest, version_id: int) -> HttpResponse:
         "reststroke/inbox/rule_trial.html",
         {
             "title": gettext("Rule on trial"),
-            "menu": menu_of(
-                request.user, views_of(request.user), "tools", trial.tool.pk
-            ),
             "tool_name": name,
             "tool_url": reverse(FOLLOW_UP_TOOL, args=[trial.tool.pk]),
             "period": _period(trial),
             "ended": trial.ended,
+            "what": tool_sentence(trial.tool),
             "sentence": rule_sentence(name, trial.version, trial.personal),
             "counts": (
                 None
