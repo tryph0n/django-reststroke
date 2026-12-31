@@ -4,7 +4,18 @@ from collections.abc import Iterable, Mapping
 
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
-from django.db.models import Prefetch, Q, QuerySet
+from django.db.models import (
+    Case,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+    Subquery,
+    Value,
+    When,
+)
+from django.db.models.functions import Coalesce
+from django.db.models.lookups import Exact
 from django.http import HttpRequest
 
 from reststroke.models import AuditEntry, Call, Decision
@@ -83,6 +94,32 @@ def closing_decision(call: Call) -> Decision | None:
     if last is not None and last.outcome == _CLOSING_OUTCOME.get(call.status):
         return last
     return None
+
+
+def closed_by_person() -> Coalesce:
+    """Return, for a query of calls, the outcome that a person closed each call with.
+
+    It is the outcome of ``closing_decision()`` when a person made that decision,
+    for calls that are too many to load; "" for every other call: one that a rule
+    decided, one that waits or expired, and one that reststroke refused.
+    """
+    gave_the_status = Q()
+    for status, outcome in _CLOSING_OUTCOME.items():
+        gave_the_status |= Q(Exact(OuterRef("status"), status), outcome=outcome)
+    # One subquery: with one for each status, the cost that PostgreSQL estimates
+    # made it compile the query for longer than it ran.
+    last = (
+        Decision.objects.filter(call=OuterRef("pk"))
+        .order_by("-decided_at", "-pk")
+        .annotate(
+            by_person=Case(
+                When(gave_the_status, decided_by__isnull=False, then="outcome"),
+                default=Value(""),
+            )
+        )
+        .values("by_person")[:1]
+    )
+    return Coalesce(Subquery(last), Value(""))
 
 
 def acceptance_refusal(call: Call, computed: str) -> str | None:
