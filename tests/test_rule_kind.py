@@ -160,7 +160,7 @@ def test_the_activation_page_shows_the_name_of_the_kind_and_sends_the_fingerprin
 
     page = _login(second_writer).get(_url("activate", rule.pk)).content.decode()
 
-    assert "<th>kind of work</th><td>Pay</td>" in page
+    assert '<th scope="row">kind of work</th><td>Pay</td>' in page
     assert hidden_inputs(page)["fingerprint"] == waiting_fingerprint(rule)
 
 
