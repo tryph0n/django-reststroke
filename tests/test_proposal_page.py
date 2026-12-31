@@ -18,6 +18,7 @@ from tools import (
 from reststroke.models import RuleRight
 from reststroke.pages.inbox import ROWS_PER_PAGE
 from reststroke.pages.proposal_page import CALLS_SHOWN
+from reststroke.pages.text_parts import text_of
 from reststroke.rules.proposal_address import find_proposal, proposal_token
 from reststroke.rules.proposals import read_proposals
 
@@ -66,6 +67,11 @@ def without_token(response):
     return re.sub(
         r'name="csrfmiddlewaretoken" value="[^"]*"', "", response.content.decode()
     )
+
+
+def words_of(response):
+    """Return the page without the marks around the names and the values."""
+    return re.sub(r"</?code>", "", response.content.decode())
 
 
 def page_of(user, url):
@@ -137,7 +143,7 @@ def test_each_kind_has_its_sentence_and_its_effect_in_both_languages(
     decide_twice(tool, effect, {"q": "été"})
 
     page = page_of(reader(tool), address(tool, effect, argument, value))
-    html = page.content.decode().replace("&#x27;", "'")
+    html = words_of(page)
 
     rule, does = (rule_en, does_en) if language == "en" else (rule_fr, does_fr)
     assert page.status_code == 200
@@ -222,7 +228,7 @@ def test_to_accept_a_value_the_page_says_what_the_other_arguments_did(
     for minutes, arguments in enumerate(calls):
         decided_call(tool, arguments, "accept", minutes=minutes * 10)
 
-    html = page_of(reader(tool), address(tool, "accept", "q", "a")).content.decode()
+    html = words_of(page_of(reader(tool), address(tool, "accept", "q", "a")))
 
     assert html.count("Across these") == (expected is not None)
     if expected is not None:
@@ -247,7 +253,7 @@ def test_a_hidden_character_of_a_name_shows_as_an_escape(tool, settings):
     decided_call(tool, {"q": "a", "x\u200bz": "one"}, "accept", minutes=0)
     decided_call(tool, {"q": "a", "x\u200bz": "two"}, "accept", minutes=10)
 
-    html = page_of(reader(tool), address(tool, "accept", "q", "a")).content.decode()
+    html = words_of(page_of(reader(tool), address(tool, "accept", "q", "a")))
 
     assert (
         'x<span class="reststroke-escape">\\u200b</span>z changed from call to call'
@@ -408,7 +414,7 @@ def test_a_reader_below_the_level_of_a_call_read_gets_one_sentence_whatever_the_
 
     answers = [page_of(user, url) for url in (real, invented)]
 
-    html = answers[0].content.decode()
+    html = words_of(answers[0])
     assert [a.status_code for a in answers] == [200, 200 if not shown else 404]
     assert ("above your sensitivity level" in html) is not shown
     assert ("Refuse docs/search when q is exactly X" in html) is shown
@@ -426,7 +432,7 @@ def test_the_page_of_a_tool_links_each_proposal_by_its_sentence_with_no_value_in
     page = client_of(user).get(reverse(TOOL_PAGE, args=[tool.pk]))
 
     links = page.context["proposals"].links
-    assert [link.sentence for link in links] == [
+    assert [text_of(link.sentence) for link in links] == [
         "Refuse docs/search, for all calls",
         "Refuse docs/search when q is exactly secret-value",
     ]

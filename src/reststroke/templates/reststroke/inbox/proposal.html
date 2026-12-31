@@ -1,56 +1,68 @@
 {% extends "reststroke/base.html" %}
 {% load i18n static reststroke_text %}
-{% block title %}{% if proposal %}{{ sentence }}{% else %}{% translate "Proposed rule" %}{% endif %}{% endblock %}
+{% block title %}{% if proposal %}{{ title }}{% else %}{% translate "Proposed rule" %}{% endif %}{% endblock %}
 {% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block content %}
 <div class="reststroke-line">
-  <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{% url 'reststroke_inbox:follow_up' %}">{% translate "Follow-up" %}</a> / <a href="{{ tool_url }}">{{ tool_name|marked }}</a> / </span>{% translate "Proposed rule" %}</p></nav>
+  <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{% url 'reststroke_inbox:follow_up' %}">{% translate "Follow-up" %}</a> / <a href="{{ tool_url }}"><code>{{ tool_name|marked }}</code></a> / </span>{% translate "Proposed rule" %}</p></nav>
   <p>{% translate "Decides nothing" %}</p>
 </div>
+<article class="reststroke-slip reststroke-one-rule">
 {% if above %}
-<p>{% translate "Some earlier calls to this tool are above your sensitivity level, so no proposal is shown." %}</p>
-<p><a href="{{ tool_url }}">{% translate "Back to the tool" %}</a></p>
+  <header class="reststroke-effect"><h1>{% translate "Proposed rule" %}</h1></header>
+  <div class="reststroke-act">
+    <p>{% translate "Some earlier calls to this tool are above your sensitivity level, so no proposal is shown." %}</p>
+    <p><a href="{{ tool_url }}">{% translate "Back to the tool" %}</a></p>
+  </div>
 {% elif proposal %}
-<article>
-  <h1>{{ sentence|marked }}</h1>
-  <section aria-labelledby="proposal-source">
-    <h2 id="proposal-source">{{ source }}</h2>
-    <table class="reststroke-list reststroke-follow" role="table" aria-labelledby="proposal-source">
-      <thead role="rowgroup">
-        <tr role="row">
-          <th scope="col" role="columnheader">{% translate "No." %}</th>
-          <th scope="col" role="columnheader">{% translate "Decided" %}</th>
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        {% for call in calls %}
-        <tr role="row">
-          <td role="cell" class="reststroke-cell-number"><a href="{{ call.url }}">{{ call.number }}</a></td>
-          <td role="cell" class="reststroke-cell-date">{{ call.decided_at }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% if total > calls_shown %}<p>{% blocktranslate with shown=calls_shown %}The {{ shown }} newest of {{ total }}.{% endblocktranslate %}</p>{% endif %}
-  </section>
-  <section aria-labelledby="proposal-effect">
-    <h2 id="proposal-effect">{% translate "What it would do" %}</h2>
-    <p><strong>{{ effect|marked }}</strong></p>
-    {% for line in consequences %}<p>{{ line|marked }}</p>
-    {% endfor %}
-  </section>
-  {% if may_write %}
-  <p>{% translate "It will start on trial, once another person activates it, in the admin." %}</p>
-  <form method="post" action="{{ write_url }}">
-    {% csrf_token %}
-    <input type="submit" class="reststroke-button" value="{% translate "Write this rule" %}">
-  </form>
-  {% endif %}
-  <p><a href="{{ tool_url }}">{% translate "Write nothing" %}</a> <span class="reststroke-by">{% translate "Nothing is written. The proposal stays on the page of the tool while these decisions stand." %}</span></p>
-</article>
+  <header class="reststroke-effect"><h1>{% sentence sentence %}</h1>{% if what %}<p class="reststroke-by">{{ what|marked }}</p>{% endif %}</header>
+  <div class="reststroke-halves">
+    <section aria-labelledby="proposal-source">
+      <h2 id="proposal-source">{{ source }}</h2>
+      <table class="reststroke-list reststroke-follow" role="table" aria-labelledby="proposal-source">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">{% translate "No." %}</th>
+            <th scope="col" role="columnheader">{% translate "Decided" %}</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {% for call in calls %}
+          <tr role="row">
+            <td role="cell" class="reststroke-cell-number"><a href="{{ call.url }}">{{ call.number }}</a></td>
+            <td role="cell" class="reststroke-cell-date" data-label="{% translate "Decided" %}">{{ call.decided_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if total > calls_shown %}<p class="reststroke-by">{% blocktranslate with shown=calls_shown %}The {{ shown }} newest of {{ total }}.{% endblocktranslate %}</p>{% endif %}
+    </section>
+    <section aria-labelledby="proposal-effect">
+      <h2 id="proposal-effect">{% translate "What it would do" %}</h2>
+      <p class="reststroke-strong">{% sentence effect %}</p>
+      {% for line in consequences %}<p>{% sentence line %}</p>
+      {% endfor %}
+    </section>
+  </div>
+  <div class="reststroke-act">
+    {% if may_write %}
+    <p>{% translate "It will start on trial, once another person activates it, in the admin." %}</p>
+    <form method="post" action="{{ write_url }}">
+      {% csrf_token %}
+      <input type="submit" class="reststroke-button" value="{% translate "Write this rule" %}">
+      <a href="{{ tool_url }}">{% translate "Write nothing" %}</a>
+    </form>
+    {% else %}
+    <p><a href="{{ tool_url }}">{% translate "Write nothing" %}</a></p>
+    {% endif %}
+    <p class="reststroke-by">{% translate "Nothing is written. The proposal stays on the page of the tool while these decisions stand." %}</p>
+  </div>
 {% else %}
-<h1>{% translate "This proposal is gone" %}</h1>
-<p>{% translate "The calls that it came from changed, or a rule now holds the same text. Nothing is written." %}</p>
-<p><a href="{{ tool_url }}">{% translate "Back to the tool" %}</a></p>
+  <header class="reststroke-effect"><h1>{% translate "This proposal is gone" %}</h1></header>
+  <div class="reststroke-act">
+    <p>{% translate "The calls that it came from changed, or a rule now holds the same text. Nothing is written." %}</p>
+    <p><a href="{{ tool_url }}">{% translate "Back to the tool" %}</a></p>
+  </div>
 {% endif %}
+</article>
 {% endblock %}

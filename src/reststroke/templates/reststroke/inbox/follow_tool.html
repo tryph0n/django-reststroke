@@ -14,7 +14,7 @@
 {% if proposals %}
 <p>{{ proposals.lead }}</p>
 <ul>
-  {% for link in proposals.links %}<li><a href="{{ link.url }}">{{ link.sentence|marked }}</a></li>
+  {% for link in proposals.links %}<li><a href="{{ link.url }}">{% sentence link.sentence %}</a></li>
   {% endfor %}
 </ul>
 {% if proposals.page.paginator.num_pages > 1 %}

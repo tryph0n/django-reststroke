@@ -48,3 +48,8 @@ def parts_of(sentence: str, values: Mapping[str, str | list[Part]]) -> list[Part
         value = values[piece]
         parts.extend([Part(value, True)] if isinstance(value, str) else value)
     return parts
+
+
+def text_of(parts: list[Part]) -> str:
+    """Return the parts as one plain text, for a place that holds no markup."""
+    return "".join(part.text for part in parts)

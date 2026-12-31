@@ -21,6 +21,7 @@ from django.utils.translation import gettext, ngettext
 from django.views.decorators.http import require_http_methods
 
 from reststroke.models import Tool
+from reststroke.pages.decision_view import tool_sentence
 from reststroke.pages.inbox import (
     ROWS_PER_PAGE,
     _not_found,
@@ -35,6 +36,7 @@ from reststroke.pages.proposal_text import (
     proposal_source,
 )
 from reststroke.pages.sign_in_bound import sign_in_bound
+from reststroke.pages.text_parts import Part, text_of
 from reststroke.rights import (
     can_read_proposals,
     can_write_proposed_rule,
@@ -55,11 +57,11 @@ class ProposalLink:
     """A link from the page of a tool to the page of one proposal.
 
     Attributes:
-        sentence: The rule as a sentence, hidden characters escaped.
+        sentence: The rule as a sentence, in parts, hidden characters escaped.
         url: The page of the proposal, with no value in it.
     """
 
-    sentence: str
+    sentence: list[Part]
     url: str
 
 
@@ -182,10 +184,12 @@ def proposal_page(request: HttpRequest, tool_id: int, token: str) -> HttpRespons
     }
     proposal = None if context["above"] else find_proposal(tool.pk, token, read)
     if proposal is not None:
-        name = tool_name(tool)
+        sentence = proposal_sentence(tool_name(tool), proposal)
         context |= {
             "proposal": proposal,
-            "sentence": proposal_sentence(name, proposal),
+            "sentence": sentence,
+            "title": text_of(sentence),
+            "what": tool_sentence(tool),
             "source": proposal_source(proposal),
             "effect": proposal_effect(proposal),
             "consequences": proposal_consequences(proposal),
