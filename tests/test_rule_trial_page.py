@@ -1,5 +1,6 @@
 """The page of a rule on trial, its sentences, and its lines on the page of a tool."""
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -530,20 +531,27 @@ def test_the_old_address_of_the_rules_on_trial_leads_to_the_page_of_the_tool(too
     assert response.url == reverse("reststroke_inbox:follow_up_tool", args=[tool.pk])
 
 
-def test_the_page_of_a_tool_gives_each_rule_on_trial_with_a_link_to_its_page(
-    tool, known
-):
-    version = on_trial(tool)
+def test_the_page_of_a_tool_links_each_rule_on_trial_by_its_sentence(tool, known):
+    every_call = on_trial(tool)
+    rule = make_personal_rule(known, tool)
+    propose_and_activate(rule, two_authors(), ACCEPT, mode=OBSERVATION)
+    personal = RuleVersion.objects.get(rule=str(rule.pk))
+    one_value = on_trial(tool, argument="query", value="high")
     arrive()
     reader = person("reader", tool)
 
-    response = client_of(reader).get(
+    page = client_of(reader).get(
         reverse("reststroke_inbox:follow_up_tool", args=[tool.pk])
     )
 
-    html = response.content.decode()
+    html = re.sub(r"</?code>", "", page.content.decode())
     assert "A rule on trial would have refused 1 of 1 call." in html
-    assert f'href="{trial_url(version)}"' in html
+    for version, sentence in (
+        (every_call, "Refuse docs/search, for all calls"),
+        (personal, "Accept docs/search, only for the calls of one person"),
+        (one_value, "Refuse docs/search when query is exactly high"),
+    ):
+        assert f'<a href="{trial_url(version)}">{sentence}</a>' in html
 
 
 def test_the_page_makes_the_same_queries_for_one_call_and_for_many(tool, known, writer):

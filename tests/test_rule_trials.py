@@ -32,6 +32,7 @@ from reststroke.calls.rule_trials import (
 )
 from reststroke.models import Call, Decision, Rule, RuleRight, RuleVersion, Tool
 from reststroke.models.base import _allow_purge
+from reststroke.pages.trial_lines import trial_lines
 from reststroke.rules.personal import make_personal_rule
 from reststroke.utils.days import day_of, midnight_of
 
@@ -420,7 +421,7 @@ def test_the_number_of_queries_is_the_same_for_more_calls_and_more_rules(
         for reader in readers:
             for ask in (
                 lambda user: read(user, version),
-                lambda user: rules_on_trial(user, tool),
+                lambda user: trial_lines(user, tool),
             ):
                 user = type(reader).objects.get(pk=reader.pk)
                 with CaptureQueriesContext(connection) as captured:

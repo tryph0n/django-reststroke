@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 08:38+0000\n"
+"POT-Creation-Date: 2026-12-31 08:44+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -3165,9 +3165,6 @@ msgstr ", %(status)s, %(when)s"
 
 msgid "No call names you as the requester."
 msgstr "Aucun appel ne vous nomme comme demandeur."
-
-msgid "See it"
-msgstr "La voir"
 
 msgid "Pages of proposed rules"
 msgstr "Pages des règles proposées"

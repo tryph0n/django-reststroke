@@ -5,7 +5,7 @@
 {% block tool_links %}
 {% if trials %}
 <ul>
-  {% for line in trials %}<li>{% sentence line.sentence %} <a href="{{ line.url }}">{% translate "See it" %}</a></li>
+  {% for line in trials %}<li>{% sentence line.sentence %} <a href="{{ line.url }}">{% sentence line.rule %}</a></li>
   {% endfor %}
 </ul>
 {% endif %}
