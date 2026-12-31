@@ -220,9 +220,9 @@ def test_a_call_that_a_level_rule_closed_to_the_decider_shows_no_link_value_or_d
 
     [after] = response.context["rows"]
     assert before.sight.url == reverse("reststroke_inbox:decision", args=[call.pk])
-    assert "a secret detail" in before.reason
+    assert before.details == "a secret detail"
     assert (after.sight.url, after.sight.value, after.agent) == ("", None, "")
-    assert after.reason.endswith(NOT_SHOWN)
+    assert after.details == NOT_SHOWN
     assert "a secret detail" not in response.content.decode()
     assert known.get_username() in response.content.decode()
 

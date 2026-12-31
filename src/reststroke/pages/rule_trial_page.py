@@ -139,7 +139,7 @@ def _rows(reader: AbstractUser, trial: TrialPage) -> list[TrialRow]:
     for call, row in zip(calls, shown, strict=True):
         happened = row
         if not decides and not call.may_open:
-            happened = replace(row, by="", reason="")
+            happened = replace(row, by="", reason="", details="")
         if call.opposite:
             happened = replace(happened, decision=opposite_text(call.code), by="")
         elif row.waits:

@@ -36,7 +36,7 @@ pytestmark = pytest.mark.django_db
 
 REFUSE = Decision.Outcome.REFUSED
 RULE = object()
-NONE = ("", "")
+NONE = ("", "", "")
 
 
 @pytest.fixture
@@ -121,15 +121,15 @@ def pending_again_after_a_change(known, tool, decider):
 @pytest.mark.parametrize(
     ("build", "expected"),
     [
-        (forwarded_by_a_rule, (RULE, "")),
-        (refused_by_a_person, ("decider", "Autre\nToo late")),
-        (refused_by_a_rule, (RULE, reason_label(REFUSED_BY_RULE))),
-        (refused_at_arrival, ("", "Non permis, voir l’audit")),
+        (forwarded_by_a_rule, (RULE, "", "")),
+        (refused_by_a_person, ("decider", "Autre", "Too late")),
+        (refused_by_a_rule, (RULE, reason_label(REFUSED_BY_RULE), "")),
+        (refused_at_arrival, ("", "Non permis, voir l’audit", "")),
         (refused_with_no_entry_left, NONE),
-        (refused_above_the_daily_limit, ("", reason_label(DAILY_LIMIT_REACHED))),
+        (refused_above_the_daily_limit, ("", reason_label(DAILY_LIMIT_REACHED), "")),
         (pending, NONE),
         (expired, NONE),
-        (refused_before_the_forward, ("", reason_label(DECLARATION_CHANGED))),
+        (refused_before_the_forward, ("", reason_label(DECLARATION_CHANGED), "")),
         (expired_after_an_acceptance, NONE),
         (pending_again_after_a_change, NONE),
     ],
@@ -139,14 +139,14 @@ def test_decided_by_and_the_reason_are_right_for_each_way_a_call_can_end(
     known, tool, decider, build, expected
 ):
     call = build(known, tool, decider)
-    by, reason = expected
+    by, *reason = expected
 
     (row,) = rows_of(named_response(known))
 
     if by is RULE:
         by = "une règle"
     assert row.call.pk == call.pk
-    assert (row.by, row.reason) == (by, reason)
+    assert [row.by, row.reason, row.details] == [by, *reason]
 
 
 @pytest.mark.parametrize("calls", [1, 0])
@@ -191,7 +191,7 @@ def test_a_reason_shows_in_its_visible_form(known, decider, settings):
     response = named_response(known, settings)
 
     [row] = rows_of(response)
-    assert row.reason == "Other\nno\\u202eway\\u000aAccepted"
+    assert (row.reason, row.details) == ("Other", "no\\u202eway\\u000aAccepted")
     assert chr(0x202E) not in response.content.decode()
     assert 'no<span class="reststroke-escape">\\u202e</span>way' in (
         response.content.decode()
