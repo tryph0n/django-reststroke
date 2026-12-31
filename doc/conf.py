@@ -35,6 +35,7 @@ html_theme = "furo"
 # The directive "clip" plays the files of this folder. Sphinx copies no file
 # that only a <video> element names.
 html_static_path = ["clips"]
+html_css_files = ["clip.css"]
 
 # The reference reads src/reststroke without importing it, so the build needs
 # neither Django nor its settings. The default of autoapi_ignore skips the
@@ -145,10 +146,10 @@ def french_catalog():
 
 CLIPS = Path(__file__).resolve().parent / "clips"
 CLIP = """\
-<video id="clip" controls preload="metadata" width="480" height="600"
- style="max-width: 100%; height: auto" aria-label="{label}">
-<source src="{source}" type="video/mp4">
-<a href="{source}">Download the clip (MP4)</a>
+<video id="clip" controls preload="metadata" aria-label="{label}">
+<source src="{narrow}" type="video/mp4" media="(max-width: 47.99em)">
+<source src="{wide}" type="video/mp4">
+<a href="{narrow}">Download the clip (MP4)</a>
 </video>
 """
 
@@ -156,11 +157,17 @@ CLIP = """\
 class Clip(SphinxDirective):
     """Play a clip of ``doc/clips/`` with its controls (rule 21 of "Write the docs").
 
-    The argument is the name of the MP4 file, without its suffix. The content
-    is one sentence for a person who cannot see the clip. A page has one clip
-    at most, so its anchor is always ``#clip``. The directive fails when the
-    file is missing: the build does not check the file that a <video> element
-    names.
+    The argument is the name of the clip, without suffix. Two MP4 files
+    hold it: ``<name>.narrow.mp4`` for a phone and ``<name>.wide.mp4`` for a
+    computer. The narrow source comes first and has a ``media`` condition,
+    the width of Furo's narrow layout (under 48em). The wide source has
+    none, so the browser takes the narrow file under 48em and the wide one
+    otherwise, with no gap. A browser that ignores ``media`` plays the first
+    source, the narrow one. ``clips/clip.css`` sets the size of the video.
+    The content is one sentence for a person who cannot see the clip. A page
+    has one clip at most, so its anchor is always ``#clip``. The directive
+    fails when a file is missing: the build does not check the file that a
+    <video> element names.
     """
 
     required_arguments = 1
@@ -169,14 +176,17 @@ class Clip(SphinxDirective):
     def run(self):
         """Return the <video> element."""
         self.assert_has_content()
-        path = CLIPS / f"{self.arguments[0]}.mp4"
-        self.env.note_dependency(str(path))
-        if not path.is_file():
-            raise self.error(f"Clip: doc/clips/{path.name} does not exist")
+        names = {kind: f"{self.arguments[0]}.{kind}.mp4" for kind in ("narrow", "wide")}
+        for name in names.values():
+            self.env.note_dependency(str(CLIPS / name))
+            if not (CLIPS / name).is_file():
+                raise self.error(f"Clip: doc/clips/{name} does not exist")
+        prefix = f"{'../' * self.env.docname.count('/')}_static/"
         label = f"Clip with no sound: {' '.join(self.content)} The text under it says what it shows."
         html = CLIP.format(
             label=escape(label),
-            source=f"{'../' * self.env.docname.count('/')}_static/{path.name}",
+            narrow=prefix + names["narrow"],
+            wide=prefix + names["wide"],
         )
         return [nodes.raw("", html, format="html")]
 
