@@ -1,6 +1,6 @@
 # Decide calls in the inbox
 
-For a {term}`person who decides`: read a call, compare what the {term}`requester` asked with what the agent sends, then accept or refuse it. This page gives the steps, what a mark or a decision means, and what to do in each case. [The labels in French](#the-labels-in-french) are at the end of the page. To judge a call or to word a refusal, open the link "Help" of the inbox.
+For a {term}`person who decides`: read a call, compare what the {term}`requester` asked with what the agent sends, then accept or refuse it. This page gives the steps, what a mark or a decision means, and what to do in each case. [The labels in French](#the-labels-in-french) are at the end of the page.
 
 ## Before you start
 
@@ -11,7 +11,7 @@ For a {term}`person who decides`: read a call, compare what the {term}`requester
 
 Sign in and open the {term}`inbox` at the prefix that your host chose (for example `/inbox/`; see [Install in your project](../getting-started/install.md), step 3).
 
-The tab "To decide" shows the number of calls that wait for you, for example "To decide (3)". A person who may decide no tool does not see it, and is sent to the page "Follow-up", on "In my name".
+The tab "To decide" shows the number of calls that wait for you, for example "To decide (3)". A person who may decide no tool does not see it, and is sent to the page "Follow-up", on "In my name". If you need "To decide" and do not see it, ask an administrator for the right to decide.
 
 The list is one table of the calls that you may decide, with one row for each call:
 
@@ -38,7 +38,7 @@ When no call waits for you, the page says "All done." and shows "Your decisions 
 
 ## 2. Read the call
 
-Open a call with its action. The {term}`decision page` shows, from the top, the tool, the requester and the agent, the exact arguments of the call, the reason why it waits and your decision. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. The line under the words of the agent says if the requester is "named by the agent", or gives "Verified sign-in of ...". Next to the deadline, the link "Skip" leaves the call without a decision ([step 6](#6-go-on-with-the-next-call)).
+Open a call with its action. The {term}`decision page` shows, from the top, the tool, the requester and the agent, the exact arguments of the call, the reason why it waits and your decision. A hidden character shows in a visible form. The agent wrote much of the page, and no text that it wrote is verified. Read the whole page before you decide. Be careful when the agent says that the call is urgent, or that somebody already agreed: the agent wrote it, and nobody checked it. The line under the words of the agent says if the requester is "named by the agent", or gives "Verified sign-in of ...". Next to the deadline, the link "Skip" leaves the call without a decision ([step 6](#6-go-on-with-the-next-call)).
 
 - **Marks** under the tool name, when they apply: "May send data out", "Above the rights of the requester" and "Outside the tool list of the agent" ([The marks of a call](#the-marks-of-a-call)).
 - **The tool**: the sentence that says what the tool does ("Description written by an administrator"), next to the exact name of the tool, or the line "Nobody described what this tool does: an administrator can." It is the sentence of today, also for a call that is already decided.
@@ -227,7 +227,6 @@ The inbox shows these labels in French when the language of the person is French
 
 ```{french-labels}
 To decide
-Help
 All
 No kind
 Start with the most urgent

@@ -96,7 +96,15 @@ urlpatterns = [
         inbox.notification_choices,
         name="person_notifications",
     ),
-    path("help/", inbox.help_page, name="help"),
+    path(
+        "help/",
+        RedirectView.as_view(
+            pattern_name="reststroke_inbox:list",
+            query_string=True,
+            permanent=True,
+        ),
+        name="help",
+    ),
     path("rules/", inbox.personal_rules, name="rules"),
     path("rules/<int:rule_id>/remove/", inbox.remove_rule_page, name="remove_rule"),
     path("calls/refuse/", refuse_calls.refuse_calls_page, name="refuse_calls"),

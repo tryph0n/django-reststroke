@@ -634,24 +634,6 @@ def personal_rules(request: HttpRequest) -> HttpResponse:
     return render(request, "reststroke/inbox/rules.html", {"rows": rows, "tabs": tabs})
 
 
-@login_required
-@sign_in_bound
-@require_http_methods(["GET", "HEAD"])
-def help_page(request: HttpRequest) -> HttpResponse:
-    """Show the help of the inbox: how to judge a call and how to word a refusal.
-
-    Every signed-in person gets the same text, sorted by task, whatever their
-    rights. The text holds no value that a host sets.
-
-    Args:
-        request: The request of a logged-in person.
-    """
-    tabs = inbox_tabs(
-        request.user, "reststroke_inbox:help", len(decidable_calls(request.user))
-    )
-    return render(request, "reststroke/inbox/help.html", {"tabs": tabs})
-
-
 @dataclass(frozen=True)
 class ChoosablePerson:
     """One person in the list of the persons whose choice the reader may set.
