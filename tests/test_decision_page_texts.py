@@ -4,7 +4,6 @@ import re
 from datetime import timedelta
 
 import pytest
-from django.contrib.auth.models import Group
 from django.urls import reverse
 from django.utils import timezone
 from inbox_helpers import arrive, url
@@ -12,7 +11,7 @@ from requesters import make_known
 from tools import client_of, person, search_tool, superuser
 
 from reststroke.calls.decisions import decide
-from reststroke.models import Agent, AgentToolRight, Call, Decision, Tool
+from reststroke.models import AgentToolRight, Call, Decision, Tool
 
 pytestmark = pytest.mark.django_db
 
@@ -21,7 +20,7 @@ OUTSIDE_LIST = "Hors de la liste d’outils de l’agent"
 ABOVE = "Au-delà des droits du demandeur"
 ACCEPT_HELP = "Définitif."
 DEADLINE_SENTENCE = "Si l’appel n’est pas accepté avant le"
-MINE_SENTENCE = "Si vous n’avez pas demandé l’un de ces appels"
+MINE_SENTENCE = "Si vous n’avez pas demandé l’un d’eux, ouvrez-le"
 
 
 @pytest.fixture
@@ -215,23 +214,7 @@ def test_a_row_of_the_list_shows_each_mark_as_its_own_mark(
     assert re.findall(r'<li class="reststroke-mark">(.*?)</li>', page) == labels
 
 
-def test_calls_in_my_name_says_what_to_do_and_names_the_contact_group(known, tool):
-    group = Group.objects.create(name="sup" + chr(0x202E) + "port")
-    arrive()
-    Agent.objects.update(contact=group)
-
-    page = (
-        client_of(known)
-        .get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
-        .content.decode()
-    )
-
-    assert MINE_SENTENCE in page
-    assert ". groupe de contact sup\\u202eport" in page
-    assert chr(0x202E) not in page
-
-
-def test_a_call_of_an_agent_with_no_contact_group_shows_no_label(known):
+def test_calls_in_my_name_says_to_open_a_call_that_the_person_did_not_ask_for(known):
     arrive()
 
     page = (
@@ -241,7 +224,6 @@ def test_a_call_of_an_agent_with_no_contact_group_shows_no_label(known):
     )
 
     assert MINE_SENTENCE in page
-    assert ". groupe de contact" not in page
 
 
 def test_calls_in_my_name_with_no_row_shows_no_sentence(decider):

@@ -2663,22 +2663,15 @@ msgid "You have not decided any call yet."
 msgstr "Vous n’avez encore décidé aucun appel."
 
 msgid ""
-"If you did not ask for one of these calls, tell the contact group of its "
-"agent, or an administrator if it has none. You cannot cancel a call on this "
-"page. While a call waits, a person who may decide it can refuse it."
+"These calls carry your name. If you did not ask for one of them, open it: it "
+"says whom to tell."
 msgstr ""
-"Si vous n’avez pas demandé l’un de ces appels, prévenez le groupe de contact "
-"de son agent, ou un administrateur si l’agent n’en a pas. Vous ne pouvez pas "
-"annuler un appel sur cette page. Tant qu’un appel attend, une personne qui "
-"peut en décider peut le refuser."
+"Ces appels portent votre nom. Si vous n’avez pas demandé l’un d’eux, ouvrez-"
+"le : il dit qui prévenir."
 
 #, python-format
 msgid "Request passed on by %(agent)s, %(when)s"
 msgstr "Demande transmise par %(agent)s, %(when)s"
-
-#, python-format
-msgid "contact group %(group)s"
-msgstr "groupe de contact %(group)s"
 
 #, python-format
 msgid "%(n)s other call in your name, accepted by a rule"

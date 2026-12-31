@@ -2,7 +2,7 @@
 {% load i18n reststroke_text %}
 {% block follow_body %}
 {% if groups %}
-<p>{% translate "If you did not ask for one of these calls, tell the contact group of its agent, or an administrator if it has none. You cannot cancel a call on this page. While a call waits, a person who may decide it can refuse it." %}</p>
+<p>{% translate "These calls carry your name. If you did not ask for one of them, open it: it says whom to tell." %}</p>
 <div class="reststroke-table-box" role="region" aria-labelledby="follow-title" tabindex="0">
 <table class="reststroke-list reststroke-follow" role="table" aria-labelledby="follow-title">
   <thead role="rowgroup">
@@ -17,7 +17,7 @@
   {% for group in groups %}
   <tbody role="rowgroup">
     <tr role="row" class="reststroke-passed-on">
-      <td role="cell" colspan="5"><span class="reststroke-by">{% blocktranslate with agent=group.agent when=group.when %}Request passed on by {{ agent }}, {{ when }}{% endblocktranslate %}{% if group.contact %}. {% blocktranslate with group=group.contact %}contact group {{ group }}{% endblocktranslate %}{% endif %}</span>{% if group.message %}<span class="reststroke-passed-text">{{ group.message|marked|linebreaksbr }}</span>{% endif %}</td>
+      <td role="cell" colspan="5"><span class="reststroke-by">{% blocktranslate with agent=group.agent when=group.when %}Request passed on by {{ agent }}, {{ when }}{% endblocktranslate %}</span>{% if group.message %}<span class="reststroke-passed-text">{{ group.message|marked|linebreaksbr }}</span>{% endif %}</td>
     </tr>
     {% for row in group.shown %}
     <tr role="row">

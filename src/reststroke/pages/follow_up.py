@@ -251,8 +251,6 @@ class NamedGroup:
 
     Attributes:
         agent: The name of the agent, in its visible form.
-        contact: The name of the contact group of the agent, in its visible form;
-            "" when it has none.
         when: When the newest call of the group arrived.
         message: The message of the requester, in its visible form; "" for a call
             that stands alone.
@@ -261,7 +259,6 @@ class NamedGroup:
     """
 
     agent: str
-    contact: str
     when: datetime
     message: str
     shown: list[NamedRow]
@@ -288,8 +285,8 @@ def named_groups(
     newest call, and the calls in a group keep their order.
 
     Args:
-        calls: The calls of the reader, newest first, each with its agent, its
-            contact group and its tool loaded, and its decisions readable.
+        calls: The calls of the reader, newest first, each with its agent and
+            its tool loaded, and its decisions readable.
         reader: The reader, to whom a refused call gives its advice.
         access: The right of the reader to each call (``call_access()``), by pk.
     """
@@ -304,9 +301,6 @@ def named_groups(
         if key not in groups:
             groups[key] = NamedGroup(
                 agent=show_hidden(call.agent.name),
-                contact=(
-                    show_hidden(call.agent.contact.name) if call.agent.contact else ""
-                ),
                 when=call.created_at,
                 message=show_text(call.requester_message),
                 shown=[],
@@ -347,7 +341,7 @@ def named_groups(
 def _named_body(request: HttpRequest) -> tuple[str, dict[str, Any]]:
     calls = (
         Call.objects.filter(requester=request.user)
-        .select_related("tool", "agent__contact")
+        .select_related("tool", "agent")
         .prefetch_related(decisions_with_persons(), "audit_entries")
         .order_by("-created_at", "-pk")
     )

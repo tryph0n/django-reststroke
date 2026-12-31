@@ -276,7 +276,6 @@ def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(known, deci
 
     refused_at_arrival(known, None, decider)
     Agent.objects.get().requesters.set([known])
-    Agent.objects.update(contact=Group.objects.create(name="support"))
     add_four_calls()
     one = count()
     for _ in range(2):
