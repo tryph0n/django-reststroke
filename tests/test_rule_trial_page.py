@@ -362,6 +362,7 @@ def test_a_personal_rule_with_no_total_does_not_say_what_the_total_counts(
         ("deleted", {}, 0, "On trial from ", "On trial since"),
         ("active", {"end_date": "today"}, 2, "On trial from ", "On trial since"),
         ("replaced", {"end_date": "today"}, 0, "On trial from ", "On trial since"),
+        ("late", {"end_date": "today"}, 3, "On trial from ", "On trial since"),
         ("active", {"start_date": "later"}, 0, "On trial from ", "On trial since"),
         ("replaced", {"start_date": "later"}, 0, "This trial has ended.", "On trial"),
     ],
@@ -372,6 +373,7 @@ def test_a_personal_rule_with_no_total_does_not_say_what_the_total_counts(
         "deleted",
         "end date passed",
         "replaced before the end date",
+        "replaced after the end date",
         "not begun",
         "replaced before its start",
     ],
@@ -388,7 +390,15 @@ def test_the_page_of_an_ended_trial_says_when_it_ended_and_offers_no_activation(
     rule = waiting_rule(tool, people[0])
     propose_and_activate(rule, people, REFUSE, mode=OBSERVATION, **dates)
     arrive()
-    if end != "active":
+    if end == "late":
+        RuleVersion.objects.create(
+            rule=str(rule.pk),
+            number=2,
+            effect=ASK,
+            author=people[0],
+            created_at=timezone.now() + 2 * DAY,
+        )
+    elif end != "active":
         propose_and_activate(rule, people, ASK)
     one, *others = RuleVersion.objects.filter(rule=str(rule.pk)).order_by("number")
     if end in ("purged", "deleted"):
@@ -409,7 +419,9 @@ def test_the_page_of_an_ended_trial_says_when_it_ended_and_offers_no_activation(
     if days_later:
         assert "11:59 p.m." in html
     if end == "replaced" and "end_date" in dates:
-        assert time_text(others[0].created_at) in html
+        assert f"to {time_text(others[0].created_at)}" in html
+    if end == "late":
+        assert time_text(others[0].created_at) not in html
 
 
 def test_a_writer_reads_neither_the_decider_nor_the_reason_of_a_call_they_may_not_open(

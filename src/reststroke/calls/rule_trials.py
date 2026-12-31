@@ -310,8 +310,9 @@ def read_trial(
     Returns:
         None, with nothing that tells which, when no version on trial has this
         pk, when its tool was removed or is not known, when the reader neither
-        decides the calls to the tool nor writes its rules, and when the trial
-        has ended with no call that a reader who only decides may open.
+        decides the calls to the tool nor writes its rules, and when a new
+        version or the removal of the rule ended the trial and it has no call
+        that a reader who only decides may open.
     """
     version = RuleVersion.objects.filter(
         pk=version_pk, mode=Rule.Mode.OBSERVATION
