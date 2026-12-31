@@ -186,7 +186,10 @@ def test_a_person_who_chooses_for_another_person_sees_the_same_groups_and_their_
 
 @pytest.mark.parametrize(
     ("language", "title"),
-    [("en", "When do you want a message?"), ("fr", "Quand voulez-vous un message ?")],
+    [
+        ("en", "When do you want a message?"),
+        ("fr", "Quand voulez-vous un message\xa0?"),
+    ],
 )
 def test_the_page_asks_its_question_in_both_languages(settings, language, title):
     settings.LANGUAGE_CODE = language

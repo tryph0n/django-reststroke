@@ -2905,7 +2905,7 @@ msgstr "Ce qui ne change pas"
 
 #, python-format
 msgid "Empty: %(fields)s."
-msgstr "Vides : %(fields)s."
+msgstr "Vides : %(fields)s."
 
 msgid "Activate"
 msgstr "Activer"
@@ -3423,7 +3423,7 @@ msgid "Your decisions today"
 msgstr "Vos décisions d’aujourd’hui"
 
 msgid "When do you want a message?"
-msgstr "Quand voulez-vous un message ?"
+msgstr "Quand voulez-vous un message ?"
 
 msgid "For the calls that you may decide."
 msgstr "Pour les appels que vous avez le droit de décider."
@@ -3449,7 +3449,7 @@ msgid ""
 "reststroke sends none."
 msgstr ""
 "Votre organisation envoie les messages, et seulement ceux qu’elle a mis en "
-"place : reststroke n’en envoie aucun."
+"place : reststroke n’en envoie aucun."
 
 msgid "A choice changes no call, no right and no deadline."
 msgstr "Un choix ne change ni appel, ni droit, ni date limite."
@@ -3576,7 +3576,7 @@ msgid ""
 "Remove a rule, waiting or in force: your next calls to its tool go by its "
 "other rules, or wait for a person."
 msgstr ""
-"Retirez une règle, en attente ou en vigueur : vos prochains appels à son "
+"Retirez une règle, en attente ou en vigueur : vos prochains appels à son "
 "outil suivent ses autres règles, ou attendent une personne."
 
 msgid "Stop the agent"
