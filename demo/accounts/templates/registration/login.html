@@ -4,14 +4,14 @@
 {% block account %}{% include "demo/language_switch.html" %}{% endblock %}
 {% block content %}
 <div class="reststroke-beside">
-<div>
+<header>
 <h1>{% translate "Log in" %}</h1>
+</header>
 <form class="reststroke-choices" method="post" action="{{ request.get_full_path }}">
   {% csrf_token %}
   {% include "demo/form_fields.html" %}
   {% block redirect %}<input type="hidden" name="next" value="{{ next }}">{% endblock %}
   <button type="submit" class="reststroke-button">{% translate "Log in" %}</button>
 </form>
-</div>
 </div>
 {% endblock %}

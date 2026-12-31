@@ -3058,6 +3058,14 @@ html:has(.reststroke-admin .reststroke-reasons) {
   margin-top: 18px;
 }
 
+.reststroke-inbox .reststroke-choices > .reststroke-field {
+  max-width: 24rem;
+}
+
+.reststroke-inbox .reststroke-choices > :is(.reststroke-error, .reststroke-field) + .reststroke-field {
+  margin-top: 14px;
+}
+
 .reststroke-inbox .reststroke-choice {
   border-bottom: 1px solid var(--reststroke-rule);
 }

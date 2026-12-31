@@ -1,8 +1,12 @@
 {% if form.non_field_errors %}<p class="reststroke-error" id="demo-form_error" tabindex="-1" autofocus>{{ form.non_field_errors.0 }}</p>{% endif %}
 {% for field in form %}
+{% if field.widget_type == "checkbox" %}
+<p class="reststroke-field"><label class="reststroke-tick">{{ field }} {{ field.label }}</label></p>
+{% else %}
 <p class="reststroke-field">
   {{ field.label_tag }}
   {% if field.errors %}<span class="reststroke-error" id="{{ field.auto_id }}_error">{{ field.errors.0 }}</span>{% endif %}
   {{ field }}
 </p>
+{% endif %}
 {% endfor %}
