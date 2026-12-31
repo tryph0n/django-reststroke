@@ -36,13 +36,7 @@ from reststroke.rights import (
     can_write_rules,
     covers_proposals,
 )
-from reststroke.rules.evaluation import (
-    OBSERVED_ACCEPT,
-    OBSERVED_ACCEPT_WAITS,
-    OBSERVED_ASK,
-    OBSERVED_FAILED,
-    OBSERVED_REFUSE,
-)
+from reststroke.rules.evaluation import ALL_OBSERVATION_CODES
 from reststroke.rules.from_proposal import ProposalWrite, write_rule_from_proposal
 from reststroke.rules.proposals import Proposal, read_proposals
 from reststroke.utils.characters import show_hidden
@@ -103,7 +97,7 @@ def tool_links(user: AbstractUser, tool: Tool) -> list[ToolLink]:
     links = []
     if (can_decide(user, tool) or can_write_rules(user, tool)) and (
         AuditEntry.objects.filter(
-            call__tool=tool, reason_code__in=OBSERVATION_CODES
+            call__tool=tool, reason_code__in=ALL_OBSERVATION_CODES
         ).exists()
         or Rule.objects.filter(
             tool=tool, in_force__mode=RuleText.Mode.OBSERVATION
@@ -149,15 +143,6 @@ def _ask_versions(
     }
 
 
-OBSERVATION_CODES = (
-    OBSERVED_ACCEPT,
-    OBSERVED_ACCEPT_WAITS,
-    OBSERVED_REFUSE,
-    OBSERVED_ASK,
-    OBSERVED_FAILED,
-)
-
-
 @login_required
 @sign_in_bound
 @require_http_methods(["GET", "HEAD"])
@@ -183,7 +168,9 @@ def tool_observation(request: HttpRequest, tool_id: int) -> HttpResponse:
     ):
         return _not_found(request)
     entries = (
-        AuditEntry.objects.filter(call__tool=tool, reason_code__in=OBSERVATION_CODES)
+        AuditEntry.objects.filter(
+            call__tool=tool, reason_code__in=ALL_OBSERVATION_CODES
+        )
         .select_related("call")
         .order_by("-created_at", "-pk")
     )
