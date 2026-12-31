@@ -5,6 +5,90 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0] - 2026-12-31
+
+0.1.0 is the first release that is not a pre-release. It redoes the pages where people decide the calls, and its database starts from one initial migration. It is still an alpha: the API, the settings and the database schema can change between releases, and this file lists each breaking change.
+
+If you come from 0.1.0a5, read the upgrade steps below before you install: the upgrade removes all the data of reststroke. From 0.1.0a4 or older, read the upgrade steps of 0.1.0a5 too, for the config of the gate and the agent programs. If you install reststroke for the first time, skip them and follow [Install](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html).
+
+### Upgrade from 0.1.0a5
+
+The database of 0.1.0a5 cannot be upgraded in place ([#874](https://github.com/tryph0n/django-reststroke/pull/874)). The upgrade removes all the data of reststroke: calls, decisions, audit entries, agents and their keys, tools, rules and rights. The tables of your own apps stay if you follow step 3, and so do your users, your groups and their permissions.
+
+Do these steps in this order. Try them first on a copy of your database.
+
+1. Let the open calls finish, then stop the agent programs, the gate, the web server and the `expire_calls` job. A call that still waits is lost.
+2. Write down the agents, the rules, the rights and the tools, with the tools that do not have the mark "sends data out", to set them up again. To keep the audit, back up the tables: `pg_dump -t 'reststroke_*' <database>`. 0.1.0 cannot import this backup.
+3. With 0.1.0a5 **still installed**, and the migrations of your project not changed yet, run `python manage.py migrate reststroke zero --plan` and read the list. It also names each migration of your project that depends on reststroke, for example the one that adds a tool, and the later ones that depend on it. If one of them holds tables or data of your own, or has a `RunPython` with no reverse, first change each migration that depends on reststroke directly: take its reststroke operations and its reststroke dependency out of it, and add the tool in a new migration after the upgrade. Then run the plan again: go on only when it names none of the migrations that you want to keep. Without this change, step 4 drops those tables with their rows.
+4. Run `python manage.py migrate reststroke zero`.
+5. Install 0.1.0. In each migration of your project that depends on reststroke, change the dependency to `("reststroke", "0001_first_stable_schema")`; else `migrate` stops with `NodeNotFoundError`. Then run `python manage.py migrate`, with no `--fake` or `--fake-initial`. If you skipped step 4, `migrate` stops with an error and changes nothing: go back to 0.1.0a5 and to the old dependency, and do steps 3 and 4.
+6. Run `python manage.py collectstatic`: the style sheet has a new name, and the package now holds two fonts.
+7. Start Django and the `expire_calls` job. Each tool now has the mark "may send data out" (the new name of "sends data out"), except a tool that your migration adds with `sends_data_out=False`. The admin refuses an "accept" rule on a marked tool. As a superuser, first remove the mark from the tools that did not have it. Then, in the admin, set up the agents with new keys, the tools of each agent, the rights and the rules again.
+8. Install 0.1.0 for the gate too, and start it: its config file needs no change. Then start the agent programs with their new keys. When an agent has listed the tools once, review each tool in the admin.
+
+Also check these points, if they concern you:
+
+- An agent program reads the reason of a refusal: when a person refuses a call, `reason` now holds one of the codes `not_requested`, `wrong_value`, `against_policy` and `other`, not the text that the person wrote. Use the code ([Reason codes](https://django-reststroke.readthedocs.io/en/latest/reference/reason-codes.html), [#865](https://github.com/tryph0n/django-reststroke/pull/865)).
+- A script or a test posts a refusal to the page of a call: send one of these codes in `reason`, or the name of the wrong argument in `wrong`, and the free text in `details`. The codes `other` and `wrong_value` need `details`. A free text in `reason` refuses nothing ([#865](https://github.com/tryph0n/django-reststroke/pull/865)).
+- You replaced a template of reststroke: start again from the new one. Most of them changed, and the old pages of the history and of the decided calls are gone. Your own full copy of `reststroke/base.html` must link `reststroke/pages.css`, as the template of the package does; else the pages have no style, or give a server error with `ManifestStaticFilesStorage` ([#865](https://github.com/tryph0n/django-reststroke/pull/865), [#868](https://github.com/tryph0n/django-reststroke/pull/868), [#869](https://github.com/tryph0n/django-reststroke/pull/869)).
+- You have a receiver of the signal `call_refused`: when a person refuses several calls at once, it runs once for each call, up to 100 times in one request ([#865](https://github.com/tryph0n/django-reststroke/pull/865)).
+- You link the style sheet, or restyle the pages: link `reststroke/pages.css` in place of `reststroke/reststroke.css`, and change the names below. The names of 0.1.0 are on the page [Public API](https://django-reststroke.readthedocs.io/en/latest/reference/public-api.html#templates-and-style-sheet) ([#865](https://github.com/tryph0n/django-reststroke/pull/865), [#867](https://github.com/tryph0n/django-reststroke/pull/867), [#869](https://github.com/tryph0n/django-reststroke/pull/869)).
+  - Renamed classes: `reststroke-field-error` to `reststroke-error`; `reststroke-breadcrumb` to `reststroke-breadcrumbs` in the admin, and to `reststroke-line` with `reststroke-up` in the inbox; `reststroke-outcome` to the title `reststroke-what`.
+  - Renamed properties: `--reststroke-muted` and `--reststroke-label` to `--reststroke-ink-soft`; `--reststroke-page` to `--reststroke-desk`; `--reststroke-dotted` and `--reststroke-field-rule` to `--reststroke-rule`; `--reststroke-link` to `--reststroke-pen`.
+  - Same name, other use: `reststroke-facts` is now the block "Noted by reststroke", and `reststroke-banner-success` looks like `reststroke-banner`.
+  - Removed classes: `reststroke-agent-info`, `reststroke-agent-text`, `reststroke-alert`, `reststroke-arguments`, `reststroke-calls`, `reststroke-compact`, `reststroke-compare`, `reststroke-compare-side`, `reststroke-decision`, `reststroke-decision-layout`, `reststroke-decision-main`, `reststroke-earlier-calls`, `reststroke-earlier-refusals`, `reststroke-message`, `reststroke-panel`, `reststroke-request`, `reststroke-request-label`, `reststroke-sections`, `reststroke-sort`, `reststroke-sort-arrow`, `reststroke-stamp`, `reststroke-stamp-accepted`, `reststroke-stamp-refused`, `reststroke-table-box`, `reststroke-tag`.
+  - Removed properties: `--reststroke-field`, `--reststroke-focus`, `--reststroke-green-bg`, `--reststroke-green-border`, `--reststroke-green-text`, `--reststroke-hatch-dark`, `--reststroke-hatch-light`, `--reststroke-hover`, `--reststroke-link-hover`, `--reststroke-narrow-width`, `--reststroke-ocre-bg`, `--reststroke-ocre-border`, `--reststroke-ocre-text`, `--reststroke-page-width`, `--reststroke-red-bg`, `--reststroke-red-border`, `--reststroke-red-text`, `--reststroke-selection`, `--reststroke-serif`, `--reststroke-text-width`.
+- Your project links to a page of the inbox: the URL names `decided`, `mine`, `team_counts`, `history`, `tool_history`, `tool_observation`, `tool_proposals` and `help` still work and redirect. Only `write_proposed_rule` changed: it takes `tool_id` and `token`, and its old address no longer answers ([#868](https://github.com/tryph0n/django-reststroke/pull/868)).
+- You have your own guide for the people who decide: put its link in the block `help` of `reststroke/base.html`, which is now empty ([#868](https://github.com/tryph0n/django-reststroke/pull/868)).
+- Your Content-Security-Policy is stricter than `default-src 'self'`, for example `'none'`: add `font-src 'self'`, else the pages show the font of the system ([#865](https://github.com/tryph0n/django-reststroke/pull/865)).
+- You want the inbox to stay light on a dark system: add `.reststroke-inbox { --reststroke-color-scheme: light; }` to your style sheet ([#865](https://github.com/tryph0n/django-reststroke/pull/865)).
+- You translate the texts of reststroke yourself: translate the changed ones again ([#864](https://github.com/tryph0n/django-reststroke/pull/864)).
+- You run your tests with `--reuse-db`: add `--create-db` once ([#874](https://github.com/tryph0n/django-reststroke/pull/874)).
+- You have a demo database: its data are made again. Run `docker compose down -v`, start the demo, then run `docker compose exec web python manage.py seed_demo` ([#874](https://github.com/tryph0n/django-reststroke/pull/874)).
+
+### Added
+
+Decide calls:
+
+- An administrator can write one sentence that says what a tool does, and choose its main argument. The list and the page of a call show both first ([#865](https://github.com/tryph0n/django-reststroke/pull/865))
+- The list can keep one kind of work until the last decision. When no call is left, it shows your decisions of the day ([#865](https://github.com/tryph0n/django-reststroke/pull/865))
+- You can refuse up to 100 calls at once with one reason. Each call gets its own decision and audit entry ([#865](https://github.com/tryph0n/django-reststroke/pull/865))
+- The block "Noted by reststroke" on the page of a call gives facts that reststroke read itself, not the agent: for example, a rule on trial would have refused the call, a value holds a hidden character, or no earlier accepted call had this main value ([#867](https://github.com/tryph0n/django-reststroke/pull/867))
+- For a tool that may send data out, a person must copy the value of the main argument to accept a call, unless a call that they may decide was accepted with exactly this value before this call arrived. Nothing is asked until an administrator chooses a main argument, nor for an argument declared `target` or left out by the agent, a list, an object, an empty text, a text of spaces only or a text of several lines ([#867](https://github.com/tryph0n/django-reststroke/pull/867))
+- The requester can open their own call on a page that shows where it stands and decides nothing ([#868](https://github.com/tryph0n/django-reststroke/pull/868))
+
+Rules:
+
+- Each rule on trial has a page with the calls that it matched, and each proposed rule has a page that says where it comes from and what it would do ([#868](https://github.com/tryph0n/django-reststroke/pull/868))
+
+Security and audit:
+
+- reststroke records who changed the main argument of a tool in the admin, and when, also when a new declaration of the tool changes it. `purge_audit` also removes these records, so the line that it prints has one more count, `toolmainargumententry` ([#867](https://github.com/tryph0n/django-reststroke/pull/867))
+
+Operate:
+
+- Two guides show a decision as a short clip, and "Django is down" gives the steps to find the cause of an outage and to check that calls pass again ([#841](https://github.com/tryph0n/django-reststroke/pull/841), [#877](https://github.com/tryph0n/django-reststroke/pull/877))
+
+### Changed
+
+- **Breaking:** The migrations start again from one initial migration, `0001_first_stable_schema`: a database of 0.1.0a5 must be emptied of reststroke first ([#874](https://github.com/tryph0n/django-reststroke/pull/874))
+- **Breaking:** To refuse a call, a person chooses a reason. The agent gets the code of the reason and no longer the text; the requester reads the text ([#865](https://github.com/tryph0n/django-reststroke/pull/865))
+- **Breaking:** The style sheet is now `reststroke/pages.css`. `reststroke/reststroke.css` is gone, with many of its classes and custom properties ([#865](https://github.com/tryph0n/django-reststroke/pull/865), [#869](https://github.com/tryph0n/django-reststroke/pull/869))
+- **Breaking:** One tab, "Follow-up", replaces the tabs "Decided", "History", "Calls in my name" and "Decision counts", and the tab "Calls to decide" is now "To decide". The page "Help" is gone; the guide [Decide calls in the inbox](https://django-reststroke.readthedocs.io/en/latest/how-to/decide-calls-in-the-inbox.html) has its advice ([#868](https://github.com/tryph0n/django-reststroke/pull/868))
+- The page of a call has a new design: what the agent says, what goes out if you accept, then your decision. After the decision, it shows the steps of the call ([#865](https://github.com/tryph0n/django-reststroke/pull/865))
+- After a decision, the inbox opens the next call, not the page of the decided one ([#865](https://github.com/tryph0n/django-reststroke/pull/865))
+- The list of the calls to decide starts with the call that expires first, no longer with the oldest one. You can sort it by action, flags, requester and expiry; the sorts by number, tool, kind of work, agent and arrival are gone ([#865](https://github.com/tryph0n/django-reststroke/pull/865))
+- The inbox follows the dark theme of the system. The admin pages keep the theme chosen in the admin ([#865](https://github.com/tryph0n/django-reststroke/pull/865), [#869](https://github.com/tryph0n/django-reststroke/pull/869))
+- The page that activates a rule shows first what changes, and "Notifications" groups its reasons ([#869](https://github.com/tryph0n/django-reststroke/pull/869))
+- A person who may decide a tool, but not at the level of a refused call, no longer reads the details of that refusal. A person who only decides no longer sees how many calls above their level a rule on trial matched ([#865](https://github.com/tryph0n/django-reststroke/pull/865), [#868](https://github.com/tryph0n/django-reststroke/pull/868))
+- The package holds two fonts, Atkinson Hyperlegible Next and Mono, under the SIL Open Font License 1.1. The license of the package is now `Apache-2.0 AND OFL-1.1` ([#865](https://github.com/tryph0n/django-reststroke/pull/865))
+
+### Fixed
+
+- The inbox, the admin and the docs use one word for one thing, and the words no longer mislead the person who decides: for example "quoted text" in place of "evidence", "may send data out" in place of "sends data out", "on trial" in place of "observation". No code, field, address of an app page or stored value changed its name; some headings and glossary entries of the docs have a new address ([#864](https://github.com/tryph0n/django-reststroke/pull/864))
+
+[0.1.0]: https://github.com/tryph0n/django-reststroke/releases/tag/v0.1.0
+
 ## [0.1.0a5] - 2026-12-29
 
 ### Upgrade from 0.1.0a4
