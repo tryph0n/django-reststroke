@@ -231,17 +231,6 @@ def test_only_the_refusal_by_a_person_says_how_to_have_the_call_made_again(
     assert ("Refused by mistake? Ask the agent" in page) is shown
 
 
-def test_a_requester_who_may_not_decide_gets_no_link_to_the_decision_page(
-    known, decider
-):
-    call = arrive()
-
-    page = named_response(known).content.decode()
-
-    assert f"calls/{call.pk}" not in page
-    assert "<a href" not in page.split("<tbody")[1]
-
-
 def test_the_tab_shows_to_every_person_and_the_view_is_the_current_entry(
     known, settings
 ):

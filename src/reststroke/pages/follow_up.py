@@ -59,6 +59,7 @@ from reststroke.rights import (
     can_decide,
     can_decide_any,
     history_tools,
+    opens_in_inbox,
 )
 from reststroke.statuses import CallStatus
 from reststroke.utils.characters import show_hidden, show_text
@@ -66,19 +67,6 @@ from reststroke.utils.characters import show_hidden, show_text
 FOLLOW_UP = "reststroke_inbox:follow_up"
 FOLLOW_UP_VIEW = "reststroke_inbox:follow_up_view"
 FOLLOW_UP_TOOL = "reststroke_inbox:follow_up_tool"
-
-
-def opens_in_inbox(access: CallAccess | None) -> bool:
-    """Return whether the page of the call opens in the inbox for this right.
-
-    Staff who only view the calls in the admin read the call there, not here, so a
-    row gives them no link. A requester who may not decide the call has no page here
-    yet either.
-
-    Args:
-        access: The right of the reader to the call (``call_access()``).
-    """
-    return access is CallAccess.DECIDES
 
 
 @dataclass(frozen=True)
@@ -91,8 +79,8 @@ class CallSight:
 
     Attributes:
         action: The sentence of the tool (``call_sentence()``).
-        url: The decision page of the call, "" when it does not open in the inbox
-            for the reader.
+        url: The page of the call, "" when it does not open in the inbox for the
+            reader (``opens_in_inbox()``).
         value: The main argument of the call; None when the reader may not open the
             call, or when it has none.
         emptied: Whether to say "Content emptied" in place of the value.

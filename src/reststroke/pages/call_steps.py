@@ -8,6 +8,7 @@ what the reader can do.
 """
 
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from django.contrib.auth.models import AbstractUser
 from django.utils.text import get_text_list
@@ -20,6 +21,7 @@ from reststroke.models import Call, Decision
 from reststroke.pages.decision_view import (
     ApprovalState,
     closing_decision,
+    decided_by_text,
     decider_names,
     time_text,
 )
@@ -97,8 +99,25 @@ class CallSteps:
     result: Step
 
 
+class _Reader(NamedTuple):
+    """Who reads the steps.
+
+    Attributes:
+        user: The person.
+        decides_nothing: Whether the page is the one of a requester who may not decide
+            the call.
+    """
+
+    user: AbstractUser
+    decides_nothing: bool
+
+
 def call_steps(
-    call: Call, reader: AbstractUser, approvals: ApprovalState | None = None
+    call: Call,
+    user: AbstractUser,
+    approvals: ApprovalState | None = None,
+    *,
+    decides_nothing: bool = False,
 ) -> CallSteps:
     """Return where a call is, and what each of its last steps says.
 
@@ -112,10 +131,14 @@ def call_steps(
     Args:
         call: The call, with its requester readable, and its ``decisions`` and
             ``audit_entries`` readable in memory (prefetch them to add no query).
-        reader: The person who reads the page, whose own name is followed by
+        user: The person who reads the page, whose own name is followed by
             "(you)".
         approvals: What ``approval_state()`` gives for a call that waits.
+        decides_nothing: True for the page of a requester who may not decide the call:
+            the steps then say "a rule", with neither its number nor its version, and
+            no advice on the next decision.
     """
+    reader = _Reader(user, decides_nothing)
     closing = closing_decision(call)
     if call.status == CallStatus.PENDING:
         return _waiting(call, approvals)
@@ -276,9 +299,7 @@ def _agent_got(refusal: Decision, emptied: bool) -> str:
     return "" if emptied else gettext("The agent could read this text.")
 
 
-def _refused_by_decision(
-    call: Call, closing: Decision, reader: AbstractUser
-) -> CallSteps:
+def _refused_by_decision(call: Call, closing: Decision, reader: _Reader) -> CallSteps:
     emptied = call.content_emptied_at is not None
     by_person = closing.decided_by_id is not None
     return _steps(
@@ -291,14 +312,14 @@ def _refused_by_decision(
             lines=_decided_by(call, closing, reader),
             reason=person_reason(closing, emptied) if by_person else "",
             agent_got=_agent_got(closing, emptied) if by_person else "",
-            advice=call_again_advice(call, closing, reader),
+            advice=call_again_advice(call, closing, reader.user),
         ),
         _nothing_went_out(),
         _no_result(NEVER),
     )
 
 
-def _refused_by_reststroke(call: Call, reader: AbstractUser) -> CallSteps:
+def _refused_by_reststroke(call: Call, reader: _Reader) -> CallSteps:
     entry = refusal_entry(call)
     if entry is not None and entry.old_status == CallStatus.ACCEPTED:
         lines = (
@@ -331,7 +352,7 @@ def _refused_by_reststroke(call: Call, reader: AbstractUser) -> CallSteps:
     )
 
 
-def _accepted(call: Call, closing: Decision | None, reader: AbstractUser) -> CallSteps:
+def _accepted(call: Call, closing: Decision | None, reader: _Reader) -> CallSteps:
     if call.deadline_passed():
         late = gettext("The deadline passed before it went out.")
         return _never_went_out(call, closing, reader, (late,))
@@ -359,7 +380,7 @@ def _accepted(call: Call, closing: Decision | None, reader: AbstractUser) -> Cal
 def _never_went_out(
     call: Call,
     acceptance: Decision | None,
-    reader: AbstractUser,
+    reader: _Reader,
     lines: tuple[str, ...],
 ) -> CallSteps:
     """Return the state of a call that was accepted and stopped before the tool."""
@@ -378,7 +399,7 @@ def _never_went_out(
     )
 
 
-def _gone(call: Call, closing: Decision | None, reader: AbstractUser) -> CallSteps:
+def _gone(call: Call, closing: Decision | None, reader: _Reader) -> CallSteps:
     """Return the state of a call that went to its tool.
 
     The two times come from the audit, which is the only place that holds them.
@@ -431,6 +452,10 @@ def _gone(call: Call, closing: Decision | None, reader: AbstractUser) -> CallSte
             lines=(
                 gettext("The tool may have acted."),
                 gettext(
+                    "Check in the tool before you ask the agent for this call again."
+                )
+                if reader.decides_nothing
+                else gettext(
                     "Check in the tool before you accept a call that repeats this one."
                 ),
             ),
@@ -452,7 +477,7 @@ def _gone(call: Call, closing: Decision | None, reader: AbstractUser) -> CallSte
 def _acceptance(
     call: Call,
     decision: Decision | None,
-    reader: AbstractUser,
+    reader: _Reader,
     mark: str,
     *,
     pin: str = "",
@@ -470,15 +495,18 @@ def _acceptance(
 
 
 def _decided_by(
-    call: Call, decision: Decision | None, reader: AbstractUser
+    call: Call, decision: Decision | None, reader: _Reader
 ) -> tuple[str, ...]:
     """Return who made the decision and when: each person who accepted, or the rule."""
     if decision is None:
         return ()
     date = time_text(decision.decided_at)
     if decision.decided_by_id is not None:
-        names = get_text_list(decider_names(call, decision, reader), gettext("and"))
-        return (gettext("by %(who)s, %(date)s") % {"who": names, "date": date},)
+        who = get_text_list(decider_names(call, decision, reader.user), gettext("and"))
+        return (gettext("by %(who)s, %(date)s") % {"who": who, "date": date},)
+    if reader.decides_nothing:
+        who = decided_by_text(decision, reader.user, names_rule=False)
+        return (gettext("by %(who)s, %(date)s") % {"who": who, "date": date},)
     if decision.rule_version is None:
         text = gettext("by rule %(rule)s, %(date)s")
     else:

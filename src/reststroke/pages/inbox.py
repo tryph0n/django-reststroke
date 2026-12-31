@@ -69,7 +69,13 @@ from reststroke.pages.decision_view import (
 from reststroke.pages.notification_choice import NotificationChoiceForm
 from reststroke.pages.reason_form import ReasonForm, reason_form
 from reststroke.pages.reasons import page_reason
-from reststroke.pages.refresh import refresh_answer, state_url
+from reststroke.pages.refresh import (
+    asks_for_requester,
+    refresh_answer,
+    requester_answer,
+    state_url,
+)
+from reststroke.pages.requester_page import requester_context
 from reststroke.pages.sign_in_bound import (
     refused_for_sign_in,
     sign_in_bound,
@@ -79,10 +85,13 @@ from reststroke.rights import (
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
+    CallAccess,
+    call_access,
     can_decide_any,
     decision_refusal,
     decision_refusals,
     may_stop_agent,
+    opens_in_inbox,
     persons_with_choices_for,
 )
 from reststroke.rules.personal import (
@@ -107,7 +116,7 @@ def tool_name(tool: Tool) -> str:
 def _not_found(request: HttpRequest) -> HttpResponse:
     """Return the response for a call that does not exist.
 
-    A call that the person may not decide gets this response too, so that the
+    A call that the person may not open gets this response too, so that the
     page does not reveal that the call exists. The view returns it, and never
     raises ``Http404``: with ``ATOMIC_REQUESTS``, an exception rolls back the
     audit entry that ``decide()`` wrote for the refused attempt.
@@ -120,7 +129,13 @@ def _not_found(request: HttpRequest) -> HttpResponse:
 def decision_page(
     request: HttpRequest, call_id: int, outcome: str | None = None
 ) -> HttpResponse:
-    """Show the decision view of a call, and decide it on a POST.
+    """Show the page of a call, and decide the call on a POST.
+
+    Each call has one address, so that a link works for whoever gets it. A person who
+    may decide the call gets the page to decide. Its requester, when they may not decide
+    it, gets a page that decides nothing (``requester_page``), whatever the level of the
+    call, and the not-found response on the accept and refuse URLs. Any other person
+    gets the not-found response.
 
     The outcome comes from the URL, never from the form, and only the accept
     and refuse URLs take a POST. A decision concerns the call of the URL only. After
@@ -157,13 +172,15 @@ def decision_page(
     page_url = inbox_url("decision", call, kind=asked_kind(request.GET))
     if posting:
         return _decide(request, call, outcome, page_url)
-    if decision_refusal(request.user, call) is not None:
+    access = call_access(request.user, [call])[call.pk]
+    decides = access is CallAccess.DECIDES
+    if not opens_in_inbox(access) or (outcome is not None and not decides):
         return _not_found(request)
     if request.method == "POST":
         return HttpResponseNotAllowed(["GET", "HEAD"])
     if outcome is not None:
         return HttpResponseRedirect(page_url)
-    return _show(request, call)
+    return _show(request, call) if decides else _show_to_requester(request, call)
 
 
 @never_cache
@@ -171,20 +188,25 @@ def decision_page(
 @sign_in_bound
 @require_http_methods(["GET", "HEAD"])
 def decision_state(request: HttpRequest, call_id: int) -> HttpResponse:
-    """Return the state of a call as JSON, for its open decision page.
+    """Return the state of a call as JSON, for its open page.
 
     It changes nothing. A call that does not exist and a call that the person may
-    not decide both get the not-found response, as on the page.
+    not open both get the not-found response, as on the page. Only a person who may
+    decide the call gets the answer of the page to decide. The page of a requester who
+    got the right to decide since it loaded keeps the answer that fits it.
 
     Args:
         request: The request of a logged-in person, with what the page showed
-            (``reststroke.pages.refresh.state_url()``).
+            (``reststroke.pages.refresh``).
         call_id: The pk of the call.
     """
     call = Call.objects.select_related("tool", "agent").filter(pk=call_id).first()
-    if call is None or decision_refusal(request.user, call) is not None:
+    access = call_access(request.user, [call])[call.pk] if call else None
+    if call is None or not opens_in_inbox(access):
         return _not_found(request)
-    return refresh_answer(request, call)
+    if access is CallAccess.DECIDES and not asks_for_requester(request):
+        return refresh_answer(request, call)
+    return requester_answer(request, call)
 
 
 @login_required
@@ -434,6 +456,18 @@ def _show(
             "tabs": inbox_tabs(
                 request.user, "reststroke_inbox:decision", len(decidable)
             ),
+        },
+    )
+
+
+def _show_to_requester(request: HttpRequest, call: Call) -> HttpResponse:
+    to_decide = len(decidable_calls(request.user))
+    return render(
+        request,
+        "reststroke/inbox/requested.html",
+        {
+            **requester_context(call, request.user),
+            "tabs": inbox_tabs(request.user, "reststroke_inbox:decision", to_decide),
         },
     )
 

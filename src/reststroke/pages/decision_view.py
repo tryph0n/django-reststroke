@@ -718,7 +718,9 @@ def rule_text(rule: str, version: int | None) -> str:
     }
 
 
-def decided_by_text(decision: Decision, user: AbstractUser | None) -> str:
+def decided_by_text(
+    decision: Decision, user: AbstractUser | None, *, names_rule: bool = True
+) -> str:
     """Return who made the decision: the user name, or the rule with its version.
 
     A rule shows as "rule N, version V" with the version stored on the
@@ -728,8 +730,12 @@ def decided_by_text(decision: Decision, user: AbstractUser | None) -> str:
         decision: The decision, with ``decided_by`` readable.
         user: The reader, whose own name is followed by "(you)"; None for the
             plain user name.
+        names_rule: False for a requester who may not decide the call: they read
+            "a rule", because the rule tells which calls pass.
     """
     if decision.decided_by_id is None:
+        if not names_rule:
+            return gettext("a rule")
         return rule_text(decision.rule, decision.rule_version)
     name = show_hidden(decision.decided_by.get_username())
     if user is not None and decision.decided_by_id == user.pk:

@@ -42,4 +42,5 @@ has its own. The rest comes from reststroke.pages.call_page.
   <section class="reststroke-you" aria-label="{% if pending %}{% translate "Your decision" %}{% else %}{% translate "Decision and result" %}{% endif %}">
     {% include "reststroke/call/you.html" %}
   </section>
+  {% if own_call %}{% include "reststroke/call/not_asked.html" with agent=call.agent.name|visible contact=decision_view.agent_contact pending=pending only %}{% endif %}
 </article>

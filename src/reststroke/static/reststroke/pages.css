@@ -773,6 +773,7 @@
 .reststroke-inbox .reststroke-not-mine p,
 .reststroke-admin .reststroke-not-mine p {
   max-width: 80ch;
+  overflow-wrap: anywhere;
 }
 
 /* One sign for each step, always with its word. */

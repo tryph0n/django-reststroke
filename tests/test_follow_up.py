@@ -122,7 +122,7 @@ def test_a_view_that_the_person_may_not_see_gives_not_found(tool, known, slug):
     ("access", "url", "shows_value", "may_open"),
     [
         (CallAccess.DECIDES, True, True, True),
-        (CallAccess.REQUESTER, False, True, True),
+        (CallAccess.REQUESTER, True, True, True),
         (CallAccess.STAFF, False, True, True),
         (None, False, False, False),
     ],

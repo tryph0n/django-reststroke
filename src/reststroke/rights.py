@@ -138,9 +138,9 @@ def call_visibility(user: AbstractUser) -> Callable[[Call], bool]:
     permission ``reststroke.view_call`` or ``reststroke.change_call``
     (``may_view_calls()``: the admin shows them every call). The answer goes by
     tool, not by sensitivity level: a user whose right does not cover the level
-    of an earlier call sees its time, its status, who decided it and the reason,
-    but not its arguments nor the details of a refusal by a person, because its
-    decision page does not open for them (``call_access()``).
+    of an earlier call of another person sees its time, its status, who decided it
+    and the reason, but not its arguments nor the details of a refusal by a person,
+    because the call does not open for them (``call_access()``).
 
     The tools that the user may decide are read once, with one query, and the
     staff test once, so that the returned test makes no query for a call.
@@ -602,7 +602,8 @@ class CallAccess(Enum):
 
     Attributes:
         DECIDES: The decision page of the call opens for the person.
-        REQUESTER: The person made the call, and may not decide it.
+        REQUESTER: The person made the call, and may not decide it: a page that
+            decides nothing opens for them, whatever the level of the call.
         STAFF: The person is staff who may view the calls in the admin, and has
             neither right above.
     """
@@ -618,7 +619,9 @@ def call_access(
     """Return, for each call, the right by which the user may open it, or None.
 
     The one answer to "may this person open this call". A person who may open a
-    call reads all of it, with the details that a person wrote with a refusal.
+    call reads what it sends and the details that a person wrote with a refusal. A
+    requester who may not decide it reads no more than the page that is made for them
+    (``reststroke.pages.requester_page``).
     ``call_visibility()`` answers another question: it goes by tool, and shows
     that a call exists to a person who may not open it.
 
@@ -650,6 +653,19 @@ def call_access(
         return CallAccess.REQUESTER if call.requester_id == user.pk else other
 
     return {call.pk: access(call) for call in calls}
+
+
+def opens_in_inbox(access: CallAccess | None) -> bool:
+    """Return whether the page of a call opens in the inbox for this right.
+
+    A person who may decide the call and its requester each get their page at the one
+    address of the call. Staff who only view the calls in the admin read the call
+    there, not in the inbox, so a list gives them no link.
+
+    Args:
+        access: The right of the reader to the call (``call_access()``).
+    """
+    return access in (CallAccess.DECIDES, CallAccess.REQUESTER)
 
 
 def may_stop_agent(user: AbstractUser, call: Call) -> bool:

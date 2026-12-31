@@ -1217,6 +1217,9 @@ msgstr "Accepté, résultat inconnu"
 msgid "The tool may have acted."
 msgstr "L’outil a peut-être agi."
 
+msgid "Check in the tool before you ask the agent for this call again."
+msgstr "Vérifiez dans l’outil avant de redemander cet appel à l’agent."
+
 msgid "Check in the tool before you accept a call that repeats this one."
 msgstr "Vérifiez dans l’outil avant d’accepter un appel qui répète celui-ci."
 
@@ -1434,6 +1437,9 @@ msgstr "règle %(rule)s"
 msgid "rule %(rule)s, version %(version)s"
 msgstr "règle %(rule)s, version %(version)s"
 
+msgid "a rule"
+msgstr "une règle"
+
 #, python-format
 msgid "%(name)s (you)"
 msgstr "%(name)s (vous)"
@@ -1463,9 +1469,6 @@ msgstr "Accepté par : %(names)s"
 
 msgid "Waiting"
 msgstr "En attente"
-
-msgid "a rule"
-msgstr "une règle"
 
 msgid "Decided by me"
 msgstr "Décidés par moi"
@@ -1907,6 +1910,24 @@ msgstr "Le demandeur ne peut pas voir le dossier visé"
 msgid "Not allowed, see the audit"
 msgstr "Non permis, voir l’audit"
 
+msgid "You may not decide this call any more. Load the page again."
+msgstr "Vous ne pouvez plus décider de cet appel. Rechargez la page."
+
+msgid "The content of this call changed while you were reading. Read it again."
+msgstr "Le contenu de cet appel a changé pendant votre lecture. Relisez-le."
+
+msgid "Content changed"
+msgstr "Contenu changé"
+
+msgid "Content changed."
+msgstr "Contenu changé."
+
+msgid "The deadline passed: the call will not go out."
+msgstr "La date limite est passée : l’appel ne partira pas."
+
+msgid "Deadline passed."
+msgstr "Date limite passée."
+
 msgid ""
 "The content of this call changed while you were reading. Read it again "
 "before you decide: your text is kept."
@@ -1921,29 +1942,12 @@ msgstr ""
 "Le contenu de cet appel a changé pendant votre lecture. Relisez-le avant de "
 "décider."
 
-msgid "Content changed"
-msgstr "Contenu changé"
-
-msgid "Content changed."
-msgstr "Contenu changé."
-
 msgid ""
 "The deadline passed: the call will not go out. You can still refuse it with "
 "a reason."
 msgstr ""
 "La date limite est passée : l’appel ne partira pas. Vous pouvez encore le "
 "refuser avec un motif."
-
-#, python-format
-msgid "Deadline passed at %(time)s"
-msgstr "Date limite passée à %(time)s"
-
-#, python-format
-msgid "Deadline passed on %(date)s"
-msgstr "Date limite passée le %(date)s"
-
-msgid "Deadline passed."
-msgstr "Date limite passée."
 
 #, python-format
 msgid "While you were reading, %(who)s gave their approval. %(n)s missing."
@@ -1980,6 +1984,14 @@ msgstr "Pendant votre lecture, %(who)s a accepté cet appel."
 #, python-format
 msgid "While you were reading, reststroke refused this call: %(reason)s."
 msgstr "Pendant votre lecture, reststroke a refusé cet appel : %(reason)s."
+
+#, python-format
+msgid "Deadline passed at %(time)s"
+msgstr "Date limite passée à %(time)s"
+
+#, python-format
+msgid "Deadline passed on %(date)s"
+msgstr "Date limite passée le %(date)s"
 
 #, python-format
 msgid "Refused at %(time)s"
@@ -2439,6 +2451,21 @@ msgstr ""
 msgid "reststroke did not keep the arguments."
 msgstr "reststroke n’a pas gardé les arguments."
 
+msgid "You did not ask for this?"
+msgstr "Vous n’avez pas demandé cela ?"
+
+#, python-format
+msgid "Tell the group %(group)s, contact of the agent %(agent)s."
+msgstr "Prévenez le groupe %(group)s, contact de l’agent %(agent)s."
+
+#, python-format
+msgid "Tell an administrator: the agent %(agent)s has no contact."
+msgstr "Prévenez un administrateur : l’agent %(agent)s n’a pas de contact."
+
+msgid "As long as the call waits, a person who decides it can still refuse it."
+msgstr ""
+"Tant que l’appel attend, une personne qui le décide peut encore le refuser."
+
 msgid "No argument."
 msgstr "Aucun argument."
 
@@ -2851,6 +2878,16 @@ msgstr[2] "Refuser ces %(n)s appels ?"
 #, python-format
 msgid "Call %(n)s, arrived %(date)s"
 msgstr "Appel %(n)s, arrivé le %(date)s"
+
+msgid "step 3 of 5: a person decides"
+msgstr "étape 3 sur 5 : une personne décide"
+
+#, python-format
+msgid "Agent %(agent)s · arrived on %(time)s"
+msgstr "Agent %(agent)s · arrivé le %(time)s"
+
+msgid "A person decides"
+msgstr "Une personne décide"
 
 msgid ""
 "The rules that you made with the box \"Do not ask me again\". A rule decides "

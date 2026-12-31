@@ -171,17 +171,9 @@ def person_without_right(known, tool, decider):
         (requester_of_a_reserved_call, OWN_CALL_RESERVED, False),
     ],
 )
-@pytest.mark.parametrize(
-    ("name", "method"),
-    [
-        ("decision", "get"),
-        ("state", "get"),
-        ("accept", "post"),
-        ("refuse", "post"),
-    ],
-)
+@pytest.mark.parametrize("name", ["accept", "refuse"])
 def test_a_person_who_may_not_decide_gets_the_response_of_a_missing_call(
-    known, tool, decider, who, code, above, name, method
+    known, tool, decider, who, code, above, name
 ):
     call = arrive()
     if not above:
@@ -190,15 +182,13 @@ def test_a_person_who_may_not_decide_gets_the_response_of_a_missing_call(
     data = {"fingerprint": call.compute_fingerprint(), "reason": "not_requested"}
     missing = Call(pk=call.pk + 1000)
 
-    response = getattr(client, method)(url(name, call), data)
-    expected = getattr(client, method)(url(name, missing), data)
+    response = client.post(url(name, call), data)
+    expected = client.post(url(name, missing), data)
 
     assert response.status_code == expected.status_code == 404
     assert response.content == expected.content
-    entries = 1 if method == "post" else 0
-    assert_untouched(call, entries=entries)
-    if entries:
-        assert last_entry(call).reason_code == code
+    assert_untouched(call, entries=1)
+    assert last_entry(call).reason_code == code
 
 
 def test_a_decision_after_another_person_decided_changes_nothing(call, decider, tool):
