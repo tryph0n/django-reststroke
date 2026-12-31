@@ -44,6 +44,7 @@ from reststroke.pages.call_page import call_context
 from reststroke.pages.decision_messages import (
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
+    add_message_once,
     already_done,
     click_message,
     done_text,
@@ -740,12 +741,12 @@ class CallAdmin(_ReadOnlyAdmin):
         personal_rule: Rule | None,
     ) -> None:
         """Add the messages of a decision that is recorded."""
-        self.message_user(
-            request, done_text(call, request.user, outcome), messages.SUCCESS
+        add_message_once(
+            request, messages.SUCCESS, done_text(call, request.user, outcome)
         )
         if personal_rule is not None:
-            self.message_user(
-                request, personal_rule_message(personal_rule), messages.INFO
+            add_message_once(
+                request, messages.INFO, personal_rule_message(personal_rule)
             )
 
     def decide_view(

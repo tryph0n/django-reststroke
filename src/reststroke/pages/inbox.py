@@ -55,6 +55,7 @@ from reststroke.pages.chosen_kind import (
 from reststroke.pages.decided_today import decided_today
 from reststroke.pages.decision_messages import (
     NO_FINGERPRINT_MESSAGE,
+    add_message_once,
     already_done,
     click_message,
     fingerprint_was_missing,
@@ -313,9 +314,11 @@ def _open_next(
     """Leave a call that the person decided: say so on the page that comes next."""
     decidable = decidable_calls(request.user)
     kind = chosen_kind(request.GET, decidable)
-    messages.success(request, done_message(call, request.user, outcome, kind))
+    add_message_once(
+        request, messages.SUCCESS, done_message(call, request.user, outcome, kind)
+    )
     if personal_rule is not None:
-        messages.info(request, personal_rule_message(personal_rule))
+        add_message_once(request, messages.INFO, personal_rule_message(personal_rule))
     following = call_after(call, of_kind(decidable, kind))
     if following is None:
         return HttpResponseRedirect(inbox_url("list", kind=kind))
