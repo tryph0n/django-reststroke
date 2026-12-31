@@ -20,9 +20,11 @@ this cut looks further, at the newest calls since the activation.
 
 What a person who only decides gets must not depend on whether a hidden call met
 the condition of the rule: not a number, a place in the table, a number of pages,
-nor whether the page exists. The purge of the audit makes one exception, the total:
-it keeps an old version only when a record cites it, and the end of the trial
-before it is known only while that version is there.
+nor whether the page exists. The purge of the audit makes one exception, whether
+the end of the trial is known, and with it the total, the sentence on the period
+and, without numbers, the calls that the table looks at: it keeps an old version
+only when a record cites it, and the end of the trial before it is known only
+while that version is there.
 
 The audit cites a rule by a text and a number with no index, so each read goes
 over the calls of the tool once or twice. It gives facts, and no text for a page.
@@ -37,6 +39,7 @@ from operator import itemgetter
 from django.contrib.auth.models import AbstractUser
 from django.core.paginator import Page, Paginator
 from django.db.models import Count, Q, QuerySet
+from django.utils import timezone
 
 from reststroke.calls.decisions import closed_by_person, decisions_with_persons
 from reststroke.models import (
@@ -63,7 +66,7 @@ from reststroke.rules.evaluation import (
     OBSERVED_FAILED,
     OBSERVED_REFUSE,
 )
-from reststroke.utils.days import midnight_of
+from reststroke.utils.days import day_of, has_ended, midnight_of
 
 # What a person does when they decide the opposite of the rule. A rule that asks a
 # person, and a rule that could not compare its argument, have no opposite.
@@ -190,10 +193,12 @@ class TrialPage:
             who does not write the rules.
         started_at: When the trial began: the later of the activation and the
             start date of the rule.
-        ended: Whether the trial is over: the version was replaced or its rule
-            deleted.
-        ended_at: When it ended, None while it runs and when the end is not known
-            (the purge of the audit removed it).
+        ended: Whether the trial is over: the version was replaced, its rule
+            deleted, or its end date passed.
+        ended_at: The earlier of the end that the audit knows (the next version or
+            the removal) and ``end_limit()``, None when neither is known: the
+            purge of the audit removed the end, or the rule has no end date and
+            still runs.
         tool: The tool of the rule.
         only_open_calls: Whether the numbers and the table hold only the calls
             that the reader may open. When ``counts`` is None too, the table
@@ -349,12 +354,18 @@ def read_trial(
         personal=_is_personal(rule or removal),
         counts=counts,
         started_at=_started_at(version),
-        ended=not runs,
-        ended_at=ended_at if end_known and not runs else None,
+        ended=not runs or has_ended(version.end_date, day_of(timezone.now())),
+        ended_at=_ended_at(version, ended_at) if end_known else None,
         tool=tool,
         only_open_calls=not writes,
         page=_page_of(reader, _opposite_first(matches, found), page, per_page),
     )
+
+
+def _ended_at(version: RuleVersion, ended_at: datetime | None) -> datetime | None:
+    """Return the earlier of the end that the audit knows and the end date."""
+    moments = [moment for moment in (ended_at, end_limit(version)) if moment]
+    return min(moments, default=None)
 
 
 def _started_at(version: RuleVersion) -> datetime:
@@ -454,10 +465,20 @@ def _window(version: RuleVersion, ended_at: datetime | None) -> Q:
         window &= Q(created_at__lt=ended_at)
     if version.start_date is not None:
         window &= Q(created_at__gte=midnight_of(version.start_date))
-    if version.end_date is not None:
-        after = version.end_date + timedelta(days=1)
-        window &= Q(created_at__lt=midnight_of(after))
+    limit = end_limit(version)
+    if limit is not None:
+        window &= Q(created_at__lt=limit)
     return window
+
+
+def end_limit(version: RuleVersion) -> datetime | None:
+    """Return the first moment after the end date of the version, None with no end date.
+
+    The end date is the last day of the trial, so a call counts before this moment.
+    """
+    if version.end_date is None:
+        return None
+    return midnight_of(version.end_date + timedelta(days=1))
 
 
 def _cited_with(version: RuleVersion) -> Q:

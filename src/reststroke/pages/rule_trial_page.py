@@ -7,6 +7,7 @@ no text of it, because addresses go to the logs of the web server.
 """
 
 from dataclasses import dataclass, replace
+from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import AbstractUser
@@ -14,6 +15,7 @@ from django.core.paginator import Page
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 
@@ -21,6 +23,7 @@ from reststroke.calls.rule_trials import (
     NEWEST_READ,
     TrialCall,
     TrialPage,
+    end_limit,
     read_trial,
 )
 from reststroke.pages.decision_view import time_text
@@ -100,15 +103,24 @@ def _notes(trial: TrialPage) -> list[str]:
 
 
 def _period(trial: TrialPage) -> str:
-    """Return the sentence on when the rule was on trial, true for a trial that ended."""
-    since = time_text(trial.started_at)
+    """Return the sentence on when the rule was on trial, true also when it ended.
+
+    The end that comes from the end date of the rule is the start of the day after,
+    so the sentence gives the last moment before it.
+    """
+    start = time_text(trial.started_at)
     if not trial.ended:
-        return gettext("On trial since %(start)s.") % {"start": since}
-    if trial.ended_at is None:
+        if trial.started_at > timezone.now():
+            return gettext("On trial from %(start)s") % {"start": start}
+        return gettext("On trial since %(start)s") % {"start": start}
+    if trial.ended_at is None or trial.ended_at <= trial.started_at:
         return gettext("This trial has ended.")
-    return gettext("On trial from %(start)s to %(end)s.") % {
-        "start": since,
-        "end": time_text(trial.ended_at),
+    end = trial.ended_at
+    if end == end_limit(trial.version):
+        end -= timedelta(microseconds=1)
+    return gettext("On trial from %(start)s to %(end)s") % {
+        "start": start,
+        "end": time_text(end),
     }
 
 

@@ -212,11 +212,11 @@ The agent stops at once. All its open calls are refused for good, also the calls
 
 ## The page of a rule on trial
 
-A {term}`rule on trial <rule on trial>` decides no call: reststroke notes what it would have answered. Open its page from the page of its tool in "Follow-up", "By tool". It shows since when the rule is on trial, the rule as one sentence, the counts in sentences, and a table with the number of each call, its arrival, what the rule alone would have done and what happened. The calls that a person decided the other way come first.
+A {term}`rule on trial <rule on trial>` decides no call: reststroke notes what it would have answered. Open its page from the page of its tool in "Follow-up", "By tool". It shows when the rule is on trial, the rule as one sentence, the counts in sentences, and a table with the number of each call, its arrival, what the rule alone would have done and what happened. The calls that a person decided the other way come first.
 
-- A person who only decides the tool reads the calls that they may open, with the same rights as on the page of the tool. A person who writes the rules sees each call of the rule, and for a call that they may not open, no name, no reason and no link.
+- A person who only decides the tool reads the calls that they may open, with the same rights as on the page of the tool. A person who writes the rules sees each call of the rule. A call that they may not open has no link, and shows who decided and the reason only if they also decide the tool.
 - When reststroke cannot check fast enough which calls you may open, the page and the line of the rule on the page of the tool give no number, and the page says that it looked only at the newest 5,000 calls to the tool during the trial, not 5,000 matches.
-- A trial that ended shows "On trial from ... to ..." and no longer says that a person can make the rule active.
+- A trial that ended, by a new version, the removal of the rule or its end date, shows "On trial from ... to ..." (the end date counts as the last day) and no longer says that a person can make the rule active. When the end is not known, the page says "This trial has ended.". A trial that has not begun shows "On trial from ...", with the start date of the rule.
 - The total of a personal rule counts the calls of every person to the tool. The page does not name the person.
 - The page still answers after the rule is deleted. A person with neither right gets the page "not found". The old address "history/.../observation/" leads to the page of the tool.
 

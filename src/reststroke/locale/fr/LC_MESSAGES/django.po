@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-31 08:15+0000\n"
+"POT-Creation-Date: 2026-12-31 08:22+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2236,15 +2236,19 @@ msgstr ""
 "seulement ceux que la règle couvre."
 
 #, python-format
-msgid "On trial since %(start)s."
-msgstr "À l’essai depuis le %(start)s."
+msgid "On trial from %(start)s"
+msgstr "À l’essai à partir du %(start)s"
+
+#, python-format
+msgid "On trial since %(start)s"
+msgstr "À l’essai depuis le %(start)s"
 
 msgid "This trial has ended."
 msgstr "Cet essai est terminé."
 
 #, python-format
-msgid "On trial from %(start)s to %(end)s."
-msgstr "À l’essai du %(start)s au %(end)s."
+msgid "On trial from %(start)s to %(end)s"
+msgstr "À l’essai du %(start)s au %(end)s"
 
 msgid "Not decided yet"
 msgstr "Pas encore décidé"

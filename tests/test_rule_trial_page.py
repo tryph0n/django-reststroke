@@ -1,10 +1,12 @@
 """The page of a rule on trial, its sentences, and its lines on the page of a tool."""
 
+from datetime import timedelta
+
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
 from inbox_calls import accepted_by
 from inbox_helpers import arrive
 from requesters import make_known
@@ -16,6 +18,7 @@ from reststroke.calls.decisions import decide
 from reststroke.calls.rule_trials import TrialCounts
 from reststroke.models import Decision, Rule, RuleVersion
 from reststroke.models.base import _allow_purge
+from reststroke.pages.decision_view import time_text
 from reststroke.pages.rule_trial_text import (
     alone_text,
     count_sentences,
@@ -23,6 +26,7 @@ from reststroke.pages.rule_trial_text import (
 )
 from reststroke.rules.evaluation import OBSERVED_ACCEPT_WAITS
 from reststroke.rules.personal import make_personal_rule
+from reststroke.utils.days import day_of
 
 pytestmark = pytest.mark.django_db
 
@@ -30,6 +34,7 @@ ACCEPT = Rule.Effect.ACCEPT
 REFUSE = Rule.Effect.REFUSE
 ASK = Rule.Effect.ASK
 OBSERVATION = Rule.Mode.OBSERVATION
+DAY = timedelta(days=1)
 
 
 @pytest.fixture(autouse=True)
@@ -151,6 +156,16 @@ def test_a_personal_rule_never_says_for_all_calls_and_an_unknown_one_gives_no_sc
             counts(total=7, matched=3),
             ["It would have refused 3 of 7 calls."],
             id="refuse, none decided",
+        ),
+        pytest.param(
+            REFUSE,
+            {},
+            counts(total=190000, matched=1500, decided=1200, opposite=1000),
+            [
+                "It would have refused 1,500 of 190,000 calls.",
+                "A person accepted 1,000 of the 1,200 that a person already decided.",
+            ],
+            id="refuse, numbers of a thousand and more",
         ),
         pytest.param(
             REFUSE,
@@ -339,35 +354,62 @@ def test_a_personal_rule_with_no_total_does_not_say_what_the_total_counts(
 
 
 @pytest.mark.parametrize(
-    ("end", "says", "does_not_say"),
+    ("end", "dates", "days_later", "says", "does_not_say"),
     [
-        ("active", "On trial since ", "On trial from"),
-        ("replaced", "On trial from ", "On trial since"),
-        ("purged", "This trial has ended.", "On trial from"),
-        ("deleted", "On trial from ", "On trial since"),
+        ("active", {}, 0, "On trial since ", "On trial from"),
+        ("replaced", {}, 0, "On trial from ", "On trial since"),
+        ("purged", {}, 0, "This trial has ended.", "On trial from"),
+        ("deleted", {}, 0, "On trial from ", "On trial since"),
+        ("active", {"end_date": "today"}, 2, "On trial from ", "On trial since"),
+        ("replaced", {"end_date": "today"}, 0, "On trial from ", "On trial since"),
+        ("active", {"start_date": "later"}, 0, "On trial from ", "On trial since"),
+        ("replaced", {"start_date": "later"}, 0, "This trial has ended.", "On trial"),
+    ],
+    ids=[
+        "running",
+        "replaced",
+        "end unknown",
+        "deleted",
+        "end date passed",
+        "replaced before the end date",
+        "not begun",
+        "replaced before its start",
     ],
 )
 def test_the_page_of_an_ended_trial_says_when_it_ended_and_offers_no_activation(
-    tool, known, writer, end, says, does_not_say
+    tool, known, writer, monkeypatch, end, dates, days_later, says, does_not_say
 ):
+    today = day_of(timezone.now())
+    dates = {
+        name: today + (2 * DAY if day == "later" else timedelta())
+        for name, day in dates.items()
+    }
     people = two_authors()
     rule = waiting_rule(tool, people[0])
-    propose_and_activate(rule, people, REFUSE, mode=OBSERVATION)
+    propose_and_activate(rule, people, REFUSE, mode=OBSERVATION, **dates)
     arrive()
     if end != "active":
         propose_and_activate(rule, people, ASK)
-    one = RuleVersion.objects.filter(rule=str(rule.pk)).order_by("number").first()
+    one, *others = RuleVersion.objects.filter(rule=str(rule.pk)).order_by("number")
     if end in ("purged", "deleted"):
         Rule.objects.get().delete()
     if end == "purged":
         with _allow_purge():
             RuleVersion.objects.exclude(pk=one.pk).delete()
+    real_now = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: real_now + days_later * DAY)
 
     html = client_of(writer).get(trial_url(one)).content.decode()
 
     assert says in html
     assert does_not_say not in html
-    assert ("A person makes it active in the admin." in html) == (end == "active")
+    assert ("A person makes it active in the admin." in html) == (
+        end == "active" and days_later == 0
+    )
+    if days_later:
+        assert "11:59 p.m." in html
+    if end == "replaced" and "end_date" in dates:
+        assert time_text(others[0].created_at) in html
 
 
 def test_a_writer_reads_neither_the_decider_nor_the_reason_of_a_call_they_may_not_open(
@@ -401,7 +443,6 @@ def test_a_page_with_no_numbers_says_what_the_table_looked_at(tool, too_many_gro
     html = client_of(reader).get(trial_url(too_many_groups)).content.decode()
 
     assert "reststroke looked only at the newest 5,000 calls to this tool" in html
-    assert "The table looks at the newest" not in html
 
 
 def test_the_line_of_a_rule_with_no_numbers_says_it_is_on_trial(tool, too_many_groups):
