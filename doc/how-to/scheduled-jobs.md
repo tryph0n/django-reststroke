@@ -99,7 +99,7 @@ Each list page of the reststroke admin, and its app page, shows at the top one l
 
 | Case | Line |
 | --- | --- |
-| A late job that had a successful run | "The scheduled job `expire_calls` has had no successful run since `<time>`.", in the time zone of the project |
+| A late job that had a successful run | "Since `<time>`, the scheduled job `expire_calls` has had no successful run.", in the time zone of the project. The time comes first, so that a time that ends with "p.m." does not meet the period of the sentence |
 | A needed job with no successful run yet | "The scheduled job `expire_calls` has had no successful run yet." |
 | A job that is not needed (its setting is unset) | No line |
 

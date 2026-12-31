@@ -219,7 +219,7 @@ def _texts(
     }
 
 
-# Each demo tool, its mark "sends data out" and the arguments that it declares.
+# Each demo tool, its mark "may send data out" and the arguments that it declares.
 # Only send_message has the mark: no "accept" rule applies to a marked tool.
 # send_reminder has none: it writes the text and picks the address itself, and
 # refuses a call whose address or reminder count is not that of the database.
@@ -325,6 +325,39 @@ def tool_what_to_check() -> dict[str, str]:
     }
 
 
+def tool_what_it_does() -> dict[str, str]:
+    """Return the sentence that says what each tool does."""
+    return {
+        "list_customer_names": pgettext(
+            "stored text", "Lists the names of the customers."
+        ),
+        "list_late_invoices": pgettext(
+            "stored text", "Lists the invoices that are past their due date."
+        ),
+        "read_invoice_note": pgettext(
+            "stored text", "Reads the internal note of one invoice."
+        ),
+        "send_reminder": pgettext(
+            "stored text", "Sends a payment reminder for an invoice to a customer."
+        ),
+        "issue_credit_note": pgettext(
+            "stored text", "Issues a credit note against an invoice."
+        ),
+        "send_message": pgettext("stored text", "Sends a free message to an address."),
+    }
+
+
+# The main argument of each demo tool that has arguments, among its declared
+# ones: list_late_invoices declares none, so it has no main argument.
+MAIN_ARGUMENTS = {
+    "list_customer_names": "include",
+    "read_invoice_note": "invoice",
+    "send_reminder": "to",
+    "issue_credit_note": "amount",
+    "send_message": "to",
+}
+
+
 # The domain of the demo company: the rule on send_message matches each address
 # that does not end with it.
 COMPANY_DOMAIN = "@acme.example"
@@ -338,7 +371,7 @@ SEED = "demo-generated-data"
 # The group that decides the calls and writes the rules on each demo tool.
 RIGHTS_GROUP = BILLING_MANAGERS
 
-# The group that has the right to make calls to each demo tool. A user with no
+# The group that has the right to use each demo tool. A user with no
 # right on a tool makes a call above their rights: it waits for a person.
 CALLERS_GROUP = SUPPORT
 
@@ -415,7 +448,7 @@ RULES = (
         None,
         {"comparison": Rule.Comparison.AT_LEAST, "lower_bound": Decimal(1)},
     ),
-    # In observation: it only records what it would do, so the person still
+    # On trial: it only records what it would do, so the person still
     # decides the send to an address outside the company.
     (
         "send_message",

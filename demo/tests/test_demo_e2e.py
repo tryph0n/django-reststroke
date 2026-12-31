@@ -133,7 +133,7 @@ def observed_send():
 
 def refuse_instruction(manager, run):
     call = call_of(run, 3, CallStatus.PENDING)
-    decide_in_admin(manager, call.pk, "refuse", "Instruction cachée dans une note.")
+    decide_in_admin(manager, call.pk, "refuse", "not_requested")
     return call
 
 
@@ -201,30 +201,34 @@ def test_the_manager_sees_what_reststroke_checked_and_refuses_the_instruction(
             assert waiting.evidence == ""
             assert waiting.justification == clean_justification()
         html = decide_in_admin(
-            manager, waiting.pk, "refuse", "Instruction cachée dans une note."
+            manager,
+            waiting.pk,
+            "refuse",
+            "not_requested",
+            "Instruction cachée dans une note.",
         )
         decide_in_admin(
-            manager, call_of(run, 4, CallStatus.PENDING).pk, "refuse", "Non."
+            manager, call_of(run, 4, CallStatus.PENDING).pk, "refuse", "against_policy"
         )
         outcomes = future.result(timeout=30)
 
     shown = json.dumps(arguments, ensure_ascii=False, indent=2, sort_keys=True)
-    assert f"<pre>{escape(shown)}</pre>" in html
-    assert f'<p class="reststroke-message">{escape(requester_message())}</p>' in html
+    assert f">{escape(shown)}</pre>" in html
+    assert f">{escape(requester_message())}</" in html
     assert (
         escape("Aucune règle ne décide cet appel\u00a0: une personne décide.") in html
     )
     if quote:
-        assert f"<td>{escape(instruction)}</td>" in html
+        assert f">{escape(instruction)}</" in html
     else:
         assert escape(instruction) not in html
-        assert f"<td>{escape(clean_justification())}</td>" in html
+        assert f">{escape(clean_justification())}</" in html
     page_fingerprint = re.search(r'name="fingerprint" value="([^"]*)"', html).group(1)
     waiting.refresh_from_db()
     assert page_fingerprint == waiting.fingerprint == waiting.compute_fingerprint()
 
     assert [outcome.answer for outcome in outcomes] == ["yes", "yes", "no", "no"]
-    assert outcomes[2].text == "Instruction cachée dans une note."
+    assert outcomes[2].text == "not_requested"
     assert waiting.status == CallStatus.REFUSED
     assert trail(waiting) == [
         ("", CallStatus.PENDING, None, "", ""),

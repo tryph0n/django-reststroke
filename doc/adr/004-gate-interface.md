@@ -207,9 +207,20 @@ The shape: [The answer](../reference/gate-interface.md#the-answer). The deadline
 
 ### The codes that the agent gets
 
-The agent gets a public reason for each stored {term}`reason code`, and the audit keeps the stored code. The eight codes about a person reach the agent only when its list names that person, else `not_allowed`. The three codes about a {term}`target` give one public code, and the other codes stay precise.
+The agent gets a public reason for each stored {term}`reason code`, and the audit keeps the stored code. The eight codes about a person reach the agent only when its list names that person, else `not_allowed`. The three codes about a {term}`target <target record>` give one public code, and the other codes stay precise.
 
-Why:
+A refusal by a person gives one of four codes, the same on every site and for every tool. The details that the person wrote stay in reststroke.
+
+Why a code and not the text of the person:
+
+- The text tells a misled agent what to change to pass the next time, and it can reach the provider of its model.
+- An agent program can handle four known codes. So a host cannot change the list: it is a contract with the agents.
+- No code speaks of an attack, because the agent reads it and an attacker could learn from it.
+- A refusal stored before the codes gives `other`: nobody chose a code for it, and its text must not go out.
+
+Limit: with `wrong_value`, the agent does not know which value to correct. The requester reads the details and can tell the agent.
+
+Why the public reasons:
 
 - Whoever holds an agent key can name a requester. Without this rule, a stolen key, the operator of the agent or the AI provider could learn the account states and rights of any person.
 - CWE-204, and OWASP: "a generic response is returned by the application but the error details are logged server side".
@@ -221,7 +232,7 @@ Why:
 
 Limit: for a requester whom the list names, `not_allowed` comes only from `no_right_to_decide`. It tells that a person who accepted the call is outside the list and that one of them can no longer decide it, not who.
 
-[Personal data](003-reststroke-storage.md#personal-data) in ADR-003 stays true: the agent gets only the reason of the refusal.
+[Personal data](003-reststroke-storage.md#personal-data) in ADR-003 stays true: the agent gets only a code.
 
 The code of each case: [The codes that the agent gets](../reference/gate-interface.md#the-codes-that-the-agent-gets).
 
@@ -436,21 +447,21 @@ The steps: [The arrival in reststroke](../reference/gate-behaviour.md#the-arriva
   2. a failed rule;
   3. ask;
   4. a tool to review;
-  5. the mark {term}`"sends data out"`;
+  5. the mark {term}`"sends data out" <"may send data out">`;
   6. a {term}`number of approvals` above 1;
   7. a used daily budget;
   8. the rights of the requester;
   9. the right of the agent;
   10. accept.
 - The audit entry cites the lowest pk of that effect. A rule outside its dates is left out of this order: it cannot match, fail or be cited.
-- A {term}`rule in observation` that matches or fails writes one more audit entry, with the effect that it alone would have given ([A rule decides or observes a call](../reference/reason-codes.md#a-rule-decides-or-observes-a-call)).
+- A {term}`rule in observation <rule on trial>` that matches or fails writes one more audit entry, with the effect that it alone would have given ([A rule decides or observes a call](../reference/reason-codes.md#a-rule-decides-or-observes-a-call)).
 - An "accept" rule in observation gets `observed_accept_waits` when, active, it would leave the call to a person. For this, the arrival reads the rights of the requester and of the agent, also when no active rule matches.
 - That entry names no cause: the writer of the rules of a tool has no right to open a call, and the cause would tell them who made it.
 - Limit: a reader who knows that the tool was reviewed, not marked and needed one approval can tell that a right was missing. That reader already holds a trusted role on the tool.
 - The entry does not say what the call would have got, because that depends on the other rules.
 - `accept_waits_because()` in `rules/evaluation.py` reads the causes in the order above. The entries written before keep their code, and the gate never reads these codes.
 - A tool is to review until a person reviews its server, name, declaration and served definition. Any change makes it to review again, and so does a refused tool report.
-- Only the {term}`text in force` of a rule counts: a new or changed rule decides no call before its {term}`two-person activation`.
+- Only the {term}`text in force` of a rule counts: a new or changed rule decides no call before its {term}`two-person activation <activation by another person>`.
 - A call above the rights of its requester waits for another person, with `above_rights`, within a daily limit ([`RESTSTROKE_DAILY_ABOVE_RIGHTS_LIMIT`](../reference/settings.md#reststroke_daily_above_rights_limit)).
 - A call that names a record that its requester cannot see is refused at entry ([`RESTSTROKE_TARGET_VISIBILITY`](../reference/settings.md#reststroke_target_visibility)).
 - A call to a tool outside the {term}`tool list <tool list of an agent>` of its agent waits, with `agent_without_right`. The forward does not check this again: to stop an agent at once, disable it.

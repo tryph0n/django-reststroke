@@ -19,7 +19,7 @@ Each row is one piece of advice, with what to do and where it is.
 | Reads | Return only what the requester can see. | [The reads](#the-reads-stay-within-the-rights-of-the-requester) |
 | Requester | Filter with the requester of the `_meta` key, not with an argument. | [The `_meta` key](#the-tool-finds-the-requester-in-the-meta-key) |
 | Repeats | Keep the stable identifiers that a tool ran, and drop a repeat. | [Drop a repeat](#the-tool-drops-a-call-that-it-already-ran) |
-| Targets | Refuse a target that the requester cannot see, as if it did not exist. | [The targets](#the-tool-refuses-a-target-that-the-requester-cannot-see) |
+| Target records | Refuse a target record that the requester cannot see, as if it did not exist. | [The target records](#the-tool-refuses-a-target-record-that-the-requester-cannot-see) |
 | Browser | Set a Content-Security-Policy with no inline script. | [The policy](#a-content-security-policy-for-the-project) |
 | Rate limit | Let the requests that end in `/state/` pass the rate limit of your web server. | [The refresh](#the-refresh-of-the-open-decision-pages) |
 | Audit | Give the app a database role that cannot change the audit. | [Audit database role](audit-database-role.md) |
@@ -45,7 +45,7 @@ Keep the admin for the technical team. The reason is in [Include the URLs, in "I
 
 ### Tools that send data out, and the system prompt
 
-Put each tool that has a side effect or sends data out of the host behind the gate. Keep the mark {term}`"sends data out"` on each tool that can send data out: no "accept" rule applies to it ([Add a tool, step 4](add-a-tool.md#4-know-the-mark-sends-data-out)).
+Put each tool that has a side effect or sends data out of the host behind the gate. Keep the mark {term}`"may send data out"` on each tool that can send data out: no "accept" rule applies to it ([Add a tool, step 4](add-a-tool.md#4-know-the-mark-may-send-data-out)).
 
 Put no secret and no access rule in the system prompt of the agent ([Security model](../explanation/security-model.md#tools-called-with-no-person)).
 
@@ -77,9 +77,9 @@ The gate never sends a call twice ([At most once](../explanation/security-model.
 - When the effect is outside a database (an email, a payment), give the identifier to that service as its idempotency key. Or keep the identifiers in a store that a restore of the reststroke database does not roll back.
 - An agent that sends a call again makes a new call with a new identifier, so the identifier does not catch that repeat.
 
-### The tool refuses a target that the requester cannot see
+### The tool refuses a target record that the requester cannot see
 
-Make each tool of the host refuse a call on a target that the requester cannot see, as if the target did not exist. The refusal then does not tell the agent that the target exists. reststroke also refuses such a call before it goes to a person ([Add a tool, step 3](add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record)).
+Make each tool of the host refuse a call on a target record that the requester cannot see, as if it did not exist. The refusal then does not tell the agent that it exists. reststroke also refuses such a call before it goes to a person ([Add a tool, step 3](add-a-tool.md#3-set-the-visibility-when-an-argument-names-a-record)).
 
 ### A Content-Security-Policy for the project
 
@@ -121,7 +121,9 @@ The inbox and admin pages show text that a model wrote. Django escapes it, and a
 
 Django 5.2 has no CSP support: a host on 5.2 sets its policy outside Django, for example in the web server.
 
-The inbox pages hold no inline script, no inline style and no event attribute, so they need no nonce. They use only the style sheet and the one script of reststroke, from your static files.
+The inbox pages hold no inline script, no inline style and no event attribute, so they need no nonce. They use only the style sheets, the fonts and the one script of reststroke, from your static files.
+
+The fonts pass a policy with `default-src 'self'`, as the one above. A policy with a stricter `default-src`, such as `'none'`, needs `font-src 'self'`. Without it, the pages show the font of the system.
 
 That script shows a change of an open call ([ADR-008](../adr/008-decision-page-refresh.md)). It needs a policy that allows the scripts and the requests of your own site, as the one above does.
 
@@ -132,13 +134,35 @@ The nonce is for the admin: from Django 6.1, the admin puts it on its own script
 - Open each page of your project and read the console, then move the policy to `SECURE_CSP`. A policy that blocks a page of your project must be found before it blocks a person.
 - A policy that has a nonce in `style-src` blocks each `style=` attribute. A page of your project, or a template that you override, that has one needs a rule in a style sheet instead.
 
+### The dark theme of the inbox pages
+
+Each inbox page loads `reststroke/pages.css`, and follows the system of the reader: it is dark when the system is dark. To keep the light theme, set one property in a style sheet of your project, which the block `extra_head` of `reststroke/base.html` adds:
+
+```css
+.reststroke-inbox {
+  --reststroke-color-scheme: light;
+}
+```
+
+The admin pages keep the theme that the reader chose in the admin.
+
+### The animated passage between pages
+
+A page of your project that loads `reststroke/pages.css` takes part in its animated passage: when the reader goes from one page with this sheet to another of the same origin, a browser that knows `@view-transition` animates the change. CSS lets no sheet limit this rule to a part of a page. A reader who asks the system for less motion sees no animation. To turn it off for every reader, add one line to a style sheet of your project that the page loads after `reststroke/pages.css`:
+
+```css
+@view-transition { navigation: none; }
+```
+
+A page with this line has no animation, neither when the reader comes to it nor when the reader leaves it.
+
 ### The refresh of the open decision pages
 
-If your web server limits the rate of requests, let the requests of the open decision pages pass. Their paths end in `/state/`, under the prefix of the inbox and under the admin. A refused request (403 or 429) stops the refresh, with no message on the page, until the person leaves the tab and comes back. So does an answer that says the session ended, or that the person may no longer decide the call.
+If your web server limits the rate of requests, let the requests of the open decision pages pass. Their paths end in `/state/`, under the prefix of the inbox and under the admin. A refused request (403 or 429) stops the refresh, with no message on the page, until the person leaves the tab and comes back. So does an answer that says the session ended, or that the person may no longer open the call.
 
-An open decision page asks the state of its call every 2 s while it is visible, until the call has a final status. A call that another person accepted is not final before the gate forwards it, so its page still asks ([ADR-008](../adr/008-decision-page-refresh.md)). A page in a hidden tab asks nothing, and asks again each time the person comes back to it.
+An open decision page asks the state of its call every 2 s while it is visible, until the call has a final status. The open page of a requester does the same. A call that another person accepted is not final before the gate forwards it, so its page still asks ([ADR-008](../adr/008-decision-page-refresh.md)). A page in a hidden tab asks nothing, and asks again each time the person comes back to it.
 
-A decision that is no longer possible turns grey, the buttons do not move, and the reason that the person typed stays. The time left stays as it was when the page loaded. The admin pages that accept and refuse a call do the same. On the page that refuses, the button keeps the reason too. That page says nothing when only the deadline passes, because the refusal is still possible. On the page that accepts, "Show the call as it is now" links to the page of the call, which has no reason field.
+A decision that is no longer possible is turned off, the buttons do not move, and the details that the person typed stay. The time left stays as it was when the page loaded. The admin pages that accept and refuse a call do the same. On the page that refuses, "See the call as it is now" keeps the details too. On the page that accepts, it links to the page of the call, which has no field for the details.
 
 The request only reads the database. With the Django setting `SESSION_SAVE_EVERY_REQUEST` on (it is off by default), Django itself saves the session at each request. An open page then writes the session every 2 s, and the session of its person does not end by inactivity.
 

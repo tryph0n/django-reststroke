@@ -1,0 +1,9 @@
+{# What a person can press on the page of the admin that accepts a call. #}
+{% include "reststroke/call/copy_field.html" %}
+<div class="reststroke-two">
+  {% include "reststroke/call/acceptance.html" %}
+</div>
+{% include "reststroke/notice.html" with button_class="reststroke-button" %}
+{% if offer_personal_rule %}
+{% include "reststroke/call/personal_rule.html" %}
+{% endif %}

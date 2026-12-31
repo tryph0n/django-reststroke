@@ -1,0 +1,37 @@
+{% extends "reststroke/inbox/follow.html" %}
+{% load i18n reststroke_text %}
+{% block follow_body %}
+<p>{% translate "The calls that each person of your teams accepted and refused over a period. A decision by a rule, and a call that expired, do not count." %}</p>
+<form class="reststroke-search" method="get">
+  {{ form.non_field_errors }}
+  {% for field in form %}<div class="reststroke-field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+  {% endfor %}
+  <input type="submit" class="reststroke-button" value="{% translate "Show the counts" %}">
+</form>
+{% if period %}
+<p>{% blocktranslate with first=period.first|date:"Y-m-d" last=period.last|date:"Y-m-d" %}Period: from {{ first }} to {{ last }}, both days included.{% endblocktranslate %}</p>
+{% if rows %}
+<table class="reststroke-list reststroke-follow" role="table" aria-labelledby="follow-title">
+  <thead role="rowgroup">
+    <tr role="row">
+      <th scope="col" role="columnheader">{% translate "person" %}</th>
+      <th scope="col" role="columnheader">{% translate "accepted" %}</th>
+      <th scope="col" role="columnheader">{% translate "refused" %}</th>
+    </tr>
+  </thead>
+  <tbody role="rowgroup">
+    {% for row in rows %}
+    <tr role="row">
+      <th scope="row" role="rowheader">{{ row.user.get_username|visible }}</th>
+      <td role="cell" data-label="{% translate "accepted" %}">{{ row.accepted }}</td>
+      <td role="cell" data-label="{% translate "refused" %}">{{ row.refused }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% include "reststroke/inbox/_pages.html" %}
+{% else %}
+<p>{% translate "No person of your teams decided a call in this period." %}</p>
+{% endif %}
+{% endif %}
+{% endblock %}

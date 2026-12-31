@@ -108,7 +108,7 @@ After the delete, the rules and the rights of the tool go with it. The forward r
 
 In the admin, these calls show as refused, with the label "The tool of the call was removed".
 
-In the inbox, the list "Calls to decide" does not show them, because it lists only pending calls. The pages "Decided" and "Calls in my name" still list them, for a person who accepted one and for its requester. The tab "Decided" shows only while the person may decide the calls of a tool.
+In the inbox, the list "To decide" does not show them, because it lists only pending calls. The views "Decided by me" and "In my name" of "Follow-up" still list them, for a person who accepted one and for its requester. The view "Decided by me" shows only while the person may decide the calls of a tool.
 
 A delete in code writes a record with no person who acted for each rule (`RuleRemoval`) and for each right to decide (`DecisionRightEntry`). A delete in a data migration writes neither of them, because a data migration uses historical models, which have no receivers.
 
@@ -223,9 +223,9 @@ Decision record: [ADR-004, "The handle of the gate"](../adr/004-gate-interface.m
 
 After each of these crashes:
 
-- In the inbox, the outcome of the call is "Not reported yet". It becomes "Unknown (the call may have run or not)" when `expire_calls` runs, [`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds) after the forward (one hour when unset).
-- The page of the call shows the outcome under "Outcome of the call", and for "unknown" tells to check in the tool.
-- The tool history, the tabs "Decided" and "Calls in my name", and the earlier calls of a session show it after the status. For example: "Forwarded · Not reported yet".
+- In the inbox, the page of the call says "Accepted, waiting for the result". It becomes "Accepted, unknown result" when `expire_calls` runs, [`RESTSTROKE_OUTCOME_SECONDS`](../reference/settings.md#reststroke_outcome_seconds) after the forward (one hour when unset).
+- For an unknown result, the page says that the tool may have acted, and tells to check in the tool.
+- The page of a tool in "By tool", the views "Decided by me" and "In my name", and the earlier calls of a session show it after the decision. For example: "Forwarded · Not reported yet", then "Forwarded · Unknown (the call may have run or not)".
 - The admin shows the outcome on the page of the call too.
 
 ### Reasons and limits after a crash
@@ -235,7 +235,7 @@ A crash of Django or of the gate during a forward never makes an accepted call r
 Limits:
 
 - The agent gets no result for the call forwarded at the crash: reststroke keeps no result, and the gate forwards a call once. To do the work, the agent sends a new call.
-- If the first call reached the tool, the new call can do the work again. A rule can even accept it with no person. The inbox shows the first call as "Unknown" or "Not reported yet", not that it got no result: hence step 2.
+- If the first call reached the tool, the new call can do the work again. A rule can even accept it with no person. The inbox shows the result of the first call as unknown or still to come, not that it got none: hence step 2.
 - A restore of the database is another case: see [a restore of the database](#a-restore-of-the-database).
 
 Decision record: [ADR-004, "The forward"](../adr/004-gate-interface.md#the-forward).
@@ -275,7 +275,7 @@ At each restore, whatever the changes after the backup point:
    - each group: a permission that it lost, a removed team manager, a deleted group;
    - each right ([Give the rights](add-a-tool.md#6-give-the-rights)): a removed right, a lowered level, a new right to decide one's own calls, because it reserves them to its groups;
    - each rule: a new text, an activation, a removal;
-   - each tool: its declaration of arguments, a review, the mark {term}`"sends data out"`, the approvals needed, a deleted tool;
+   - each tool: its declaration of arguments, a review, the mark {term}`"may send data out"`, the approvals needed, a deleted tool;
    - each user that you [erased](personal-data.md#erase-a-user), and what `empty_content` and `purge_audit` removed: run both commands again if you use them.
 3. Put a new handle secret on each gate, the same on all the gates of the host. Make it as in [a leaked handle secret](#a-leaked-handle-secret): the command `python -m reststroke.gate.new_handle_secret <new file>`, then `handle_secret_file` of each gate.
 4. Start the gates. They read the new secret at start.

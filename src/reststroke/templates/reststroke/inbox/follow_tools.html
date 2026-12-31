@@ -1,0 +1,10 @@
+{% extends "reststroke/inbox/follow.html" %}
+{% load i18n reststroke_text %}
+{% block follow_body %}
+<ul>
+  {% for name, url in tools %}
+  <li><a href="{{ url }}"><code>{{ name|marked }}</code></a></li>
+  {% endfor %}
+</ul>
+{% include "reststroke/inbox/_pages.html" %}
+{% endblock %}

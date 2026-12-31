@@ -1,0 +1,18 @@
+{% load i18n reststroke_text %}
+{% if decision_view.content_emptied or not steps.arguments_kept %}
+{% include "reststroke/call/no_arguments.html" with emptied_at=call.content_emptied_at only %}
+{% else %}
+{% with main=decision_view.main_row %}
+{% include "reststroke/call/main_argument.html" with main=main only %}
+{% if decision_view.tool_what_to_check or decision_view.kind_what_to_check or decision_view.sends_data_out and not main %}
+<div class="reststroke-check">
+  {% if decision_view.tool_what_to_check or decision_view.kind_what_to_check %}<p class="reststroke-by">{% translate "To check, written by an administrator" %}</p>{% endif %}
+  {% if decision_view.tool_what_to_check %}<p>{{ decision_view.tool_what_to_check|linebreaksbr }}</p>{% endif %}
+  {% if decision_view.kind_what_to_check %}<p>{{ decision_view.kind_what_to_check|linebreaksbr }}</p>{% endif %}
+  {% if decision_view.sends_data_out and not main %}<p>{% translate "Check which data goes out, and who receives it." %}</p>{% endif %}
+</div>
+{% endif %}
+{% include "reststroke/call/facts.html" %}
+{% endwith %}
+{% include "reststroke/call/other_arguments.html" with arguments=decision_view leaving=decision_view.sends_data_out only %}
+{% endif %}

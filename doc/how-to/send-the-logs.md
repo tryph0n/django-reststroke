@@ -194,7 +194,7 @@ Take the number of the call in the inbox, here 3. Each command runs where the lo
 
    The other way, from a line of the tool: paste its stable identifier in the same search box. Upper case, missing hyphens or spaces around it change nothing.
 
-3. The {term}`audit entries <audit entry>`: open the call in the admin, under "Calls" (its title gives the tool and the number), and read "Audit entries". No log line gives a refused decision, a fact or the outcome: only the audit does.
+3. The {term}`audit entries <audit entry>`: open the call in the admin, under "Calls" (its title gives the tool and the number), and read "Audit entries". The button "History" of a call leads to the same place: its decisions, then its audit entries for a person who may view them. Django's own page of changes is not used for a call, because a call has no change made with the admin forms. No log line gives a refused decision, a fact or the outcome: only the audit does.
 
 ## Check that it works
 

@@ -1,0 +1,3254 @@
+/* The sheet of the pages of a call and of each page that follows them. The one
+   sheet of the package (ADR-006).
+   Colour says who speaks: ink for the facts, yellow copy for the words that come
+   through the agent, pen blue for what a person does or wrote, red for a mark.
+   The text always says it too. */
+
+@font-face {
+  font-family: "reststroke-hyperlegible-next";
+  src: url("fonts/hyperlegible-next.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "reststroke-hyperlegible-mono";
+  src: url("fonts/hyperlegible-mono.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/* A host that keeps the light theme sets --reststroke-color-scheme to "light".
+   A browser with no light-dark() keeps the light colours of this rule. */
+.reststroke-inbox {
+  --reststroke-color-scheme: light dark;
+  --reststroke-ink: #1a1e23;
+  --reststroke-ink-soft: #545d67;
+  --reststroke-paper: #ffffff;
+  --reststroke-desk: #eceff0;
+  --reststroke-rule: #c3cacf;
+  --reststroke-line: #1a1e23;
+  --reststroke-copy: #fbf3c4;
+  --reststroke-copy-ink: #1a1e23;
+  --reststroke-copy-soft: #4b4a35;
+  --reststroke-pen: #0a4d9c;
+  --reststroke-pen-soft: #e9f1fa;
+  --reststroke-on-pen: #ffffff;
+  --reststroke-mark: #ae1218;
+  color-scheme: light;
+}
+
+@supports (color: light-dark(white, black)) {
+  .reststroke-inbox {
+    --reststroke-ink: light-dark(#1a1e23, #e9ebe8);
+    --reststroke-ink-soft: light-dark(#545d67, #a9b2ba);
+    --reststroke-paper: light-dark(#ffffff, #1a1e23);
+    --reststroke-desk: light-dark(#eceff0, #101317);
+    --reststroke-rule: light-dark(#c3cacf, #434c55);
+    --reststroke-line: light-dark(#1a1e23, #8d979f);
+    --reststroke-copy: light-dark(#fbf3c4, #3d3617);
+    --reststroke-copy-ink: light-dark(#1a1e23, #f6efd0);
+    --reststroke-copy-soft: light-dark(#4b4a35, #d3c994);
+    --reststroke-pen: light-dark(#0a4d9c, #94bdf5);
+    --reststroke-pen-soft: light-dark(#e9f1fa, #20303f);
+    --reststroke-on-pen: light-dark(#ffffff, #101317);
+    --reststroke-mark: light-dark(#ae1218, #ff938b);
+    color-scheme: var(--reststroke-color-scheme);
+  }
+}
+
+/* The admin sets these variables for each of its themes. */
+.reststroke-admin {
+  --reststroke-ink: var(--body-fg);
+  --reststroke-ink-soft: var(--body-quiet-color);
+  --reststroke-paper: var(--body-bg);
+  --reststroke-desk: var(--darkened-bg);
+  --reststroke-rule: var(--hairline-color);
+  --reststroke-line: var(--border-color);
+  --reststroke-copy: var(--darkened-bg);
+  --reststroke-copy-ink: var(--body-fg);
+  --reststroke-copy-soft: var(--body-quiet-color);
+  --reststroke-pen: var(--link-fg);
+  --reststroke-pen-soft: var(--darkened-bg);
+  --reststroke-on-pen: var(--body-bg);
+  --reststroke-mark: var(--error-fg);
+}
+
+.reststroke-inbox,
+.reststroke-admin {
+  --reststroke-sans: "reststroke-hyperlegible-next", system-ui, sans-serif;
+  --reststroke-mono: "reststroke-hyperlegible-mono", ui-monospace, monospace;
+}
+
+.reststroke-inbox,
+.reststroke-admin .reststroke-page {
+  background: var(--reststroke-paper);
+  color: var(--reststroke-ink);
+  font: 0.9375rem/1.4 var(--reststroke-sans);
+}
+
+.reststroke-inbox {
+  --reststroke-gutter: 32px;
+  margin: 0;
+}
+
+.reststroke-inbox main {
+  padding: 0 var(--reststroke-gutter) 48px;
+}
+
+/* In the admin, a rule on an element reaches only the inside of reststroke-page:
+   the titles, links and buttons around it are those of the admin. ":where()" gives
+   the rule the same weight in the two places, below each rule on a class. */
+.reststroke-inbox *,
+.reststroke-admin :where(.reststroke-page) * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.reststroke-inbox :is(h1, h2, h3, p, ul, ol, li, dl, dt, dd, fieldset, form),
+.reststroke-admin :where(.reststroke-page) :is(h1, h2, h3, p, ul, ol, li, dl, dt, dd, fieldset, form) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reststroke-inbox :is(li, dt, dd, label),
+.reststroke-admin :where(.reststroke-page) :is(li, dt, dd, label) {
+  color: inherit;
+  font: inherit;
+}
+
+.reststroke-inbox h1,
+.reststroke-admin :where(.reststroke-page) h1 {
+  color: inherit;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.reststroke-inbox :is(h2, h3),
+.reststroke-admin :where(.reststroke-page) :is(h2, h3) {
+  color: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.reststroke-inbox li,
+.reststroke-admin :where(.reststroke-page) li {
+  list-style: none;
+}
+
+.reststroke-inbox p,
+.reststroke-admin :where(.reststroke-page) p {
+  line-height: inherit;
+}
+
+.reststroke-inbox pre,
+.reststroke-admin :where(.reststroke-page) pre {
+  color: inherit;
+}
+
+.reststroke-inbox code,
+.reststroke-admin :where(.reststroke-page) code {
+  color: inherit;
+  font: 0.96em/1.4 var(--reststroke-mono);
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox a,
+.reststroke-admin :where(.reststroke-page) a {
+  color: var(--reststroke-pen);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reststroke-inbox a:hover,
+.reststroke-admin :where(.reststroke-page) a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.reststroke-inbox :focus-visible,
+.reststroke-admin :where(.reststroke-page) :focus-visible {
+  outline: 3px solid var(--reststroke-pen);
+  outline-offset: 2px;
+}
+
+.reststroke-inbox [hidden],
+.reststroke-admin :where(.reststroke-page) [hidden] {
+  display: none !important;
+}
+
+.reststroke-inbox .reststroke-by,
+.reststroke-admin .reststroke-by,
+.reststroke-inbox .reststroke-note,
+.reststroke-admin .reststroke-note {
+  color: var(--reststroke-ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+/* For a screen reader only. Never "display: none", which would take it away from it. */
+.reststroke-inbox .reststroke-sr-only,
+.reststroke-admin .reststroke-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The scrollbar is always there, so a notice that makes the page longer than the
+   window does not make it narrower: narrower text can wrap and move the buttons. */
+.reststroke-inbox:has(.reststroke-refresh),
+.reststroke-admin:has(.reststroke-refresh) {
+  overflow-y: scroll;
+}
+
+.reststroke-inbox .reststroke-skip {
+  position: absolute;
+  left: -9999px;
+}
+
+.reststroke-inbox .reststroke-skip:focus {
+  left: 8px;
+  top: 8px;
+  z-index: 2;
+  padding: 8px;
+  background: var(--reststroke-paper);
+}
+
+/* On the page of a call, the fields of the admin come under the sheet. */
+.reststroke-admin .reststroke-page {
+  margin-bottom: 32px;
+}
+
+/* The breadcrumbs of the admin, as a list. */
+.reststroke-admin .reststroke-breadcrumbs {
+  margin: 0;
+  padding: 10px 40px;
+  border: none;
+  background: var(--breadcrumbs-bg);
+  color: var(--breadcrumbs-fg);
+  list-style: none;
+  text-align: left;
+}
+
+.reststroke-admin .reststroke-breadcrumbs li {
+  display: inline-block;
+  padding: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-admin .reststroke-breadcrumbs li:not([aria-current="page"])::after {
+  content: " \203A ";
+}
+
+.reststroke-admin .reststroke-breadcrumbs a {
+  color: var(--breadcrumbs-link-fg);
+}
+
+.reststroke-admin .reststroke-breadcrumbs a:focus,
+.reststroke-admin .reststroke-breadcrumbs a:hover {
+  color: var(--breadcrumbs-fg);
+}
+
+/* The admin gives its content this margin from the same width. */
+@media (max-width: 47.9375em) {
+  .reststroke-admin .reststroke-breadcrumbs {
+    padding: 10px 15px;
+  }
+}
+
+.reststroke-inbox .reststroke-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 28px;
+  min-height: 48px;
+  padding: 0 var(--reststroke-gutter);
+  border-bottom: 1px solid var(--reststroke-rule);
+}
+
+.reststroke-inbox .reststroke-product {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-nav,
+.reststroke-inbox .reststroke-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: stretch;
+  gap: 0 4px;
+}
+
+.reststroke-inbox .reststroke-tabs > li {
+  display: flex;
+}
+
+/* The line of the current tab is a border, because forced colours remove a shadow. */
+.reststroke-inbox .reststroke-tab {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 3px 12px 0;
+  border-bottom: 3px solid transparent;
+  color: var(--reststroke-ink);
+  text-decoration: none;
+}
+
+.reststroke-inbox .reststroke-tab:hover {
+  background: var(--reststroke-desk);
+}
+
+/* Above a sheet the header shows the desk, so a tab under the mouse takes the paper. */
+.reststroke-inbox:has(.reststroke-slip) .reststroke-tab:hover {
+  background: var(--reststroke-paper);
+}
+
+.reststroke-inbox .reststroke-tab[aria-current="page"] {
+  border-bottom-color: var(--reststroke-ink);
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  margin-left: auto;
+  color: var(--reststroke-ink-soft);
+}
+
+.reststroke-inbox .reststroke-account-name {
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-banner {
+  padding: 9px var(--reststroke-gutter);
+  border-bottom: 1px solid var(--reststroke-rule);
+  background: var(--reststroke-pen-soft);
+  color: var(--reststroke-pen);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-banner-warning,
+.reststroke-inbox .reststroke-banner-error {
+  color: var(--reststroke-mark);
+}
+
+/* Buttons and fields: always the pen, because a person acts or writes there. */
+.reststroke-inbox button,
+.reststroke-admin :where(.reststroke-page) button,
+.reststroke-inbox .reststroke-button,
+.reststroke-admin .reststroke-button {
+  min-height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  border: 2px solid var(--reststroke-pen);
+  border-radius: 0;
+  background: var(--reststroke-paper);
+  color: var(--reststroke-pen);
+  font: 700 0.9375rem/1.2 var(--reststroke-sans);
+  cursor: pointer;
+}
+
+.reststroke-inbox .reststroke-button,
+.reststroke-admin .reststroke-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+}
+
+/* The admin underlines the links of its content with a selector on an id. */
+.reststroke-admin .reststroke-button {
+  text-decoration: none !important;
+}
+
+.reststroke-inbox button:is(:hover, :active),
+.reststroke-admin :where(.reststroke-page) button:is(:hover, :active),
+.reststroke-inbox .reststroke-button:hover:not(:disabled),
+.reststroke-admin .reststroke-button:hover:not(:disabled) {
+  background: var(--reststroke-pen);
+  color: var(--reststroke-on-pen);
+}
+
+.reststroke-inbox button:disabled,
+.reststroke-admin :where(.reststroke-page) button:disabled {
+  border: 2px dashed var(--reststroke-ink-soft);
+  background: var(--reststroke-paper);
+  color: var(--reststroke-ink-soft);
+  cursor: not-allowed;
+}
+
+.reststroke-inbox .reststroke-button-quiet {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--reststroke-ink-soft);
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reststroke-inbox .reststroke-button-quiet:is(:hover, :active):not(:disabled) {
+  background: none;
+  color: var(--reststroke-pen);
+}
+
+.reststroke-inbox :is(input[type="text"], input[type="password"], input[type="email"], input[type="date"], input[type="number"], input[type="search"], select, textarea),
+.reststroke-admin :where(.reststroke-page) :is(input[type="text"], input[type="password"], input[type="email"], input[type="date"], input[type="number"], input[type="search"], select, textarea) {
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--reststroke-pen);
+  border-radius: 0;
+  background: var(--reststroke-paper);
+  color: var(--reststroke-pen);
+  font: 0.9375rem/1.4 var(--reststroke-mono);
+}
+
+.reststroke-inbox :is(input, textarea):disabled,
+.reststroke-admin :where(.reststroke-page) :is(input, textarea):disabled {
+  border-color: var(--reststroke-ink-soft);
+  border-style: dashed;
+  color: var(--reststroke-ink-soft);
+}
+
+.reststroke-inbox :is(input, textarea)[aria-invalid="true"],
+.reststroke-admin :where(.reststroke-page) :is(input, textarea)[aria-invalid="true"] {
+  border-width: 2px;
+}
+
+.reststroke-inbox :is(input[type="radio"], input[type="checkbox"]),
+.reststroke-admin :where(.reststroke-page) :is(input[type="radio"], input[type="checkbox"]) {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--reststroke-pen);
+}
+
+.reststroke-inbox legend,
+.reststroke-admin :where(.reststroke-page) legend {
+  padding: 0;
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-field,
+.reststroke-admin .reststroke-field {
+  display: block;
+}
+
+.reststroke-inbox .reststroke-field > :is(input, textarea),
+.reststroke-admin .reststroke-field > :is(input, textarea) {
+  display: block;
+  margin-top: 3px;
+}
+
+.reststroke-inbox .reststroke-tick,
+.reststroke-admin .reststroke-tick {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+}
+
+.reststroke-inbox .reststroke-error,
+.reststroke-admin .reststroke-error {
+  display: block;
+  width: fit-content;
+  padding: 0 9px;
+  background: var(--reststroke-pen);
+  color: var(--reststroke-on-pen);
+  font-weight: 700;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox {
+    --reststroke-gutter: 16px;
+  }
+
+  .reststroke-inbox,
+  .reststroke-admin .reststroke-page {
+    font-size: 1rem;
+  }
+
+  .reststroke-inbox h1,
+  .reststroke-admin :where(.reststroke-page) h1 {
+    font-size: 1.25rem;
+  }
+
+  .reststroke-inbox :is(h2, h3),
+  .reststroke-admin :where(.reststroke-page) :is(h2, h3) {
+    font-size: 1rem;
+  }
+
+  .reststroke-inbox .reststroke-header {
+    gap: 0 8px;
+  }
+
+  .reststroke-inbox .reststroke-product {
+    padding-block: 8px;
+  }
+
+  .reststroke-inbox .reststroke-tab {
+    padding: 3px 6px 0;
+  }
+
+  .reststroke-inbox button,
+  .reststroke-admin :where(.reststroke-page) button,
+  .reststroke-inbox .reststroke-button,
+  .reststroke-admin .reststroke-button {
+    width: 100%;
+  }
+
+  .reststroke-inbox .reststroke-button-quiet {
+    width: auto;
+  }
+
+  .reststroke-inbox :is(input[type="text"], input[type="password"], input[type="email"], input[type="date"], input[type="number"], input[type="search"], select, textarea),
+  .reststroke-admin :where(.reststroke-page) :is(input[type="text"], input[type="password"], input[type="email"], input[type="date"], input[type="number"], input[type="search"], select, textarea) {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  .reststroke-inbox .reststroke-tick,
+  .reststroke-admin .reststroke-tick {
+    min-height: 44px;
+  }
+}
+
+/* Forced colours keep the borders and drop the backgrounds. */
+@media (forced-colors: active) {
+  .reststroke-inbox .reststroke-tab:not([aria-current="page"]) {
+    border-bottom-color: Canvas;
+  }
+
+  .reststroke-inbox .reststroke-error,
+  .reststroke-admin .reststroke-error {
+    border: 1px solid;
+  }
+}
+
+/* The words that came through the agent. */
+.reststroke-inbox .reststroke-copy,
+.reststroke-admin .reststroke-copy {
+  background: var(--reststroke-copy);
+  color: var(--reststroke-copy-ink);
+}
+
+.reststroke-inbox .reststroke-copy .reststroke-by,
+.reststroke-admin .reststroke-copy .reststroke-by,
+.reststroke-inbox .reststroke-from,
+.reststroke-admin .reststroke-from {
+  color: var(--reststroke-copy-soft);
+}
+
+.reststroke-inbox .reststroke-from,
+.reststroke-admin .reststroke-from {
+  font-size: 0.8125rem;
+}
+
+.reststroke-inbox .reststroke-from ~ .reststroke-from,
+.reststroke-admin .reststroke-from ~ .reststroke-from {
+  margin-top: 9px;
+}
+
+.reststroke-inbox .reststroke-words,
+.reststroke-admin .reststroke-words,
+.reststroke-inbox .reststroke-why-text,
+.reststroke-admin .reststroke-why-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-words,
+.reststroke-admin .reststroke-words {
+  font-size: 1.125rem;
+}
+
+.reststroke-inbox .reststroke-proof,
+.reststroke-admin .reststroke-proof {
+  font: 0.875rem/1.45 var(--reststroke-mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.reststroke-inbox .reststroke-effect h1,
+.reststroke-admin .reststroke-effect h1,
+.reststroke-inbox .reststroke-next,
+.reststroke-admin .reststroke-next,
+.reststroke-inbox .reststroke-from,
+.reststroke-admin .reststroke-from,
+.reststroke-inbox .reststroke-by,
+.reststroke-admin .reststroke-by,
+.reststroke-inbox .reststroke-deadline,
+.reststroke-admin .reststroke-deadline,
+.reststroke-inbox .reststroke-who-does dd,
+.reststroke-admin .reststroke-who-does dd,
+.reststroke-inbox .reststroke-fold p,
+.reststroke-admin .reststroke-fold p {
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-bubble + .reststroke-by,
+.reststroke-admin .reststroke-bubble + .reststroke-by {
+  margin-top: 10px;
+}
+
+/* The reason of a person who refused. */
+.reststroke-inbox .reststroke-reason,
+.reststroke-admin .reststroke-reason {
+  display: block;
+  color: var(--reststroke-pen);
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-reason > span,
+.reststroke-admin .reststroke-reason > span {
+  display: block;
+  white-space: pre-wrap;
+}
+
+/* A mark. Its bar is a border, because forced colours remove a background. */
+.reststroke-inbox .reststroke-marks li,
+.reststroke-admin .reststroke-marks li {
+  display: flex;
+  gap: 8px;
+  color: var(--reststroke-mark);
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-marks li::before,
+.reststroke-admin .reststroke-marks li::before {
+  content: "";
+  flex: none;
+  border-left: 4px solid currentcolor;
+}
+
+/* The line above a sheet: where, what was just done, until when. */
+.reststroke-inbox:has(.reststroke-slip) {
+  background: var(--reststroke-desk);
+}
+
+.reststroke-inbox .reststroke-line,
+.reststroke-admin .reststroke-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 24px;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 12px 0 10px;
+}
+
+.reststroke-inbox .reststroke-done,
+.reststroke-admin .reststroke-done {
+  flex: 1;
+  color: var(--reststroke-pen);
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-stage,
+.reststroke-admin .reststroke-stage {
+  display: none;
+}
+
+.reststroke-inbox .reststroke-deadline,
+.reststroke-admin .reststroke-deadline {
+  font-variant-numeric: tabular-nums;
+}
+
+.reststroke-inbox .reststroke-deadline a,
+.reststroke-admin .reststroke-deadline a {
+  margin-left: 18px;
+}
+
+.reststroke-inbox .reststroke-deadline .reststroke-status:not(:last-child),
+.reststroke-admin .reststroke-deadline .reststroke-status:not(:last-child) {
+  margin-right: 18px;
+}
+
+.reststroke-inbox .reststroke-deadline .reststroke-status:has(+ [hidden]),
+.reststroke-admin .reststroke-deadline .reststroke-status:has(+ [hidden]) {
+  margin-right: 0;
+}
+
+.reststroke-inbox .reststroke-next,
+.reststroke-admin .reststroke-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 24px;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 6px 0 14px;
+}
+
+/* A link that stands alone is at least 24px high. */
+.reststroke-inbox .reststroke-line a,
+.reststroke-admin .reststroke-line a,
+.reststroke-inbox .reststroke-next a:not(.reststroke-button),
+.reststroke-admin .reststroke-next a:not(.reststroke-button),
+.reststroke-inbox .reststroke-long dt a,
+.reststroke-admin .reststroke-long dt a {
+  display: inline-block;
+  padding: 3px 0;
+}
+
+/* A call: the sheet is the map of its way. The agent, what goes out, the decision,
+   the tool, the result. Before and after the decision it is the same page: only the
+   last part changes. */
+.reststroke-inbox .reststroke-slip,
+.reststroke-admin .reststroke-slip {
+  position: relative;
+  max-width: 80rem;
+  margin: 0 auto;
+  border: 1px solid var(--reststroke-line);
+  background: var(--reststroke-paper);
+  view-transition-name: reststroke-sheet;
+}
+
+.reststroke-inbox .reststroke-slip h1,
+.reststroke-admin .reststroke-slip h1 {
+  font-size: 1.6875rem;
+}
+
+.reststroke-inbox .reststroke-effect,
+.reststroke-admin .reststroke-effect {
+  grid-area: effect;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0 24px;
+  padding: 16px 26px 12px;
+  border-bottom: 1px solid var(--reststroke-line);
+}
+
+.reststroke-inbox .reststroke-tool,
+.reststroke-admin .reststroke-tool {
+  grid-column: 1;
+  margin-top: 4px;
+}
+
+.reststroke-inbox .reststroke-tool code,
+.reststroke-admin .reststroke-tool code {
+  margin-right: 10px;
+}
+
+.reststroke-inbox .reststroke-marks,
+.reststroke-admin .reststroke-marks {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  max-width: 26rem;
+  font-size: 1.0625rem;
+}
+
+.reststroke-inbox .reststroke-heard,
+.reststroke-admin .reststroke-heard {
+  grid-area: heard;
+  padding: 18px 24px 20px 26px;
+}
+
+.reststroke-inbox .reststroke-goes,
+.reststroke-admin .reststroke-goes {
+  grid-area: goes;
+  position: relative;
+  padding: 18px 26px 22px;
+}
+
+.reststroke-inbox .reststroke-you,
+.reststroke-admin .reststroke-you {
+  grid-area: you;
+  padding: 18px 26px 20px 24px;
+}
+
+.reststroke-inbox .reststroke-not-mine,
+.reststroke-admin .reststroke-not-mine {
+  grid-area: mine;
+  padding: 12px 26px 14px;
+  border-top: 1px solid var(--reststroke-line);
+}
+
+.reststroke-inbox .reststroke-not-mine p,
+.reststroke-admin .reststroke-not-mine p {
+  max-width: 80ch;
+  overflow-wrap: anywhere;
+}
+
+/* One sign for each step, always with its word. */
+.reststroke-inbox .reststroke-sign,
+.reststroke-admin .reststroke-sign {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.45em;
+}
+
+.reststroke-inbox .reststroke-sign .reststroke-full,
+.reststroke-admin .reststroke-sign .reststroke-full {
+  fill: currentcolor;
+  stroke: none;
+}
+
+/* Its ring. White: read it. Black: done. Pen: the call is here. Square: it stopped
+   here. Dotted: not yet, or never. */
+.reststroke-inbox .reststroke-ring,
+.reststroke-admin .reststroke-ring {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--reststroke-ink);
+  border-radius: 50%;
+  background: var(--reststroke-paper);
+}
+
+.reststroke-inbox .reststroke-is-now .reststroke-ring,
+.reststroke-admin .reststroke-is-now .reststroke-ring {
+  border-color: var(--reststroke-pen);
+  background: var(--reststroke-pen);
+  color: var(--reststroke-on-pen);
+  box-shadow: 0 0 0 3px var(--reststroke-paper), 0 0 0 5px var(--reststroke-pen);
+}
+
+.reststroke-inbox .reststroke-is-on .reststroke-ring,
+.reststroke-admin .reststroke-is-on .reststroke-ring,
+.reststroke-inbox .reststroke-is-stop .reststroke-ring,
+.reststroke-admin .reststroke-is-stop .reststroke-ring {
+  background: var(--reststroke-ink);
+  color: var(--reststroke-paper);
+}
+
+.reststroke-inbox .reststroke-is-stop .reststroke-ring,
+.reststroke-admin .reststroke-is-stop .reststroke-ring {
+  border-radius: 0;
+}
+
+.reststroke-inbox .reststroke-is-next .reststroke-ring,
+.reststroke-admin .reststroke-is-next .reststroke-ring,
+.reststroke-inbox .reststroke-is-never .reststroke-ring,
+.reststroke-admin .reststroke-is-never .reststroke-ring {
+  border-style: dotted;
+  border-color: var(--reststroke-ink-soft);
+  color: var(--reststroke-ink-soft);
+}
+
+.reststroke-inbox .reststroke-what,
+.reststroke-admin .reststroke-what {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.reststroke-inbox .reststroke-is-next .reststroke-what,
+.reststroke-admin .reststroke-is-next .reststroke-what,
+.reststroke-inbox .reststroke-is-never .reststroke-what,
+.reststroke-admin .reststroke-is-never .reststroke-what {
+  color: var(--reststroke-ink-soft);
+  font-weight: 600;
+}
+
+.reststroke-inbox .reststroke-is-now .reststroke-what,
+.reststroke-admin .reststroke-is-now .reststroke-what {
+  color: var(--reststroke-pen);
+}
+
+/* "The call is here": a sign that points at its ring, as on the map of a town. */
+.reststroke-inbox .reststroke-pin,
+.reststroke-admin .reststroke-pin {
+  display: flex;
+  margin-bottom: 7px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.reststroke-inbox .reststroke-pin span,
+.reststroke-admin .reststroke-pin span {
+  position: relative;
+  margin-left: 9px;
+  padding: 3px 9px 3px 7px;
+  background: var(--reststroke-ink);
+  color: var(--reststroke-paper);
+}
+
+.reststroke-inbox .reststroke-pin span::before,
+.reststroke-admin .reststroke-pin span::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: 0;
+  width: 9px;
+  background: inherit;
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+
+.reststroke-inbox .reststroke-is-now .reststroke-pin span,
+.reststroke-admin .reststroke-is-now .reststroke-pin span {
+  background: var(--reststroke-pen);
+  color: var(--reststroke-on-pen);
+}
+
+/* A pin that is off keeps its place, so that no button moves. */
+.reststroke-inbox .reststroke-pin[hidden],
+.reststroke-admin .reststroke-pin[hidden] {
+  display: flex !important;
+  visibility: hidden;
+}
+
+/* The line goes across to the decision, then down to the tool and the result. */
+.reststroke-inbox .reststroke-step,
+.reststroke-admin .reststroke-step {
+  position: relative;
+  margin-bottom: 9px;
+}
+
+.reststroke-inbox .reststroke-step h2,
+.reststroke-admin .reststroke-step h2 {
+  margin-top: 5px;
+}
+
+.reststroke-inbox .reststroke-step::after,
+.reststroke-admin .reststroke-step::after {
+  content: "";
+  position: absolute;
+  top: 21px;
+  right: -52px;
+  left: 44px;
+  border-top: 2px solid var(--reststroke-ink);
+}
+
+.reststroke-inbox .reststroke-after li,
+.reststroke-admin .reststroke-after li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 0 14px;
+  padding-bottom: 22px;
+}
+
+.reststroke-inbox .reststroke-after li:last-child,
+.reststroke-admin .reststroke-after li:last-child {
+  padding-bottom: 0;
+}
+
+.reststroke-inbox .reststroke-after li > div,
+.reststroke-admin .reststroke-after li > div {
+  padding-top: 10px;
+}
+
+.reststroke-inbox .reststroke-after li > div:has(> .reststroke-what:first-child + *),
+.reststroke-admin .reststroke-after li > div:has(> .reststroke-what:first-child + *) {
+  padding-top: 0;
+}
+
+.reststroke-inbox .reststroke-after li:not(:last-child)::before,
+.reststroke-admin .reststroke-after li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 44px;
+  bottom: 0;
+  left: 21px;
+  border-left: 2px solid var(--reststroke-ink);
+}
+
+.reststroke-inbox .reststroke-after li:has(+ .reststroke-is-next)::before,
+.reststroke-admin .reststroke-after li:has(+ .reststroke-is-next)::before {
+  border-left: 3px dotted var(--reststroke-ink-soft);
+}
+
+.reststroke-inbox .reststroke-after li:has(+ .reststroke-is-never)::before,
+.reststroke-admin .reststroke-after li:has(+ .reststroke-is-never)::before,
+.reststroke-inbox .reststroke-after li:has(+ .reststroke-broken)::before,
+.reststroke-admin .reststroke-after li:has(+ .reststroke-broken)::before {
+  display: none;
+}
+
+.reststroke-inbox .reststroke-after .reststroke-reason,
+.reststroke-admin .reststroke-after .reststroke-reason {
+  margin-top: 6px;
+}
+
+.reststroke-inbox .reststroke-after .reststroke-by,
+.reststroke-admin .reststroke-after .reststroke-by {
+  margin-top: 3px;
+}
+
+.reststroke-inbox .reststroke-again,
+.reststroke-admin .reststroke-again {
+  margin-top: 8px;
+}
+
+/* All that comes from the agent is in its bubble, the request too. */
+.reststroke-inbox .reststroke-bubble,
+.reststroke-admin .reststroke-bubble {
+  position: relative;
+  margin-top: 12px;
+  padding: 11px 15px 13px;
+}
+
+.reststroke-inbox .reststroke-bubble::before,
+.reststroke-admin .reststroke-bubble::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 14px;
+  border: solid transparent;
+  border-width: 0 8px 11px;
+  border-bottom-color: var(--reststroke-copy);
+}
+
+.reststroke-inbox .reststroke-bubble:has(+ .reststroke-because),
+.reststroke-admin .reststroke-bubble:has(+ .reststroke-because) {
+  padding-bottom: 9px;
+}
+
+.reststroke-inbox .reststroke-because,
+.reststroke-admin .reststroke-because {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.reststroke-inbox .reststroke-because::before,
+.reststroke-admin .reststroke-because::before {
+  display: none;
+}
+
+.reststroke-inbox .reststroke-proven,
+.reststroke-admin .reststroke-proven {
+  margin-top: 6px;
+}
+
+.reststroke-inbox .reststroke-gone,
+.reststroke-admin .reststroke-gone {
+  margin-top: 10px;
+}
+
+.reststroke-inbox .reststroke-strong,
+.reststroke-admin .reststroke-strong {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.reststroke-inbox .reststroke-aside,
+.reststroke-admin .reststroke-aside {
+  padding-top: 14px;
+}
+
+/* What goes out, and what helps to judge it. */
+.reststroke-inbox .reststroke-args dt,
+.reststroke-admin .reststroke-args dt,
+.reststroke-inbox .reststroke-main dt,
+.reststroke-admin .reststroke-main dt {
+  color: var(--reststroke-ink-soft);
+  font: 0.8125rem/1.4 var(--reststroke-mono);
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-args dd,
+.reststroke-admin .reststroke-args dd,
+.reststroke-inbox .reststroke-main dd,
+.reststroke-admin .reststroke-main dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-main dd,
+.reststroke-admin .reststroke-main dd {
+  font: 600 1.875rem/1.2 var(--reststroke-mono);
+  letter-spacing: -0.02em;
+}
+
+.reststroke-inbox .reststroke-wide dd,
+.reststroke-admin .reststroke-wide dd {
+  font-size: 1.375rem;
+  line-height: 1.35;
+}
+
+.reststroke-inbox .reststroke-args,
+.reststroke-admin .reststroke-args {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 36px;
+  margin-top: 16px;
+}
+
+.reststroke-inbox .reststroke-args dd,
+.reststroke-admin .reststroke-args dd {
+  font: 1rem/1.45 var(--reststroke-mono);
+  letter-spacing: -0.03em;
+}
+
+.reststroke-inbox .reststroke-leaving dd,
+.reststroke-admin .reststroke-leaving dd {
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+.reststroke-inbox .reststroke-long,
+.reststroke-admin .reststroke-long {
+  display: block;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--reststroke-rule);
+}
+
+.reststroke-inbox .reststroke-long dt a,
+.reststroke-admin .reststroke-long dt a,
+.reststroke-inbox .reststroke-long dt strong,
+.reststroke-admin .reststroke-long dt strong {
+  margin-left: 8px;
+  font-family: var(--reststroke-sans);
+}
+
+.reststroke-inbox .reststroke-long dt strong,
+.reststroke-admin .reststroke-long dt strong {
+  color: var(--reststroke-ink);
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-long dd,
+.reststroke-admin .reststroke-long dd {
+  margin-top: 6px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.reststroke-inbox .reststroke-long .reststroke-end,
+.reststroke-admin .reststroke-long .reststroke-end {
+  color: var(--reststroke-ink-soft);
+  font: 0.8125rem/1.4 var(--reststroke-sans);
+  letter-spacing: 0;
+}
+
+.reststroke-inbox .reststroke-check,
+.reststroke-admin .reststroke-check {
+  margin-top: 12px;
+  padding-left: 12px;
+  border-left: 3px solid var(--reststroke-ink);
+}
+
+.reststroke-inbox .reststroke-check p + p,
+.reststroke-admin .reststroke-check p + p {
+  margin-top: 2px;
+}
+
+.reststroke-inbox .reststroke-trail summary,
+.reststroke-admin .reststroke-trail summary {
+  margin-bottom: 2px;
+  padding: 4px 0;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.reststroke-inbox .reststroke-trail p,
+.reststroke-admin .reststroke-trail p {
+  padding-left: 14px;
+  border-left: 1px solid var(--reststroke-ink-soft);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-trail p > span:first-child,
+.reststroke-admin .reststroke-trail p > span:first-child {
+  margin-right: 6px;
+  color: var(--reststroke-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.reststroke-inbox .reststroke-trail .reststroke-reason,
+.reststroke-admin .reststroke-trail .reststroke-reason {
+  font-size: 0.8125rem;
+}
+
+.reststroke-inbox .reststroke-trail .reststroke-here,
+.reststroke-admin .reststroke-trail .reststroke-here {
+  padding-left: 12px;
+  border-left: 3px solid var(--reststroke-ink);
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-approvals,
+.reststroke-admin .reststroke-approvals,
+.reststroke-inbox .reststroke-blocked,
+.reststroke-admin .reststroke-blocked {
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+/* The value to copy, just above the two buttons. */
+.reststroke-inbox .reststroke-copyout,
+.reststroke-admin .reststroke-copyout {
+  margin-top: 12px;
+}
+
+.reststroke-inbox .reststroke-copyout .reststroke-field,
+.reststroke-admin .reststroke-copyout .reststroke-field,
+.reststroke-inbox .reststroke-copyout code,
+.reststroke-admin .reststroke-copyout code {
+  font-weight: 700;
+}
+
+/* More than the focus ring of the field, which goes 5px out of it. */
+.reststroke-inbox .reststroke-copyout .reststroke-error,
+.reststroke-admin .reststroke-copyout .reststroke-error,
+.reststroke-inbox .reststroke-copyout .reststroke-note,
+.reststroke-admin .reststroke-copyout .reststroke-note {
+  margin-top: 10px;
+}
+
+/* The decision: two buttons, the same size, always level. */
+.reststroke-inbox .reststroke-two,
+.reststroke-admin .reststroke-two {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 0 10px;
+}
+
+/* "Refuse" when it is off is a real button, in the place of the one that opens the
+   reasons: nobody can turn off a "summary". That one keeps its room, so that open reasons
+   do not move. */
+.reststroke-inbox .reststroke-two > .reststroke-button,
+.reststroke-admin .reststroke-two > .reststroke-button,
+.reststroke-inbox .reststroke-two > .reststroke-why,
+.reststroke-admin .reststroke-two > .reststroke-why {
+  grid-area: 1 / 1;
+}
+
+.reststroke-inbox .reststroke-two > .reststroke-why > summary[hidden],
+.reststroke-admin .reststroke-two > .reststroke-why > summary[hidden] {
+  display: flex !important;
+  visibility: hidden !important;
+}
+
+.reststroke-inbox .reststroke-two > .reststroke-why > summary[hidden] > span,
+.reststroke-admin .reststroke-two > .reststroke-why > summary[hidden] > span {
+  visibility: hidden !important;
+}
+
+.reststroke-inbox .reststroke-two > .reststroke-button,
+.reststroke-admin .reststroke-two > .reststroke-button,
+.reststroke-inbox .reststroke-two > * > .reststroke-button,
+.reststroke-admin .reststroke-two > * > .reststroke-button,
+.reststroke-inbox .reststroke-two .reststroke-go,
+.reststroke-admin .reststroke-two .reststroke-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  background: var(--reststroke-pen);
+  color: var(--reststroke-on-pen);
+  font-size: 1.125rem;
+}
+
+.reststroke-inbox .reststroke-two > * > .reststroke-button:hover,
+.reststroke-admin .reststroke-two > * > .reststroke-button:hover,
+.reststroke-inbox .reststroke-two .reststroke-go:hover,
+.reststroke-admin .reststroke-two .reststroke-go:hover,
+.reststroke-inbox .reststroke-two .reststroke-why[open] > .reststroke-button,
+.reststroke-admin .reststroke-two .reststroke-why[open] > .reststroke-button,
+.reststroke-inbox .reststroke-two .reststroke-why[open] + form > .reststroke-go:not(:disabled),
+.reststroke-admin .reststroke-two .reststroke-why[open] + form > .reststroke-go:not(:disabled) {
+  background: var(--reststroke-paper);
+  color: var(--reststroke-pen);
+}
+
+.reststroke-inbox .reststroke-two > .reststroke-button:disabled,
+.reststroke-admin .reststroke-two > .reststroke-button:disabled,
+.reststroke-inbox .reststroke-two .reststroke-go:disabled,
+.reststroke-admin .reststroke-two .reststroke-go:disabled {
+  background: var(--reststroke-paper);
+  color: var(--reststroke-ink-soft);
+}
+
+/* The next call comes by itself, with its buttons where the last ones were, so a second
+   click would decide a call that nobody read. The page that refuses several calls can
+   have a reason where the button of the list was. For two seconds the buttons are hidden,
+   which stops the mouse and the keyboard, and only their labels show, drawn as buttons
+   that are off. "!important" is there because many sites turn animations off with
+   "* { animation-duration: .01ms !important }", which would end the guard at once. With
+   no script and with no animation in the browser, the buttons still work. */
+.reststroke-inbox .reststroke-guarded > * > .reststroke-button,
+.reststroke-admin .reststroke-guarded > * > .reststroke-button,
+.reststroke-inbox .reststroke-guarded .reststroke-go,
+.reststroke-admin .reststroke-guarded .reststroke-go,
+.reststroke-inbox .reststroke-several .reststroke-pick > button {
+  animation: reststroke-hold 2s !important;
+}
+
+.reststroke-inbox .reststroke-guarded :is(.reststroke-button, .reststroke-go) > span,
+.reststroke-admin .reststroke-guarded :is(.reststroke-button, .reststroke-go) > span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  margin: -2px -20px;
+  border: 2px dashed transparent;
+  animation: reststroke-off 2s !important;
+}
+
+.reststroke-inbox .reststroke-several .reststroke-pick > button > span {
+  display: block;
+  margin: -6px -12px;
+  padding: 4px 10px;
+  border: 2px dashed transparent;
+  animation: reststroke-off 2s !important;
+}
+
+.reststroke-inbox summary.reststroke-button,
+.reststroke-admin :where(.reststroke-page) summary.reststroke-button {
+  list-style: none;
+}
+
+.reststroke-inbox summary.reststroke-button::-webkit-details-marker,
+.reststroke-admin :where(.reststroke-page) summary.reststroke-button::-webkit-details-marker {
+  display: none;
+}
+
+/* The reason why a button is off takes the place of its help, so that no button moves. */
+.reststroke-inbox .reststroke-under,
+.reststroke-admin .reststroke-under {
+  display: grid;
+  align-content: start;
+  margin-top: 5px;
+}
+
+.reststroke-inbox .reststroke-under > *,
+.reststroke-admin .reststroke-under > * {
+  grid-area: 1 / 1;
+}
+
+.reststroke-inbox .reststroke-late,
+.reststroke-admin .reststroke-late {
+  color: var(--reststroke-ink);
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-late:not([hidden]) + .reststroke-note,
+.reststroke-admin .reststroke-late:not([hidden]) + .reststroke-note {
+  visibility: hidden;
+}
+
+/* The reasons open under the two buttons, so that nothing above moves. */
+.reststroke-inbox .reststroke-reasons,
+.reststroke-admin .reststroke-reasons {
+  display: grid;
+  gap: 9px;
+  padding-top: 5px;
+}
+
+.reststroke-inbox .reststroke-two .reststroke-reasons,
+.reststroke-admin .reststroke-two .reststroke-reasons {
+  width: calc(200% + 10px);
+  padding-top: 2.875rem;
+}
+
+.reststroke-inbox .reststroke-why > summary:not(.reststroke-button),
+.reststroke-admin .reststroke-why > summary:not(.reststroke-button),
+.reststroke-inbox .reststroke-fold > summary,
+.reststroke-admin .reststroke-fold > summary {
+  display: inline-block;
+  padding: 6px 0;
+  color: var(--reststroke-pen);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* The same words when the refusal is off, in the same place. */
+.reststroke-inbox .reststroke-button-quiet:has(+ .reststroke-why),
+.reststroke-admin .reststroke-button-quiet:has(+ .reststroke-why) {
+  display: block;
+  min-height: 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--reststroke-ink-soft);
+  font-size: inherit;
+  font-weight: 400;
+  line-height: inherit;
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+
+.reststroke-inbox .reststroke-always,
+.reststroke-admin .reststroke-always {
+  margin-top: 10px;
+}
+
+.reststroke-inbox .reststroke-changed,
+.reststroke-admin .reststroke-changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 1.5px solid var(--reststroke-line);
+  font-weight: 600;
+}
+
+.reststroke-inbox .reststroke-notice,
+.reststroke-admin .reststroke-notice {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* With the reasons open, the notice shows inside them, near the field that the person
+   reads, and not here. */
+.reststroke-inbox .reststroke-why[open] ~ .reststroke-changed,
+.reststroke-admin .reststroke-why[open] ~ .reststroke-changed,
+.reststroke-inbox .reststroke-two:has(> .reststroke-why[open]) ~ .reststroke-changed,
+.reststroke-admin .reststroke-two:has(> .reststroke-why[open]) ~ .reststroke-changed {
+  display: none;
+}
+
+.reststroke-inbox .reststroke-reasons .reststroke-changed,
+.reststroke-admin .reststroke-reasons .reststroke-changed {
+  margin-top: 0;
+}
+
+/* The reasons, each one a button that refuses. Their row keeps its room when they go off,
+   and the notice comes in their place. With the buttons still there, it comes under
+   them. */
+.reststroke-inbox .reststroke-place,
+.reststroke-admin .reststroke-place {
+  display: grid;
+  gap: 9px;
+}
+
+.reststroke-inbox .reststroke-pick,
+.reststroke-admin .reststroke-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.reststroke-inbox .reststroke-pick[hidden],
+.reststroke-admin .reststroke-pick[hidden] {
+  display: flex !important;
+  visibility: hidden;
+}
+
+.reststroke-inbox .reststroke-pick[hidden],
+.reststroke-admin .reststroke-pick[hidden],
+.reststroke-inbox .reststroke-pick[hidden] + .reststroke-changed,
+.reststroke-admin .reststroke-pick[hidden] + .reststroke-changed {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+
+.reststroke-inbox .reststroke-pick > button,
+.reststroke-admin .reststroke-pick > button {
+  flex: 1 0 auto;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* The keyboard brings the field to the bottom of the window, so the reasons, or the notice
+   that takes their place, would be out of it. This keeps their room free under the field;
+   a low window keeps half of its height for the field. The browser reads it on the root
+   element only. */
+html:has(.reststroke-inbox .reststroke-why[open]),
+html:has(.reststroke-admin .reststroke-reasons) {
+  scroll-padding-bottom: min(16rem, 50vh);
+}
+
+/* What the person chose, when the page comes back: the button that they pressed. */
+.reststroke-inbox .reststroke-pick > .reststroke-chosen:not(:hover, :disabled),
+.reststroke-admin .reststroke-pick > .reststroke-chosen:not(:hover, :disabled) {
+  background: var(--reststroke-pen);
+  color: var(--reststroke-on-pen);
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-pick > button,
+  .reststroke-admin .reststroke-pick > button {
+    flex-basis: 100%;
+    min-height: 44px;
+  }
+}
+
+/* Under the sheet: what one opens only when needed. */
+.reststroke-inbox .reststroke-more,
+.reststroke-admin .reststroke-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 30px;
+  max-width: 80rem;
+  margin: 14px auto 0;
+}
+
+.reststroke-inbox .reststroke-more > [open],
+.reststroke-admin .reststroke-more > [open] {
+  flex-basis: 100%;
+}
+
+.reststroke-inbox .reststroke-fold[open],
+.reststroke-admin .reststroke-fold[open] {
+  margin-bottom: 12px;
+  padding: 4px 24px 18px;
+  border: 1px solid var(--reststroke-line);
+  background: var(--reststroke-paper);
+}
+
+.reststroke-inbox .reststroke-fold p,
+.reststroke-admin .reststroke-fold p {
+  max-width: 66ch;
+}
+
+.reststroke-inbox .reststroke-fold p + p,
+.reststroke-admin .reststroke-fold p + p {
+  margin-top: 4px;
+}
+
+.reststroke-inbox .reststroke-fold .reststroke-tip,
+.reststroke-admin .reststroke-fold .reststroke-tip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 6px;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-fold .reststroke-to-ask,
+.reststroke-admin .reststroke-fold .reststroke-to-ask {
+  margin: 2px 0 8px 35px;
+}
+
+.reststroke-inbox .reststroke-who-does,
+.reststroke-admin .reststroke-who-does {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 34px;
+  margin-top: 6px;
+}
+
+.reststroke-inbox .reststroke-who-does h3,
+.reststroke-admin .reststroke-who-does h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 8px;
+}
+
+.reststroke-inbox .reststroke-who-does dt,
+.reststroke-admin .reststroke-who-does dt {
+  margin-top: 8px;
+  color: var(--reststroke-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.reststroke-inbox .reststroke-who-does dd > a,
+.reststroke-admin .reststroke-who-does dd > a {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  min-height: 24px;
+  margin-top: 2px;
+  padding: 3px 0;
+}
+
+.reststroke-inbox .reststroke-definition,
+.reststroke-admin .reststroke-definition {
+  margin: 8px 0 0;
+  font: 0.8125rem/1.5 var(--reststroke-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A hidden character, shown as its escape: it stands out from the text around it. */
+.reststroke-inbox .reststroke-escape,
+.reststroke-admin .reststroke-escape {
+  scroll-margin-top: 30vh;
+  padding: 0 3px;
+  border: 1.5px solid var(--reststroke-mark);
+  color: var(--reststroke-mark);
+  font: 0.82em/1.2 var(--reststroke-mono);
+}
+
+/* A main value of more than 120 characters keeps its place in a normal size. */
+.reststroke-inbox .reststroke-plain dd,
+.reststroke-admin .reststroke-plain dd {
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+
+/* What to read again just before the decision, when the page has one column. */
+.reststroke-inbox .reststroke-recall,
+.reststroke-admin .reststroke-recall {
+  display: none;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-recall,
+  .reststroke-admin .reststroke-recall {
+    display: block;
+    margin-bottom: 12px;
+    border: 1px solid var(--reststroke-rule);
+  }
+
+  .reststroke-inbox .reststroke-recall p,
+  .reststroke-admin .reststroke-recall p {
+    padding: 6px 10px;
+  }
+
+  .reststroke-inbox .reststroke-recall .reststroke-by,
+  .reststroke-admin .reststroke-recall .reststroke-by {
+    display: block;
+  }
+
+  .reststroke-inbox .reststroke-recall .reststroke-asked,
+  .reststroke-admin .reststroke-recall .reststroke-asked {
+    background: var(--reststroke-copy);
+    color: var(--reststroke-copy-ink);
+    white-space: pre-wrap;
+  }
+
+  .reststroke-inbox .reststroke-recall .reststroke-asked .reststroke-by,
+  .reststroke-admin .reststroke-recall .reststroke-asked .reststroke-by {
+    color: var(--reststroke-copy-soft);
+  }
+
+  .reststroke-inbox .reststroke-recall code,
+  .reststroke-admin .reststroke-recall code {
+    display: block;
+    white-space: pre-wrap;
+  }
+
+  .reststroke-inbox .reststroke-recall code span,
+  .reststroke-admin .reststroke-recall code span {
+    color: var(--reststroke-ink-soft);
+  }
+}
+
+/* The decision comes under what goes out, so that nobody accepts before the end of a
+   long value. The line then runs down the left of what goes out. */
+@media (min-width: 56.3125em) {
+  .reststroke-inbox .reststroke-way,
+  .reststroke-admin .reststroke-way {
+    display: grid;
+    grid-template: "effect effect" auto "heard goes" auto "heard you" 1fr "mine mine" auto / 21.125rem minmax(0, 1fr);
+  }
+
+  .reststroke-inbox .reststroke-way .reststroke-goes,
+  .reststroke-admin .reststroke-way .reststroke-goes {
+    padding: 18px 26px 24px 84px;
+  }
+
+  .reststroke-inbox .reststroke-way .reststroke-goes .reststroke-step,
+  .reststroke-admin .reststroke-way .reststroke-goes .reststroke-step {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 4px;
+  }
+
+  .reststroke-inbox .reststroke-way .reststroke-goes .reststroke-step h2,
+  .reststroke-admin .reststroke-way .reststroke-goes .reststroke-step h2 {
+    margin: 0;
+  }
+
+  .reststroke-inbox .reststroke-way .reststroke-goes .reststroke-step .reststroke-ring,
+  .reststroke-admin .reststroke-way .reststroke-goes .reststroke-step .reststroke-ring {
+    position: absolute;
+    top: 0;
+    left: -58px;
+  }
+
+  .reststroke-inbox .reststroke-way .reststroke-goes .reststroke-step::after,
+  .reststroke-admin .reststroke-way .reststroke-goes .reststroke-step::after {
+    display: none;
+  }
+
+  .reststroke-inbox .reststroke-way .reststroke-goes::before,
+  .reststroke-admin .reststroke-way .reststroke-goes::before {
+    content: "";
+    position: absolute;
+    top: 62px;
+    bottom: 0;
+    left: 47px;
+    border-left: 2px solid var(--reststroke-ink);
+  }
+
+  .reststroke-inbox .reststroke-way .reststroke-you,
+  .reststroke-admin .reststroke-way .reststroke-you {
+    padding: 0 26px 20px;
+  }
+
+  .reststroke-inbox .reststroke-way .reststroke-after,
+  .reststroke-admin .reststroke-way .reststroke-after {
+    max-width: 41.25rem;
+  }
+
+  .reststroke-inbox .reststroke-tall .reststroke-heard,
+  .reststroke-admin .reststroke-tall .reststroke-heard {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+}
+
+/* A narrower window: the main value stays on one line. */
+@media (max-width: 82.5em) {
+  .reststroke-inbox .reststroke-main dd,
+  .reststroke-admin .reststroke-main dd {
+    font-size: 1.375rem;
+  }
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-line,
+  .reststroke-admin .reststroke-line {
+    font-size: 0.875rem;
+  }
+
+  .reststroke-inbox .reststroke-deadline,
+  .reststroke-admin .reststroke-deadline {
+    position: relative;
+    flex-basis: 100%;
+  }
+
+  /* The deadline can take two lines here. It keeps them under the status that takes its
+     place, so that no button moves. */
+  .reststroke-inbox .reststroke-deadline > [data-reststroke-hide][hidden],
+  .reststroke-admin .reststroke-deadline > [data-reststroke-hide][hidden] {
+    display: inline !important;
+    visibility: hidden;
+  }
+
+  .reststroke-inbox .reststroke-deadline .reststroke-status:has(+ [hidden]),
+  .reststroke-admin .reststroke-deadline .reststroke-status:has(+ [hidden]) {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .reststroke-inbox .reststroke-up,
+  .reststroke-admin .reststroke-up {
+    display: none;
+  }
+
+  .reststroke-inbox .reststroke-stage,
+  .reststroke-admin .reststroke-stage {
+    display: inline;
+  }
+
+  .reststroke-inbox .reststroke-done:not(:empty),
+  .reststroke-admin .reststroke-done:not(:empty) {
+    flex: 1 1 100%;
+  }
+
+  .reststroke-inbox .reststroke-slip,
+  .reststroke-admin .reststroke-slip {
+    margin: 0 calc(var(--reststroke-gutter, 0px) * -1);
+    border-width: 1px 0;
+  }
+
+  .reststroke-inbox .reststroke-slip h1,
+  .reststroke-admin .reststroke-slip h1 {
+    font-size: 1.3125rem;
+  }
+
+  .reststroke-inbox .reststroke-effect,
+  .reststroke-admin .reststroke-effect {
+    position: relative;
+    z-index: 2;
+    display: block;
+    padding: 11px 16px;
+    background: var(--reststroke-paper);
+  }
+
+  .reststroke-inbox .reststroke-marks,
+  .reststroke-admin .reststroke-marks {
+    margin-top: 5px;
+    font-size: 1rem;
+  }
+
+  .reststroke-inbox .reststroke-tool .reststroke-by,
+  .reststroke-admin .reststroke-tool .reststroke-by {
+    display: block;
+  }
+
+  /* The line runs down the left side, from the agent to the result. */
+  .reststroke-inbox .reststroke-way,
+  .reststroke-admin .reststroke-way {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .reststroke-inbox .reststroke-way::before,
+  .reststroke-admin .reststroke-way::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 28px;
+    border-left: 2px solid var(--reststroke-ink);
+  }
+
+  .reststroke-inbox .reststroke-ring,
+  .reststroke-admin .reststroke-ring {
+    width: 30px;
+    height: 30px;
+  }
+
+  .reststroke-inbox .reststroke-ring .reststroke-sign,
+  .reststroke-admin .reststroke-ring .reststroke-sign {
+    width: 20px;
+    height: 20px;
+  }
+
+  .reststroke-inbox .reststroke-is-now .reststroke-ring,
+  .reststroke-admin .reststroke-is-now .reststroke-ring {
+    box-shadow: 0 0 0 2px var(--reststroke-paper), 0 0 0 4px var(--reststroke-pen);
+  }
+
+  .reststroke-inbox .reststroke-what,
+  .reststroke-admin .reststroke-what {
+    font-size: 1.0625rem;
+  }
+
+  .reststroke-inbox .reststroke-heard,
+  .reststroke-admin .reststroke-heard,
+  .reststroke-inbox .reststroke-agent,
+  .reststroke-admin .reststroke-agent {
+    display: contents;
+  }
+
+  .reststroke-inbox .reststroke-step,
+  .reststroke-admin .reststroke-step {
+    display: flex;
+    align-items: center;
+    min-height: 30px;
+    margin: 0;
+  }
+
+  .reststroke-inbox .reststroke-step h2,
+  .reststroke-admin .reststroke-step h2 {
+    margin: 0;
+  }
+
+  .reststroke-inbox .reststroke-step .reststroke-ring,
+  .reststroke-admin .reststroke-step .reststroke-ring {
+    position: absolute;
+    top: 0;
+    left: -44px;
+  }
+
+  .reststroke-inbox .reststroke-step::after,
+  .reststroke-admin .reststroke-step::after {
+    display: none;
+  }
+
+  .reststroke-inbox .reststroke-agent > .reststroke-step,
+  .reststroke-admin .reststroke-agent > .reststroke-step {
+    margin: 14px 16px 0 58px;
+  }
+
+  .reststroke-inbox .reststroke-agent > .reststroke-step::before,
+  .reststroke-admin .reststroke-agent > .reststroke-step::before {
+    content: "";
+    position: absolute;
+    top: -14px;
+    left: -36px;
+    width: 14px;
+    height: 14px;
+    background: var(--reststroke-paper);
+  }
+
+  .reststroke-inbox .reststroke-agent > .reststroke-bubble,
+  .reststroke-admin .reststroke-agent > .reststroke-bubble {
+    margin: 6px 16px 0 58px;
+    padding: 9px 12px 10px;
+  }
+
+  .reststroke-inbox .reststroke-agent > .reststroke-by,
+  .reststroke-admin .reststroke-agent > .reststroke-by,
+  .reststroke-inbox .reststroke-agent > .reststroke-gone,
+  .reststroke-admin .reststroke-agent > .reststroke-gone,
+  .reststroke-inbox .reststroke-agent > .reststroke-proven,
+  .reststroke-admin .reststroke-agent > .reststroke-proven {
+    margin: 6px 16px 0 58px;
+  }
+
+  .reststroke-inbox .reststroke-bubble::before,
+  .reststroke-admin .reststroke-bubble::before {
+    top: 9px;
+    left: -9px;
+    border-width: 8px 10px 8px 0;
+    border-color: transparent;
+    border-right-color: var(--reststroke-copy);
+  }
+
+  .reststroke-inbox .reststroke-way .reststroke-goes,
+  .reststroke-admin .reststroke-way .reststroke-goes {
+    margin-top: 18px;
+    padding: 0 16px 0 58px;
+  }
+
+  .reststroke-inbox .reststroke-goes .reststroke-step,
+  .reststroke-admin .reststroke-goes .reststroke-step {
+    margin-bottom: 4px;
+  }
+
+  .reststroke-inbox .reststroke-agent > .reststroke-because,
+  .reststroke-admin .reststroke-agent > .reststroke-because {
+    margin-top: 0;
+    padding-top: 0;
+  }
+
+  .reststroke-inbox .reststroke-aside,
+  .reststroke-admin .reststroke-aside {
+    margin: 10px 16px 0 58px;
+    padding: 0;
+  }
+
+  .reststroke-inbox .reststroke-you,
+  .reststroke-admin .reststroke-you {
+    position: relative;
+    margin-top: 18px;
+    padding: 0 16px 18px 14px;
+    background: var(--reststroke-paper);
+  }
+
+  .reststroke-inbox .reststroke-after li,
+  .reststroke-admin .reststroke-after li {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+
+  .reststroke-inbox .reststroke-after li > div,
+  .reststroke-admin .reststroke-after li > div {
+    padding-top: 4px;
+  }
+
+  .reststroke-inbox .reststroke-after li:not(:last-child)::before,
+  .reststroke-admin .reststroke-after li:not(:last-child)::before {
+    top: 30px;
+    left: 14px;
+  }
+
+  .reststroke-inbox .reststroke-not-mine,
+  .reststroke-admin .reststroke-not-mine {
+    order: 4;
+    position: relative;
+    padding: 12px 16px 14px;
+    background: var(--reststroke-paper);
+  }
+
+  .reststroke-inbox .reststroke-args,
+  .reststroke-admin .reststroke-args {
+    display: grid;
+    gap: 10px;
+  }
+
+  .reststroke-inbox .reststroke-long,
+  .reststroke-admin .reststroke-long {
+    display: block;
+  }
+
+  .reststroke-inbox .reststroke-leaving dd,
+  .reststroke-admin .reststroke-leaving dd {
+    font-size: 1.0625rem;
+  }
+
+  .reststroke-inbox .reststroke-long dd,
+  .reststroke-admin .reststroke-long dd {
+    font-size: 0.8125rem;
+  }
+
+  .reststroke-inbox .reststroke-fold[open],
+  .reststroke-admin .reststroke-fold[open] {
+    padding: 4px 14px 16px;
+  }
+
+  .reststroke-inbox .reststroke-who-does,
+  .reststroke-admin .reststroke-who-does {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
+
+/* Forced colours drop the backgrounds and the shadows. What they said becomes a
+   border, and the ring of the call keeps the colours of the system for a choice. */
+@media (forced-colors: active) {
+  .reststroke-inbox .reststroke-bubble,
+  .reststroke-admin .reststroke-bubble {
+    border: 1px solid;
+  }
+
+  .reststroke-inbox .reststroke-bubble:has(+ .reststroke-because),
+  .reststroke-admin .reststroke-bubble:has(+ .reststroke-because) {
+    border-bottom: 0;
+  }
+
+  .reststroke-inbox .reststroke-because,
+  .reststroke-admin .reststroke-because {
+    border-top: 0;
+  }
+
+  .reststroke-inbox .reststroke-bubble::before,
+  .reststroke-admin .reststroke-bubble::before,
+  .reststroke-inbox .reststroke-pin span::before,
+  .reststroke-admin .reststroke-pin span::before {
+    display: none;
+  }
+
+  .reststroke-inbox .reststroke-pin span,
+  .reststroke-admin .reststroke-pin span {
+    border: 1px solid;
+  }
+
+  .reststroke-inbox .reststroke-ring,
+  .reststroke-admin .reststroke-ring {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .reststroke-inbox .reststroke-is-on .reststroke-ring,
+  .reststroke-admin .reststroke-is-on .reststroke-ring,
+  .reststroke-inbox .reststroke-is-stop .reststroke-ring,
+  .reststroke-admin .reststroke-is-stop .reststroke-ring {
+    background: CanvasText;
+    color: Canvas;
+  }
+
+  .reststroke-inbox .reststroke-is-now .reststroke-ring,
+  .reststroke-admin .reststroke-is-now .reststroke-ring {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+  }
+
+  .reststroke-inbox .reststroke-is-next .reststroke-ring,
+  .reststroke-admin .reststroke-is-next .reststroke-ring,
+  .reststroke-inbox .reststroke-is-never .reststroke-ring,
+  .reststroke-admin .reststroke-is-never .reststroke-ring {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+
+/* A decided sheet leaves, and the next one is under it. The browser does it between
+   two pages, with no script. */
+@media (prefers-reduced-motion: no-preference) {
+  .reststroke-inbox button,
+  .reststroke-admin :where(.reststroke-page) button,
+  .reststroke-inbox .reststroke-button,
+  .reststroke-admin .reststroke-button {
+    transition: background-color 0.12s;
+  }
+
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(reststroke-sheet) {
+    z-index: 1;
+    animation: reststroke-leave 0.22s ease-in both;
+  }
+
+  ::view-transition-new(reststroke-sheet) {
+    animation: none;
+  }
+
+  ::view-transition-group(reststroke-sheet) {
+    animation-duration: 0.22s;
+  }
+
+  ::view-transition-image-pair(reststroke-sheet) {
+    isolation: auto;
+  }
+}
+
+@keyframes reststroke-leave {
+  to {
+    opacity: 0;
+    transform: translateX(-60px) rotate(-1.5deg);
+  }
+}
+
+@keyframes reststroke-hold {
+  from,
+  to {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+@keyframes reststroke-off {
+  from,
+  to {
+    visibility: visible;
+    border-color: var(--reststroke-ink-soft);
+    background: var(--reststroke-paper);
+    color: var(--reststroke-ink-soft);
+  }
+}
+
+/* The list of the calls to decide. The kinds of work stand on the left. */
+.reststroke-inbox .reststroke-with-rail {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 0 32px;
+  min-height: calc(100vh - 48px);
+  margin: 0 0 -48px calc(var(--reststroke-gutter) * -1);
+}
+
+.reststroke-inbox .reststroke-rail {
+  padding: 14px 0 14px var(--reststroke-gutter);
+  background: var(--reststroke-desk);
+}
+
+/* With many kinds, the filter scrolls by itself, so that each link can come into view.
+   What scrolls also cuts: the padding keeps room for the ring of the focus. */
+.reststroke-inbox .reststroke-rail nav {
+  position: sticky;
+  top: 8px;
+  display: grid;
+  max-height: calc(100vh - 16px);
+  margin: 4px -6px 0 -14px;
+  padding: 6px 6px 6px 14px;
+  overflow-y: auto;
+}
+
+.reststroke-inbox .reststroke-rail a {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-left: -8px;
+  padding: 7px 14px 7px 8px;
+  color: var(--reststroke-ink);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.reststroke-inbox .reststroke-rail a:hover {
+  text-decoration: underline;
+}
+
+.reststroke-inbox .reststroke-rail a[aria-current] {
+  background: var(--reststroke-paper);
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-rail a span {
+  flex: none;
+  color: var(--reststroke-ink-soft);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.reststroke-inbox .reststroke-body {
+  padding-top: 14px;
+}
+
+.reststroke-inbox .reststroke-with-rail .reststroke-body {
+  padding-bottom: 48px;
+}
+
+.reststroke-inbox .reststroke-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding-bottom: 14px;
+}
+
+.reststroke-inbox .reststroke-start .reststroke-button {
+  background: var(--reststroke-pen);
+  color: var(--reststroke-on-pen);
+}
+
+.reststroke-inbox .reststroke-list {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+}
+
+.reststroke-inbox .reststroke-list :is(th, td) {
+  padding: 8px 16px 8px 0;
+  border-bottom: 1px solid var(--reststroke-rule);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+/* The head and the bar of the refusal stay in view. A browser scrolls a focused element
+   to the edge of the window, so each one keeps the height of the head free above it, and
+   the height of the bar below it (WCAG 2.2, 2.4.11). */
+.reststroke-inbox .reststroke-list thead :is(th, td) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 38px;
+  padding: 0 16px 0 0;
+  border-bottom: 2px solid var(--reststroke-line);
+  background: var(--reststroke-paper);
+  font-weight: 700;
+  line-height: 1.2;
+  vertical-align: middle;
+}
+
+.reststroke-inbox .reststroke-list tbody :is(a, input) {
+  scroll-margin-block: 60px 8rem;
+}
+
+.reststroke-inbox .reststroke-list thead a {
+  scroll-margin-bottom: 8rem;
+}
+
+.reststroke-inbox .reststroke-list thead a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  color: var(--reststroke-ink);
+  text-decoration: none;
+}
+
+.reststroke-inbox .reststroke-list thead a:hover {
+  text-decoration: underline;
+}
+
+/* The second value gives the arrow an empty name: "aria-sort" already says it. A
+   browser that does not read it keeps the first one. */
+.reststroke-inbox .reststroke-list [aria-sort] a::after {
+  margin-left: 6px;
+  content: "\25B2";
+  content: "\25B2" / "";
+  font-size: 0.5625rem;
+}
+
+.reststroke-inbox .reststroke-list [aria-sort="descending"] a::after {
+  content: "\25BC";
+  content: "\25BC" / "";
+}
+
+.reststroke-inbox .reststroke-list tbody tr:hover > * {
+  background: var(--reststroke-pen-soft);
+}
+
+.reststroke-inbox .reststroke-list .reststroke-by {
+  display: block;
+}
+
+/* The reason is a text to read: in the colour of the links it would look like one. */
+.reststroke-inbox .reststroke-list .reststroke-reason {
+  color: inherit;
+}
+
+.reststroke-inbox .reststroke-list tbody a {
+  display: block;
+  text-decoration: none;
+}
+
+.reststroke-inbox .reststroke-list tbody a:hover .reststroke-sentence {
+  text-decoration: underline;
+}
+
+.reststroke-inbox .reststroke-sentence {
+  display: block;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-value {
+  display: block;
+  color: var(--reststroke-ink);
+  font: 0.875rem/1.4 var(--reststroke-mono);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-key {
+  color: var(--reststroke-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.reststroke-inbox .reststroke-value .reststroke-by {
+  font-family: var(--reststroke-sans);
+  letter-spacing: normal;
+}
+
+.reststroke-inbox .reststroke-mark {
+  display: flex;
+  gap: 8px;
+  color: var(--reststroke-mark);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-mark::before {
+  content: "";
+  flex: none;
+  border-left: 4px solid currentcolor;
+}
+
+.reststroke-inbox .reststroke-waits {
+  font-weight: 700;
+}
+
+.reststroke-inbox .reststroke-cell-action {
+  width: 42%;
+}
+
+.reststroke-inbox .reststroke-list .reststroke-cell-tick {
+  width: 40px;
+  padding-right: 12px;
+}
+
+.reststroke-inbox .reststroke-cell-tick input {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: 6px 0;
+}
+
+.reststroke-inbox .reststroke-ticked {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 12px 0;
+  border-top: 2px solid var(--reststroke-line);
+  background: var(--reststroke-paper);
+}
+
+/* The bar waits for the first tick, and counts them. A browser that does not know :has()
+   always shows it, with no count: else nobody could start a refusal there. */
+@supports selector(:has(a)) {
+  .reststroke-inbox .reststroke-picking:not(:has(.reststroke-cell-tick :checked)) .reststroke-ticked {
+    display: none;
+  }
+
+  .reststroke-inbox .reststroke-picking {
+    counter-reset: reststroke-ticked;
+  }
+
+  .reststroke-inbox .reststroke-cell-tick :checked {
+    counter-increment: reststroke-ticked;
+  }
+
+  .reststroke-inbox .reststroke-ticked button::after {
+    margin-left: 0.3em;
+    content: "(" counter(reststroke-ticked) ")";
+  }
+}
+
+/* Each flag has its own bar: the room between two of them says where one ends. */
+.reststroke-inbox .reststroke-cell-flags li + li {
+  margin-top: 6px;
+}
+
+/* A long name breaks, so it takes no width from the flags. */
+.reststroke-inbox .reststroke-cell-requester {
+  max-width: 32ch;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-cell-expires {
+  font-variant-numeric: tabular-nums;
+}
+
+.reststroke-inbox .reststroke-list .reststroke-soon,
+.reststroke-inbox .reststroke-list .reststroke-soon .reststroke-by {
+  color: var(--reststroke-ink);
+  font-weight: 700;
+}
+
+@media (min-width: 56.3125em) {
+  .reststroke-inbox .reststroke-cell-expires {
+    white-space: nowrap;
+  }
+
+  .reststroke-inbox tr:has(> .reststroke-cell-flags) > .reststroke-cell-action {
+    width: 35%;
+  }
+
+  .reststroke-inbox .reststroke-cell-flags {
+    width: 25%;
+  }
+
+  .reststroke-inbox tr:has(> .reststroke-cell-flags) > .reststroke-cell-requester {
+    width: 18%;
+  }
+}
+
+/* Between a phone and a wide window, the time left takes two lines and gives its room
+   to the names. */
+@media (min-width: 56.3125em) and (max-width: 73.75em) {
+  .reststroke-inbox .reststroke-cell-expires {
+    white-space: normal;
+  }
+
+  .reststroke-inbox tr:has(> .reststroke-cell-flags) > .reststroke-cell-action {
+    width: 30%;
+  }
+
+  .reststroke-inbox tr:has(> .reststroke-cell-flags) > .reststroke-cell-requester {
+    width: 22%;
+  }
+}
+
+/* On a narrow screen a call is a block, and the head is one line of links. The kinds
+   stand above, and the tab already gives the title that the eye does not see. */
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-with-rail {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-height: 0;
+    margin: 0 calc(var(--reststroke-gutter) * -1);
+  }
+
+  .reststroke-inbox .reststroke-rail {
+    padding: 8px var(--reststroke-gutter);
+  }
+
+  .reststroke-inbox .reststroke-rail h1 {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .reststroke-inbox .reststroke-rail nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .reststroke-inbox .reststroke-rail a {
+    margin: 0;
+    padding: 8px;
+  }
+
+  .reststroke-inbox .reststroke-with-rail .reststroke-body {
+    padding: 10px var(--reststroke-gutter) 0;
+  }
+
+  .reststroke-inbox .reststroke-list,
+  .reststroke-inbox .reststroke-list :is(thead, tbody, th, td) {
+    display: block;
+  }
+
+  .reststroke-inbox .reststroke-list thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    border-bottom: 2px solid var(--reststroke-line);
+    background: var(--reststroke-paper);
+  }
+
+  .reststroke-inbox .reststroke-list thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 14px;
+  }
+
+  .reststroke-inbox .reststroke-list thead tr::before {
+    color: var(--reststroke-ink-soft);
+    content: attr(data-label);
+    font-size: 0.875rem;
+  }
+
+  .reststroke-inbox .reststroke-list thead th {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    font-weight: 400;
+  }
+
+  .reststroke-inbox .reststroke-list thead a {
+    min-height: 36px;
+    font-size: 0.875rem;
+    text-decoration: underline;
+  }
+
+  .reststroke-inbox .reststroke-list [aria-sort] a {
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .reststroke-inbox .reststroke-list tbody tr {
+    display: grid;
+    gap: 2px 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--reststroke-rule);
+  }
+
+  .reststroke-inbox .reststroke-list tbody :is(th, td) {
+    width: auto;
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .reststroke-inbox .reststroke-list td:empty {
+    display: none;
+  }
+
+  .reststroke-inbox .reststroke-list :is(.reststroke-cell-requester, .reststroke-cell-expires) {
+    font-size: 0.875rem;
+  }
+
+  .reststroke-inbox .reststroke-list td.reststroke-cell-requester {
+    order: 1;
+    color: var(--reststroke-ink-soft);
+  }
+
+  .reststroke-inbox .reststroke-picking .reststroke-list tbody tr {
+    position: relative;
+    padding-left: 40px;
+  }
+
+  /* The names of the boxes still read the text of the head. */
+  .reststroke-inbox .reststroke-list thead .reststroke-cell-tick {
+    display: none;
+  }
+
+  .reststroke-inbox .reststroke-list tbody tr > .reststroke-cell-tick {
+    position: absolute;
+    top: 2px;
+    left: 0;
+    width: 44px;
+    height: 44px;
+    background: none;
+  }
+
+  .reststroke-inbox .reststroke-cell-tick input {
+    margin: 8px 0;
+  }
+
+  .reststroke-inbox .reststroke-list tbody :is(a, input) {
+    scroll-margin-block: 90px 11rem;
+  }
+
+  .reststroke-inbox .reststroke-list thead a {
+    scroll-margin-bottom: 11rem;
+  }
+
+  .reststroke-inbox .reststroke-ticked button {
+    width: 100%;
+  }
+
+  .reststroke-inbox .reststroke-list td .reststroke-by {
+    display: inline;
+    font-size: inherit;
+  }
+
+  .reststroke-inbox .reststroke-list td .reststroke-by::before {
+    content: "(";
+  }
+
+  .reststroke-inbox .reststroke-list td .reststroke-by::after {
+    content: ")";
+  }
+}
+
+/* Several calls to refuse: the list without its head, then the reasons. */
+.reststroke-inbox .reststroke-several .reststroke-list {
+  width: calc(100% - 52px);
+  margin: 0 26px 10px;
+}
+
+.reststroke-inbox .reststroke-several .reststroke-list tr:last-child > * {
+  border-bottom: 0;
+}
+
+.reststroke-inbox .reststroke-several > section {
+  padding: 12px 26px 14px;
+  border-top: 1px solid var(--reststroke-line);
+}
+
+.reststroke-inbox .reststroke-several .reststroke-reasons {
+  padding-bottom: 12px;
+}
+
+@media (min-width: 56.3125em) {
+  .reststroke-inbox .reststroke-several .reststroke-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .reststroke-inbox .reststroke-several .reststroke-field > input {
+    flex: 1 1 300px;
+    margin: 0 0 0 8px;
+  }
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-several .reststroke-list {
+    width: auto;
+    margin: 0 16px 6px;
+  }
+
+  .reststroke-inbox .reststroke-several .reststroke-list tr:last-child {
+    border-bottom: 0;
+  }
+
+  .reststroke-inbox .reststroke-several > section {
+    padding: 12px 16px;
+  }
+}
+
+/* The page of one rule: its sentence, what it comes from or did, and what to do. The words
+   carry the weight, so that each name and value stands apart from them. */
+.reststroke-inbox .reststroke-one-rule h1 {
+  font-size: 1.375rem;
+  line-height: 1.35;
+  text-wrap: wrap;
+}
+
+.reststroke-inbox .reststroke-one-rule :is(h1, .reststroke-strong) code {
+  font-weight: 400;
+}
+
+.reststroke-inbox .reststroke-one-rule .reststroke-effect {
+  display: block;
+}
+
+.reststroke-inbox .reststroke-one-rule .reststroke-effect .reststroke-by {
+  margin-top: 2px;
+}
+
+.reststroke-inbox .reststroke-halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.reststroke-inbox .reststroke-one-rule section {
+  padding: 14px 26px 20px;
+}
+
+.reststroke-inbox .reststroke-halves > section + section {
+  border-left: 1px solid var(--reststroke-line);
+}
+
+.reststroke-inbox .reststroke-one-rule section :is(p, .reststroke-list) + p {
+  margin-top: 8px;
+}
+
+.reststroke-inbox .reststroke-halves h2 + .reststroke-strong {
+  margin-top: 6px;
+}
+
+.reststroke-inbox .reststroke-act {
+  padding: 14px 26px 16px;
+}
+
+.reststroke-inbox .reststroke-one-rule > :is(section, .reststroke-halves) + .reststroke-act {
+  border-top: 3px solid var(--reststroke-pen);
+}
+
+.reststroke-inbox .reststroke-act > * + * {
+  margin-top: 10px;
+}
+
+.reststroke-inbox .reststroke-act form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.reststroke-inbox .reststroke-act a {
+  display: inline-block;
+  padding: 3px 0;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-one-rule h1 {
+    font-size: 1.1875rem;
+  }
+
+  .reststroke-inbox .reststroke-halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reststroke-inbox .reststroke-one-rule section,
+  .reststroke-inbox .reststroke-act {
+    padding: 12px 16px 14px;
+  }
+
+  .reststroke-inbox .reststroke-halves > section + section {
+    border-top: 1px solid var(--reststroke-line);
+    border-left: 0;
+  }
+}
+
+/* The page with no call left, and what the person decided today. */
+.reststroke-inbox .reststroke-over {
+  max-width: 900px;
+  padding: 56px 0;
+}
+
+.reststroke-inbox .reststroke-over h1 {
+  font-size: 2.5rem;
+}
+
+.reststroke-inbox .reststroke-over > p {
+  margin-top: 8px;
+  font-size: 1.0625rem;
+}
+
+.reststroke-inbox .reststroke-over h2 {
+  margin: 40px 0 6px;
+  font-size: 1.125rem;
+}
+
+.reststroke-inbox .reststroke-over .reststroke-list {
+  margin-top: 0;
+}
+
+.reststroke-inbox .reststroke-cell-tool {
+  width: 18%;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-over {
+    padding: 28px 0;
+  }
+
+  .reststroke-inbox .reststroke-over h1 {
+    font-size: 1.875rem;
+  }
+
+  .reststroke-inbox .reststroke-over .reststroke-list {
+    margin-top: 10px;
+    border-top: 2px solid var(--reststroke-line);
+  }
+
+  .reststroke-inbox .reststroke-over .reststroke-list thead {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .reststroke-inbox .reststroke-list td[data-label]::before {
+    color: var(--reststroke-ink-soft);
+    content: attr(data-label) " ";
+    font-size: 0.8125rem;
+  }
+}
+
+/* The page "Follow-up": a menu wide enough for the name of a tool, and one style for the
+   title, the texts and the links above a table. */
+.reststroke-inbox .reststroke-rail .reststroke-rail-tool {
+  padding-left: 8px;
+  font-weight: 400;
+}
+
+.reststroke-inbox .reststroke-rail-tool code {
+  font-size: 0.8125rem;
+  letter-spacing: -0.03em;
+}
+
+.reststroke-inbox .reststroke-views .reststroke-body > h2 {
+  margin-bottom: 4px;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-views .reststroke-body > :is(p, ul) {
+  max-width: 72ch;
+}
+
+.reststroke-inbox .reststroke-views .reststroke-body > ul {
+  margin: 4px 0 12px;
+}
+
+.reststroke-inbox .reststroke-views .reststroke-body > ul > li {
+  padding: 3px 0;
+}
+
+.reststroke-inbox .reststroke-one-rule section > nav,
+.reststroke-inbox .reststroke-views .reststroke-body > nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  padding: 12px 0;
+}
+
+.reststroke-inbox .reststroke-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 16px;
+  padding: 10px 0 14px;
+}
+
+.reststroke-inbox .reststroke-search label {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.8125rem;
+}
+
+.reststroke-inbox .reststroke-search ul {
+  flex-basis: 100%;
+  color: var(--reststroke-ink);
+  font-weight: 700;
+}
+
+/* The tables: the action takes what the other columns leave, and a date holds on one line. */
+.reststroke-inbox .reststroke-follow :is(.reststroke-cell-number, .reststroke-cell-date) {
+  font-variant-numeric: tabular-nums;
+}
+
+.reststroke-inbox .reststroke-follow :is(td, tbody th) {
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-cell-number a {
+  text-decoration: underline;
+}
+
+/* The words of the request that the calls under it pass on. */
+.reststroke-inbox .reststroke-follow .reststroke-passed-on td {
+  padding: 9px 14px;
+  border-bottom-color: var(--reststroke-line);
+  background: var(--reststroke-copy);
+  color: var(--reststroke-copy-ink);
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-passed-on .reststroke-by {
+  color: var(--reststroke-copy-soft);
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-passed-text {
+  display: block;
+  max-width: 70ch;
+  margin-top: 2px;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-by-rule td {
+  color: var(--reststroke-ink-soft);
+  font-size: 0.875rem;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-by-rule summary {
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.reststroke-inbox .reststroke-follow .reststroke-by-rule li {
+  padding: 6px 0;
+}
+
+@media (min-width: 56.3125em) {
+  .reststroke-inbox .reststroke-follow :is(.reststroke-cell-number, .reststroke-cell-date) {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  .reststroke-inbox .reststroke-follow .reststroke-cell-action {
+    width: auto;
+  }
+
+  .reststroke-inbox .reststroke-follow .reststroke-cell-decision {
+    width: 18%;
+  }
+
+  .reststroke-inbox .reststroke-follow .reststroke-cell-tool {
+    width: 12%;
+  }
+
+  .reststroke-inbox .reststroke-follow .reststroke-cell-requester {
+    width: 20%;
+  }
+
+  .reststroke-inbox .reststroke-one-rule :is(.reststroke-cell-number, .reststroke-cell-date) {
+    padding-right: 48px;
+  }
+
+  .reststroke-inbox .reststroke-one-rule .reststroke-cell-tool {
+    width: 24%;
+  }
+
+  .reststroke-inbox .reststroke-one-rule .reststroke-cell-decision {
+    width: auto;
+  }
+}
+
+@media (min-width: 60em) {
+  .reststroke-inbox .reststroke-views {
+    grid-template-columns: 256px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-rail .reststroke-rail-tool {
+    flex-basis: 100%;
+    padding-left: 24px;
+  }
+
+  .reststroke-inbox .reststroke-search {
+    display: grid;
+  }
+
+  .reststroke-inbox .reststroke-follow {
+    border-top: 2px solid var(--reststroke-line);
+  }
+
+  .reststroke-inbox .reststroke-follow thead {
+    position: absolute;
+    left: -9999px;
+  }
+
+  /* The number stands at the right of the action. */
+  .reststroke-inbox .reststroke-follow tbody tr:has(> .reststroke-cell-action) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .reststroke-inbox .reststroke-follow tbody tr:has(> .reststroke-cell-action) > * {
+    grid-column: 1 / -1;
+  }
+
+  .reststroke-inbox .reststroke-follow tbody tr > .reststroke-cell-action {
+    grid-area: 1 / 1;
+  }
+
+  .reststroke-inbox .reststroke-follow tbody .reststroke-cell-action + td {
+    grid-row: 2;
+  }
+
+  .reststroke-inbox .reststroke-follow tbody tr:has(> .reststroke-cell-action) > .reststroke-cell-number {
+    grid-area: 1 / 2;
+    color: var(--reststroke-ink-soft);
+    font-size: 0.875rem;
+  }
+
+  .reststroke-inbox .reststroke-follow .reststroke-cell-date {
+    order: 2;
+    font-size: 0.875rem;
+  }
+
+  .reststroke-inbox .reststroke-one-rule .reststroke-cell-date {
+    order: 0;
+  }
+}
+
+/* What reststroke noticed: a block with a frame, so it reads as a different voice than the agent. */
+.reststroke-inbox .reststroke-facts,
+.reststroke-admin .reststroke-facts {
+  margin-top: 14px;
+  padding: 8px 12px 9px;
+  border: 1.5px solid var(--reststroke-line);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-facts code,
+.reststroke-admin .reststroke-facts code {
+  font: 600 0.9375rem/1.4 var(--reststroke-mono);
+}
+
+.reststroke-inbox .reststroke-facts p + p,
+.reststroke-admin .reststroke-facts p + p {
+  margin-top: 3px;
+}
+
+.reststroke-inbox .reststroke-facts .reststroke-proof,
+.reststroke-admin .reststroke-facts .reststroke-proof {
+  font-weight: 400;
+}
+
+/* A page of boxes to choose: the question, the boxes in rows, a group that opens, the
+   button that saves. "reststroke-beside" puts a column of explanations next to the
+   form, and under it on a narrow screen. A row holds one box, with or without a group
+   of reasons inside. "reststroke-tick" and "reststroke-note" are drawn above. */
+.reststroke-inbox .reststroke-beside {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 0 56px;
+  align-items: start;
+  max-width: 80rem;
+  padding-top: 20px;
+}
+
+.reststroke-inbox .reststroke-beside > :is(header, .reststroke-list, .reststroke-strong) {
+  grid-column: 1 / -1;
+}
+
+.reststroke-inbox .reststroke-beside h1 {
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-beside > header p {
+  max-width: 72ch;
+  margin-top: 4px;
+}
+
+.reststroke-inbox .reststroke-beside > .reststroke-strong {
+  margin-top: 14px;
+}
+
+.reststroke-inbox .reststroke-beside > section {
+  padding-top: 8px;
+}
+
+.reststroke-inbox .reststroke-beside > :is(.reststroke-list, .reststroke-strong) + section {
+  padding-top: 24px;
+}
+
+.reststroke-inbox .reststroke-beside > section > p {
+  margin-top: 6px;
+}
+
+.reststroke-inbox .reststroke-beside .reststroke-apart {
+  margin-top: 28px;
+}
+
+.reststroke-inbox .reststroke-beside > section a {
+  display: inline-block;
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-choices {
+  max-width: 47.5rem;
+  margin-top: 14px;
+}
+
+.reststroke-inbox .reststroke-choices .reststroke-button {
+  margin-top: 18px;
+}
+
+.reststroke-inbox .reststroke-choices > .reststroke-field {
+  max-width: 24rem;
+}
+
+.reststroke-inbox .reststroke-choices > :is(.reststroke-error, .reststroke-field) + .reststroke-field {
+  margin-top: 14px;
+}
+
+.reststroke-inbox .reststroke-choice {
+  border-bottom: 1px solid var(--reststroke-rule);
+}
+
+.reststroke-inbox .reststroke-choice > .reststroke-tick {
+  min-height: 44px;
+  padding: 6px 0;
+  font-size: 1rem;
+}
+
+.reststroke-inbox .reststroke-choice > .reststroke-tick b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-choice details {
+  padding: 0 0 10px 27px;
+}
+
+.reststroke-inbox .reststroke-choice summary {
+  padding: 3px 0;
+  color: var(--reststroke-pen);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.reststroke-inbox .reststroke-choice summary .reststroke-note {
+  font-size: inherit;
+  margin-left: 8px;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-choice details .reststroke-tick {
+  align-items: flex-start;
+  min-height: 30px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-choice details .reststroke-tick input {
+  margin-top: 2px;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-beside {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .reststroke-inbox .reststroke-beside > section {
+    padding-top: 28px;
+  }
+
+  .reststroke-inbox .reststroke-choice details .reststroke-tick {
+    min-height: 44px;
+  }
+
+  .reststroke-inbox .reststroke-choice summary {
+    padding: 10px 0;
+  }
+}
+
+/* The rules of a person: a table with the button that removes a rule in each row. */
+.reststroke-inbox .reststroke-beside > .reststroke-list td {
+  vertical-align: middle;
+}
+
+@media (min-width: 56.3125em) {
+  .reststroke-inbox .reststroke-beside > .reststroke-list td {
+    white-space: nowrap;
+  }
+
+  .reststroke-inbox .reststroke-beside > .reststroke-list :is(th, td):last-child {
+    width: 1%;
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-beside > .reststroke-list .reststroke-cell-date {
+    order: 0;
+  }
+
+  .reststroke-inbox .reststroke-beside > .reststroke-list td:last-child {
+    margin-top: 6px;
+  }
+}
+
+/* The review page of a tool in the admin: the text of the definition keeps its line
+   feeds and breaks anywhere, and the blocks of the page are set apart. */
+.reststroke-admin .reststroke-wrap {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.reststroke-admin .reststroke-review > * {
+  overflow-wrap: anywhere;
+}
+
+.reststroke-admin .reststroke-review > * + * {
+  margin-top: 12px;
+}
+
+.reststroke-admin .reststroke-review h2 {
+  margin-top: 24px;
+}
+
+.reststroke-admin .reststroke-review .reststroke-next {
+  margin-left: 0;
+}
+
+.reststroke-admin .reststroke-review pre {
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--darkened-bg);
+}
+
+/* The page that activates a rule, in the look of the admin: what changes is larger than
+   what stays. A value is a text of any length, so it breaks anywhere. */
+.reststroke-admin .reststroke-activation {
+  overflow-wrap: anywhere;
+}
+
+.reststroke-admin .reststroke-activation > p:not([class]),
+.reststroke-admin .reststroke-activation table ~ p {
+  max-width: 72ch;
+}
+
+.reststroke-admin .reststroke-activation h2 {
+  margin: 24px 0 6px;
+  font-size: 1rem;
+}
+
+.reststroke-admin .reststroke-activation table {
+  min-width: 30rem;
+  margin-top: 6px;
+}
+
+.reststroke-admin .reststroke-activation tbody th {
+  width: 12.5rem;
+  color: var(--body-fg);
+  font-weight: 700;
+  overflow-wrap: normal;
+}
+
+.reststroke-admin .reststroke-activation td {
+  min-width: 6rem;
+}
+
+.reststroke-admin .reststroke-activation .reststroke-change td {
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+.reststroke-admin .reststroke-activation del {
+  color: var(--body-quiet-color);
+}
+
+.reststroke-admin .reststroke-activation table ~ :is(p, form) {
+  margin-top: 16px;
+}
+
+.reststroke-admin .reststroke-activation table ~ p {
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-admin .reststroke-activation table {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .reststroke-admin .reststroke-activation :is(th, td) {
+    padding-inline: 6px;
+  }
+
+  .reststroke-admin .reststroke-activation tbody th {
+    width: auto;
+    min-width: 6rem;
+    overflow-wrap: anywhere;
+  }
+
+  .reststroke-admin .reststroke-activation td {
+    min-width: 4.5rem;
+  }
+}

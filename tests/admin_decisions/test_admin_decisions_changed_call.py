@@ -1,6 +1,5 @@
 import pytest
 from admin_decisions_helpers import (
-    REFUSED_MESSAGE,
     accept_url,
     change_url,
     last_entry,
@@ -8,6 +7,7 @@ from admin_decisions_helpers import (
     page_levels,
     page_messages,
     refuse_url,
+    refused_message,
 )
 from django.contrib import messages
 from tools import client_of
@@ -23,6 +23,7 @@ CHANGED_MESSAGE = (
     "Cet appel a changé depuis son arrivée\u00a0: il ne peut pas être accepté, "
     "seulement refusé. Relisez-le avant de le refuser."
 )
+CHANGED_CLICK_MESSAGE = "Rien n’est envoyé\u00a0: le contenu a changé. Relisez l’appel."
 
 
 def test_a_call_changed_before_the_decision_can_only_be_refused(call, decider):
@@ -45,16 +46,16 @@ def test_a_call_changed_before_the_decision_can_only_be_refused(call, decider):
     response = client.post(accept_url(call), {"fingerprint": fingerprint})
     assert response.status_code == 302
     assert response.url == refuse_url(call)
-    assert page_messages(response) == [CHANGED_MESSAGE]
+    assert page_messages(response) == [CHANGED_CLICK_MESSAGE]
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
     assert not Decision.objects.exists()
     assert last_entry(call).reason_code == FINGERPRINT_MISMATCH
     client.get(response.url)
     response = client.post(
-        refuse_url(call), {"fingerprint": fingerprint, "reason": "changed"}
+        refuse_url(call), {"fingerprint": fingerprint, "reason": "not_requested"}
     )
-    assert page_messages(response) == [REFUSED_MESSAGE]
+    assert page_messages(response) == [refused_message(call)]
     call.refresh_from_db()
     assert call.status == CallStatus.REFUSED
 
@@ -84,7 +85,7 @@ def test_an_accept_without_fingerprint_on_a_changed_call_keeps_the_changed_messa
     response = client_of(decider).post(accept_url(call), {})
     assert response.status_code == 302
     assert response.url == refuse_url(call)
-    assert page_messages(response) == [CHANGED_MESSAGE]
+    assert page_messages(response) == [CHANGED_CLICK_MESSAGE]
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
     assert not Decision.objects.exists()

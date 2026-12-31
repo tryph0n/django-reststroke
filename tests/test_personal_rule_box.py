@@ -1,10 +1,11 @@
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import DatabaseError
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext
 from inbox_helpers import arrive, url
 from requesters import make_known
@@ -174,6 +175,7 @@ def test_a_refusal_with_the_box_makes_no_rule(call, requester):
         "No",
         fingerprint=call.fingerprint,
         personal_rule=True,
+        reason_code="other",
     )
 
     assert Rule.objects.count() == 0
@@ -215,6 +217,34 @@ def test_the_inbox_box_shows_not_ticked_for_the_requester_within_their_rights(
 
     box = page.split(BOX)[1].split(">")[0]
     assert "checked" not in box
+
+
+def test_the_box_goes_with_accept_so_after_the_deadline_there_is_no_box_and_still_refuse(
+    call, requester
+):
+    Call.objects.filter(pk=call.pk).update(
+        deadline=timezone.now() - timedelta(seconds=1)
+    )
+
+    page = client_of(requester).get(url("decision", call)).content.decode()
+
+    assert BOX not in page
+    assert 'id="reststroke-accept-form"' not in page
+    assert 'id="reststroke-refuse-form"' in page
+
+
+def test_the_page_of_an_own_call_shows_the_reason_and_the_quoted_text_of_the_agent(
+    call, requester
+):
+    Call.objects.filter(pk=call.pk).update(
+        justification="reason-5c1d", evidence="quoted-8e2a"
+    )
+
+    page = client_of(requester).get(url("decision", call)).content.decode()
+
+    assert "La raison que donne l’agent" in page
+    assert "reason-5c1d" in page
+    assert "quoted-8e2a" in page
 
 
 @pytest.mark.parametrize("change", NOT_OFFERED)
@@ -380,3 +410,16 @@ def test_the_box_finding_a_waiting_rule_says_it_is_made_and_waits(
 
     assert str(PERSONAL_RULE_MADE) in page
     assert str(PERSONAL_RULE_IN_FORCE).split("{")[0] not in page
+
+
+@pytest.mark.parametrize("accept_page", [accept_in_the_inbox, accept_in_the_admin])
+def test_the_accept_with_the_box_sent_twice_says_again_that_the_rule_waits(
+    call, requester, tool, accept_page
+):
+    user = make_superuser_requester(requester)
+    accept_page(call, user)
+
+    page = page_text(accept_page(call, user))
+
+    assert len(rules_of(user, tool)) == 1
+    assert str(PERSONAL_RULE_MADE) in page

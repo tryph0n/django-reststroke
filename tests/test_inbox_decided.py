@@ -40,6 +40,7 @@ def decide_as(user, call, outcome=ACCEPTED, reason="", ago=0):
         call=call,
         outcome=outcome,
         decided_by=user,
+        reason_code="other" if outcome == REFUSED else "",
         reason=reason,
         decided_at=timezone.now() - timedelta(minutes=ago),
     )
@@ -48,7 +49,9 @@ def decide_as(user, call, outcome=ACCEPTED, reason="", ago=0):
 def decided_response(user, settings=None):
     if settings is not None:
         settings.LANGUAGE_CODE = "en"
-    response = client_of(user).get(reverse("reststroke_inbox:decided"))
+    response = client_of(user).get(
+        reverse("reststroke_inbox:follow_up_view", args=["decided"])
+    )
     assert response.status_code == 200
     return response
 
@@ -63,7 +66,7 @@ def test_the_page_lists_the_decisions_of_the_reader_newest_first(known, decider)
 
     rows = decided_response(decider).context["rows"]
 
-    assert [row.decision.call_id for row in rows] == [newer.pk, older.pk]
+    assert [row.call_id for row in rows] == [newer.pk, older.pk]
 
 
 def test_an_acceptance_shows_a_dash_and_a_refusal_its_reason_in_visible_form(
@@ -75,10 +78,12 @@ def test_an_acceptance_shows_a_dash_and_a_refusal_its_reason_in_visible_form(
 
     rows = decided_response(decider, settings).context["rows"]
 
-    assert [row.reason for row in rows] == ["no\\u202eway", ""]
-    cells = re.findall(r"<td>([^<]*)</td>", decided_response(decider).content.decode())
-    assert "—" in cells
-    assert "no\\u202eway" in cells
+    assert [(row.reason, row.details) for row in rows] == [
+        ("Other", "no\\u202eway"),
+        ("", ""),
+    ]
+    page = decided_response(decider).content.decode()
+    assert 'no<span class="reststroke-escape">\\u202e</span>way' in page
 
 
 def test_an_emptied_reason_shows_as_the_emptied_text_and_a_reason_that_stays_as_written(
@@ -92,53 +97,59 @@ def test_an_emptied_reason_shows_as_the_emptied_text_and_a_reason_that_stays_as_
             REFUSED,
             "Too late",
             fingerprint=call.compute_fingerprint(),
+            reason_code="other",
         )
-    before = [row.reason for row in decided_response(decider, settings).context["rows"]]
+    before = [
+        (row.reason, row.details)
+        for row in decided_response(decider, settings).context["rows"]
+    ]
     cut = timezone.now() + timedelta(days=2)
     Call.objects.filter(pk=kept.pk).update(deadline=cut + timedelta(days=1))
 
     empty_content(0, now=cut)
     after = {
-        row.decision.call_id: row.reason
+        row.call_id: (row.reason, row.details)
         for row in decided_response(decider).context["rows"]
     }
 
-    assert before == ["Too late", "Too late"]
+    assert before == [("Other", "Too late"), ("Other", "Too late")]
     assert after == {
-        emptied.pk: "Emptied: the content was emptied, it was not sent empty.",
-        kept.pk: "Too late",
+        emptied.pk: ("Other", "Details emptied, if there were any."),
+        kept.pk: ("Other", "Too late"),
     }
 
 
-def test_the_tab_shows_to_a_person_who_may_decide_and_is_the_current_page(
+def test_the_view_shows_to_a_person_who_may_decide_and_is_the_current_entry(
     known, decider, settings
 ):
     page = decided_response(decider, settings).content.decode()
 
     assert re.search(
-        rf'<a class="reststroke-tab" href="{reverse("reststroke_inbox:decided")}"'
-        r' aria-current="page">Decided</a>',
+        rf'<a class="reststroke-tab" href="{reverse("reststroke_inbox:follow_up")}"'
+        r' aria-current="page">Follow-up</a>',
         page,
     )
-    viewer = decided_response(person("viewer"), settings).content.decode()
-    assert ">Decided</a>" not in viewer
+    assert re.search(r'<a href="[^"]*" aria-current="page">Decided by me', page)
+    viewer = client_of(person("viewer")).get(reverse("reststroke_inbox:follow_up"))
+    assert "Decided by me" not in viewer.content.decode()
 
 
-def test_a_person_who_lost_the_right_still_sees_their_past_decisions(known, decider):
-    call = arrive()
-    decide_as(decider, call)
+def test_a_person_who_lost_the_right_to_decide_gets_not_found(known, decider):
+    decide_as(decider, arrive())
     decider.groups.clear()
 
-    rows = decided_response(decider).context["rows"]
+    response = client_of(decider).get(
+        reverse("reststroke_inbox:follow_up_view", args=["decided"])
+    )
 
-    assert [row.decision.call_id for row in rows] == [call.pk]
+    assert response.status_code == 404
 
 
 def test_the_number_of_queries_does_not_grow_with_the_number_of_rows(known, decider):
     def count():
         client = client_of(decider)
         with CaptureQueriesContext(connection) as queries:
-            client.get(reverse("reststroke_inbox:decided"))
+            client.get(reverse("reststroke_inbox:follow_up_view", args=["decided"]))
         return len(queries)
 
     decide_as(decider, arrive())
@@ -158,7 +169,7 @@ def test_the_list_has_one_hundred_rows_to_a_page(known, decider):
     first = decided_response(decider).context["rows"]
     second = (
         client_of(decider)
-        .get(reverse("reststroke_inbox:decided"), {"page": 2})
+        .get(reverse("reststroke_inbox:follow_up_view", args=["decided"]), {"page": 2})
         .context["rows"]
     )
 

@@ -37,6 +37,7 @@ from reststroke.models import (
     TeamManagerEntry,
     Tool,
     ToolApprovalsEntry,
+    ToolMainArgumentEntry,
     ToolMarkEntry,
     ToolReview,
 )
@@ -103,6 +104,15 @@ def named_rows(text):
         ),
         ToolApprovalsEntry: ToolApprovalsEntry.objects.create(
             tool=tool, actor=user, approvals_needed=2, **names
+        ),
+        ToolMainArgumentEntry: ToolMainArgumentEntry.objects.create(
+            tool=tool,
+            actor=user,
+            old_argument=text,
+            old_is_target=False,
+            new_argument=text,
+            new_is_target=False,
+            **names,
         ),
         ToolReview: ToolReview.objects.create(
             tool=tool, actor=user, fingerprint="a" * 64, seen={}, **names
@@ -209,7 +219,7 @@ def test_no_page_of_the_admin_writes_a_hidden_character_of_a_name_raw(admin_clie
     activate = reverse("admin:reststroke_rule_activate", args=[rows["waiting"].pk])
     seen = 0
     for url in [*page_urls(rows), activate]:
-        response = admin_client.get(url)
+        response = admin_client.get(url, follow=True)
         assert response.status_code in (200, 403, 404), url
         content = without_name_input(url, response.content.decode())
         assert RAW.search(content) is None, (url, raw_near(content))

@@ -9,7 +9,7 @@ Human-in-the-loop approval for the [tool calls](https://django-reststroke.readth
 [![PyPI version](https://img.shields.io/pypi/v/django-reststroke)](https://pypi.org/project/django-reststroke/)
 [![Python versions](https://img.shields.io/pypi/pyversions/django-reststroke)](https://pypi.org/project/django-reststroke/)
 [![Django versions](https://img.shields.io/pypi/frameworkversions/django/django-reststroke)](https://pypi.org/project/django-reststroke/)
-[![Documentation status](https://app.readthedocs.org/projects/django-reststroke/badge/?version=latest)](https://django-reststroke.readthedocs.io/)
+[![Documentation status](https://app.readthedocs.org/projects/django-reststroke/badge/?version=latest)](https://django-reststroke.readthedocs.io/en/latest/)
 [![CI](https://github.com/tryph0n/django-reststroke/actions/workflows/ci.yml/badge.svg)](https://github.com/tryph0n/django-reststroke/actions/workflows/ci.yml)
 [![License](https://img.shields.io/pypi/l/django-reststroke)](https://github.com/tryph0n/django-reststroke/blob/main/LICENSE)
 
@@ -17,7 +17,7 @@ Human-in-the-loop approval for the [tool calls](https://django-reststroke.readth
 
 <!-- clip -->
 
-<p><img src="https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/clips/hidden-instruction.gif" width="480" alt="Clip of 29 seconds with no sound: a person refuses a call that a hidden instruction caused. The text under it says what it shows."></p>
+<p><img src="https://raw.githubusercontent.com/tryph0n/django-reststroke/v0.1.0a5/doc/clips/hidden-instruction.gif" width="480" alt="Clip of 29 seconds with no sound: a person refuses a call that a hidden instruction caused. The text under it says what it shows."></p>
 
 [Watch the clip as a video with controls](https://django-reststroke.readthedocs.io/en/latest/#clip).
 
@@ -25,18 +25,18 @@ Human-in-the-loop approval for the [tool calls](https://django-reststroke.readth
 
 Play the scene yourself, with no API key of an AI provider: [the README of the demo](https://github.com/tryph0n/django-reststroke/blob/main/demo/README.md).
 
-What the clip shows: agents ask before they act, and three calls wait for Bob. One is marked "sends data out". Alice only asked for a credit note, but this call would send the customer list to `partenaire@example.org`. The text of the agent quotes the cause: an order, in French, hidden in the note of an invoice. Bob refuses the call with the reason "An invoice cannot order this.", and the message is not sent.
+What the clip shows: agents ask before they act, and three calls wait for Bob. One is marked, because its tool can send data out. Alice only asked for a credit note, but this call would send the customer list to `partenaire@example.org`. The text of the agent quotes the cause: an order, in French, hidden in the note of an invoice. Bob refuses the call with the reason "An invoice cannot order this.", and the message is not sent.
 
 What can go wrong when an AI agent calls your tools, and what reststroke does:
 
 | Your problem | Who has it | What reststroke does |
 |---|---|---|
-| A [prompt injection](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-prompt-injection), a hidden instruction in what the agent reads, makes it send client data out. | Health and legal teams. | No rule can accept a call to a tool marked ["sends data out"](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-sends-data-out), the default: [only a person who sees its exact arguments can let it pass](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#exfiltration-mitigation). |
+| A [prompt injection](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-prompt-injection), a hidden instruction in what the agent reads, makes it send client data out. | Health and legal teams. | No rule can accept a call to a tool marked ["may send data out"](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-may-send-data-out), the default: [only a person who sees its exact arguments can let it pass](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#exfiltration-mitigation). |
 | The agent pays, deletes or changes a record that nobody approved. | Finance, accounting and public services. | [A call that no rule decides waits in the inbox](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#human-in-the-loop-approval) for [a person with the right to decide](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-person-who-decides); past its [deadline](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-deadline), it gets no. |
 | One person asks for an action and approves it, or asks beyond their rights. | Banks that keep duties apart. | [A call above the rights of the requester goes to another person](https://django-reststroke.readthedocs.io/en/latest/how-to/add-a-tool.html#6-give-the-rights), and a tool can let only chosen groups decide their own calls (a [superuser](https://django-reststroke.readthedocs.io/en/latest/reference/glossary.html#term-superuser) always can). |
 | What runs is not what the person approved, or it runs twice. | Teams whose agents send payments or refunds. | [Before the forward, reststroke checks the fingerprint (SHA-256) of the call and the rights again](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#the-exact-call-at-most-once); the call reaches its tool at most once. |
 | The agent leaks the keys of your tools, or calls pass while Django is down. | Any team whose agents use API keys or database credentials. | [Only the gate holds the tool keys](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#tool-keys-in-the-gate-fail-closed), and no call passes it while your Django project does not answer. |
-| After an incident, nobody can tell who asked, who approved, and when. | Teams that an auditor or a regulator checks, in finance, health and public services. | [Each status change of a call gets an append-only audit entry](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#two-person-activation-append-only-audit), and a new rule text acts only after a second person, or a superuser author, activates it. |
+| After an incident, nobody can tell who asked, who approved, and when. | Teams that an auditor or a regulator checks, in finance, health and public services. | [Each status change of a call gets an append-only audit entry](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html#activation-by-another-person-append-only-audit), and a new rule text acts only after another person, or a superuser author, activates it. |
 
 Each guarantee, the guidance that it serves (OWASP, NIST, the EU AI Act, the GDPR, Microsoft and IBM on human oversight) and what the host still does: [the map](https://django-reststroke.readthedocs.io/en/latest/explanation/guarantees-map.html).
 
@@ -57,7 +57,7 @@ The agent sends each tool call to the gate, an MCP gateway that runs apart from 
 <details>
 <summary><strong>Diagram:</strong> the path of one tool call, in key mode: a rule decides at once, or the call waits for a person; the key that each part holds</summary>
 
-![Sequence diagram of the path of one tool call in key mode, with five lifelines (the agent program, the gate, reststroke, the person who decides, the tool server), the key that each part holds (the gate holds the gate key, the tool keys and the handle secret; only the gate reaches the tool server, a requirement of the host), a call that a rule accepts at once and a call that waits for a person (the answer pending with a deadline, the handle that the gate gives the agent, the come back that opens the handle, asks the later answer and checks the content against the handle), then, on both paths, the forward with its requester, the call to the tool with the tool key, the report of the outcome and the result](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/call-path-readme.drawio.png)
+![Sequence diagram of the path of one tool call in key mode, with five lifelines (the agent program, the gate, reststroke, the person who decides, the tool server), the key that each part holds (the gate holds the gate key, the tool keys and the handle secret; only the gate reaches the tool server, a requirement of the host), a call that a rule accepts at once and a call that waits for a person (the answer pending with a deadline, the handle that the gate gives the agent, the come back that opens the handle, asks the later answer and checks the content against the handle), then, on both paths, the forward with its requester, the call to the tool with the tool key, the report of the outcome and the result](https://raw.githubusercontent.com/tryph0n/django-reststroke/v0.1.0a5/doc/diagrams/call-path-readme.drawio.png)
 
 The [full diagram](https://django-reststroke.readthedocs.io/en/latest/explanation/how-it-works.html), with each choice, the main error cases and sign-in mode, is on the page "How it works".
 
@@ -74,7 +74,7 @@ Read the [security model](https://django-reststroke.readthedocs.io/en/latest/exp
 
 The maintainer sets the plan and shapes each issue with an AI agent, which writes it. The maintainer reads each issue, and each pull request before its merge. One agent builds each issue, a separate agent checks each commit against its issue, and the CI runs the tests and the checks before each merge.
 
-![Activity diagram of the workflow, with one lane for each actor: the maintainer, the agent that writes the issues, the agent that builds, the agent that checks each commit and the CI, and the loops when a check or the CI fails](https://raw.githubusercontent.com/tryph0n/django-reststroke/main/doc/diagrams/workflow.drawio.png)
+![Activity diagram of the workflow, with one lane for each actor: the maintainer, the agent that writes the issues, the agent that builds, the agent that checks each commit and the CI, and the loops when a check or the CI fails](https://raw.githubusercontent.com/tryph0n/django-reststroke/v0.1.0a5/doc/diagrams/workflow.drawio.png)
 
 </details>
 
@@ -99,7 +99,7 @@ In a Django project, with a PostgreSQL database:
 3. In the root URL configuration, add a login view named `login`, a logout view named `logout`, `path("reststroke/", include("reststroke.urls"))` and `path("inbox/", include("reststroke.inbox_urls"))`.
 4. Save the sign-in template `templates/registration/login.html`.
 5. Create the tables: `python manage.py migrate`.
-6. Create a user with `python manage.py createsuperuser`, start the server and open `/inbox/`: the sign-in page, then "Calls to decide".
+6. Create a user with `python manage.py createsuperuser`, start the server and open `/inbox/`: the sign-in page, then "To decide".
 7. Run `python manage.py expire_calls` every minute ([the cron line](https://django-reststroke.readthedocs.io/en/latest/how-to/scheduled-jobs.html#quick-start-with-cron)).
 
 The [quick start of the install page](https://django-reststroke.readthedocs.io/en/latest/getting-started/install.html#quick-start) gives the code of each step. Then follow [Run the gate and add an agent](https://django-reststroke.readthedocs.io/en/latest/how-to/gate-and-agent.html).
@@ -108,14 +108,14 @@ The agent program can use the FastMCP client, the OpenAI Agents SDK, Pydantic AI
 
 ## Links
 
-- Documentation: <https://django-reststroke.readthedocs.io/>
+- Documentation: <https://django-reststroke.readthedocs.io/en/latest/>
 - Package: [django-reststroke on PyPI](https://pypi.org/project/django-reststroke/)
 - Changelog: [CHANGELOG.md](https://github.com/tryph0n/django-reststroke/blob/main/CHANGELOG.md)
 - Roadmap: the [milestones](https://github.com/tryph0n/django-reststroke/milestones) of the repository show what comes before and after 0.1.0.
 - Security policy: report a vulnerability privately, as [SECURITY.md](https://github.com/tryph0n/django-reststroke/blob/main/.github/SECURITY.md) explains.
 - Contributing: [CONTRIBUTING.md](https://github.com/tryph0n/django-reststroke/blob/main/CONTRIBUTING.md), the developer guide.
 - Issues: report a bug or ask a question in the [GitHub issues](https://github.com/tryph0n/django-reststroke/issues).
-- License: Apache-2.0, see [LICENSE](https://github.com/tryph0n/django-reststroke/blob/main/LICENSE).
+- License: Apache-2.0, see [LICENSE](https://github.com/tryph0n/django-reststroke/blob/main/LICENSE). The two fonts in the package, Atkinson Hyperlegible Next and Mono, are under the SIL Open Font License 1.1, see [OFL.txt](https://github.com/tryph0n/django-reststroke/blob/main/src/reststroke/static/reststroke/fonts/OFL.txt).
 
 ### Background
 

@@ -1,0 +1,1 @@
+{% load i18n %}{# Who asks, and how reststroke knows it. "proof" is Call.requester_proof, "agent" the name of the agent in its visible form. #}{% if proof == "proven" %}{% blocktranslate with agent=agent %}signed in, through {{ agent }}{% endblocktranslate %}{% else %}{% blocktranslate with agent=agent %}named by {{ agent }}{% endblocktranslate %}{% endif %}

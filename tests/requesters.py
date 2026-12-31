@@ -1,4 +1,4 @@
-"""A requester with the right to make calls, for the tests of the rules."""
+"""A requester with the right to use a tool, for the tests of the rules."""
 
 from agents import make_agent
 from django.contrib.auth.models import Group
@@ -8,7 +8,7 @@ from reststroke.models import AgentToolRight, CallRight
 
 
 def make_requester(tool, name="requester"):
-    """Create a user with the right to make calls to the tool, and return it."""
+    """Create a user with the right to use the tool, and return it."""
     group, _ = Group.objects.get_or_create(name="callers")
     CallRight.objects.get_or_create(tool=tool, group=group)
     return person(name, groups=[group])
@@ -17,7 +17,7 @@ def make_requester(tool, name="requester"):
 def make_known(tool, agent_right=True, call_right=True):
     """Create the agent and the requester that the gate knows, and return the requester.
 
-    ``call_right`` gives the requester the right to make calls to ``tool``;
+    ``call_right`` gives the requester the right to use ``tool``;
     ``agent_right`` gives the agent the right to use it.
     """
     agent = make_agent()

@@ -10,8 +10,8 @@ from reststroke.models import Agent, Decision
 pytestmark = pytest.mark.django_db
 
 
-def page_of(reader, name):
-    response = client_of(reader).get(reverse(name))
+def page_of(reader, name, *args):
+    response = client_of(reader).get(reverse(name, args=args))
     assert response.status_code == 200
     return response.content.decode()
 
@@ -55,17 +55,14 @@ def test_each_inbox_page_shows_the_agent_and_user_names_in_their_visible_form(
         "",
         fingerprint=second.compute_fingerprint(),
     )
-    pages["decided"] = page_of(decider, "reststroke_inbox:decided")
-    pages["mine"] = page_of(requester, "reststroke_inbox:mine")
+    pages["decided"] = page_of(decider, "reststroke_inbox:follow_up_view", "decided")
+    pages["mine"] = page_of(requester, "reststroke_inbox:follow_up_view", "mine")
 
     expected = {
-        "list": [f">agent {shown}</td>", f">requester {shown}<br>"],
-        "decision": [
-            f"Agent agent {shown} · requester requester {shown} (",
-            f"<br>requester requester {shown} · ",
-        ],
-        "decided": [f"<td>requester {shown}</td>"],
-        "mine": [f"<td>agent {shown}</td>", f"<td>other {shown}</td>"],
+        "list": [f">named by agent {shown}</span>", f">requester {shown} <span"],
+        "decision": [f"Agent agent {shown} · requester requester {shown} ("],
+        "decided": [f">requester {shown} <span"],
+        "mine": [f"passed on by agent {shown},", f"by other {shown}<"],
     }
     for name, page in pages.items():
         for fragment in expected[name]:

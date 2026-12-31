@@ -162,7 +162,7 @@ These calls stay refused if you enable the agent again, so the agent program sen
 
 Optional: let the persons who decide the calls of an agent {term}`stop it <stop an agent>` from the inbox. Give their group the permission "Can stop an agent from the inbox" (`reststroke.stop_agent`, on the model "agent").
 
-The page of a call they may decide then shows "Stop the agent" while the agent is active, and asks to confirm. A stop refuses each open call of the agent, also the calls that the person cannot see. The inbox has no restart: an administrator enables the agent again on this page.
+The page of a call they may decide then shows "Stop the agent" while the agent is active, and asks to confirm. A stop refuses each open call of the agent, also the calls that the person cannot see and the accepted calls that did not leave. The page gives no number of calls. The inbox has no restart: an administrator enables the agent again on this page.
 
 This permission is apart from the change permission on agents, which also makes keys and sets the requesters. The admin and the inbox record each stop and restart in an {py:class}`~reststroke.models.AgentStateEntry`, with the person who acted. Code that disables agents calls `save()` on each agent, not `QuerySet.update()`, and writes no record.
 
@@ -189,11 +189,11 @@ The gate passes them to reststroke. Each key is a field under the prefix `io.git
 | `origin_reference` | Yes | The {term}`origin reference`, which finds the request again in the AI tool |
 | `requester_message` | No | The message of the requester that started the run |
 | `justification` | No | A text of the model: why it makes the call ({term}`justification`) |
-| `evidence` | No | A text of the model that supports the call ({term}`evidence`) |
+| `evidence` | No | A text of the model that supports the call ({term}`quoted text`) |
 
 A required field that is missing, empty or not a text gives `no` with `missing_field` and the field, and nothing is stored. In sign-in mode, the requester is the value of the claim `requester_claim` of the token. [The arrival](../reference/gate-interface.md#the-arrival) gives the rule of each field; {py:data}`~reststroke.gate.server.REQUIRED_FIELDS` and {py:data}`~reststroke.gate.server.OPTIONAL_FIELDS` list them.
 
-The program sends, as `requester_message`, the message of the requester that started the run, and never text that the model wrote. The {term}`decision view` labels it "Message of the requester, sent by the agent" and tags it "Not verified". reststroke cannot check who wrote it. Text that the model writes goes in `justification` or `evidence`.
+The program sends, as `requester_message`, the message of the requester that started the run, and never text that the model wrote. The {term}`decision view` shows it under "The agent says", marked "not verified". reststroke cannot check who wrote it. Text that the model writes goes in `justification` or `evidence`.
 
 The connection:
 
@@ -335,6 +335,6 @@ Requester groups
 Active :: active
 Can stop an agent from the inbox
 Stop the agent
-Message of the requester, sent by the agent
-Not verified
+The agent says
+not verified
 ```

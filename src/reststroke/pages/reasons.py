@@ -11,6 +11,7 @@ text in the catalog.
 """
 
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from reststroke.calls.arrivals import (
     ARGUMENTS_TOO_DEEP,
@@ -19,11 +20,16 @@ from reststroke.calls.arrivals import (
     REQUESTER_NOT_ALLOWED,
 )
 from reststroke.calls.decisions import (
+    AGAINST_POLICY,
     ALREADY_APPROVED,
     ALREADY_DECIDED,
     APPROVAL_RECORDED,
     FINGERPRINT_MISMATCH,
+    NOT_REQUESTED,
+    OTHER,
     REFUSED_BY_PERSON,
+    VALUE_NOT_COPIED,
+    WRONG_VALUE,
 )
 from reststroke.calls.outcomes import (
     OUTCOME_FAILED,
@@ -64,8 +70,13 @@ from reststroke.rules.evaluation import (
 )
 from reststroke.sign_in_ways import SIGN_IN_WAY_NOT_ALLOWED
 from reststroke.statuses import AGENT_KEY_CHANGED, REQUESTER_LEFT_LIST
-from reststroke.utils.characters import show_lines
-from reststroke.utils.codes import AGENT_DISABLED, AGENT_KEY_ENDED, DEADLINE_PASSED
+from reststroke.utils.characters import show_hidden, show_text
+from reststroke.utils.codes import (
+    AGENT_DISABLED,
+    AGENT_KEY_ENDED,
+    DEADLINE_PASSED,
+    NOT_ALLOWED,
+)
 from reststroke.utils.declaration import (
     CHARACTER_NOT_ALLOWED,
     MISSING_ARGUMENT,
@@ -77,22 +88,28 @@ from reststroke.utils.declaration import (
 )
 
 EMPTIED_TEXT = _("Emptied: the content was emptied, it was not sent empty.")
+DETAILS_EMPTIED_TEXT = _("Details emptied, if there were any.")
+DETAILS_NOT_SHOWN_TEXT = _("Only the persons who can open this call read the details.")
 
 REASON_LABELS = {
     REFUSED_BY_RULE: _("Refused by a rule"),
     REFUSED_BY_PERSON: _("Refused by a person"),
+    NOT_REQUESTED: _("This is not what was asked for"),
+    WRONG_VALUE: _("A value is wrong"),
+    AGAINST_POLICY: _("Asked for, but not allowed here"),
+    OTHER: pgettext_lazy("reason for a refusal", "Other"),
     RULE_EVALUATION_FAILED: _("A rule could not compare its argument"),
-    SENDS_DATA_OUT: _("The tool sends data out"),
+    SENDS_DATA_OUT: _("The tool may send data out"),
     TOOL_TO_REVIEW: _("No person reviewed the current definition of the tool"),
     SEVERAL_APPROVALS: _("The call needs the approval of several persons"),
     DAILY_BUDGET_USED_UP: _("The daily budget of a rule is used up"),
-    OBSERVED_ACCEPT: _("A rule in observation would have accepted the call"),
-    OBSERVED_REFUSE: _("A rule in observation would have refused the call"),
+    OBSERVED_ACCEPT: _("A rule on trial would have accepted the call"),
+    OBSERVED_REFUSE: _("A rule on trial would have refused the call"),
     OBSERVED_ACCEPT_WAITS: _(
-        'An "accept" rule in observation matched, but the call would have waited for a person'
+        'An "accept" rule on trial matched, but the call would have waited for a person'
     ),
-    OBSERVED_ASK: _("A rule in observation would have asked a person"),
-    OBSERVED_FAILED: _("A rule in observation could not compare its argument"),
+    OBSERVED_ASK: _("A rule on trial would have asked a person"),
+    OBSERVED_FAILED: _("A rule on trial could not compare its argument"),
     MISSING_ARGUMENT: _("A required argument is missing"),
     UNEXPECTED_ARGUMENT: _("An argument is not declared by the tool"),
     WRONG_TYPE: _("An argument is not of its declared type"),
@@ -107,11 +124,13 @@ REASON_LABELS = {
     ),
     ARGUMENTS_TOO_DEEP: _("The arguments are nested too deep"),
     INACTIVE_REQUESTER: _("The requester is an inactive user"),
-    TARGET_NOT_VISIBLE: _("The target exists and the requester cannot see it"),
-    TARGET_NOT_FOUND: _("The target does not exist"),
-    TARGET_NOT_DECLARED: _("The host did not say who can see the target of the tool"),
-    TARGET_CHANGED: _("The target changed since the call arrived"),
-    ABOVE_RIGHTS: _("The requester has no right to make calls to the tool"),
+    TARGET_NOT_VISIBLE: _("The target record exists and the requester cannot see it"),
+    TARGET_NOT_FOUND: _("The target record does not exist"),
+    TARGET_NOT_DECLARED: _(
+        "The organization did not say who can see the target records of the tool"
+    ),
+    TARGET_CHANGED: _("The target record changed since the call arrived"),
+    ABOVE_RIGHTS: _("The requester may not use the tool"),
     AGENT_WITHOUT_RIGHT: _("The agent has no right to the tool"),
     AGENT_DISABLED: _("The agent is disabled"),
     AGENT_KEY_CHANGED: _("The agent got a new key"),
@@ -127,36 +146,44 @@ REASON_LABELS = {
     OWN_CALL_RESERVED: _("The decision of one's own call is reserved"),
     OWN_CALL_ABOVE_RIGHTS: _("The call arrived above the rights of its requester"),
     SIGN_IN_WAY_NOT_ALLOWED: _(
-        "The person signed in a way that the host does not allow"
+        "The person signed in in a way that the organization does not allow"
     ),
     ALREADY_DECIDED: _("The call was already decided"),
     ALREADY_APPROVED: _("The person already accepted the call"),
     APPROVAL_RECORDED: _("An acceptance before the last one: the call keeps waiting"),
     FINGERPRINT_MISMATCH: _("The call changed since it was read or accepted"),
+    VALUE_NOT_COPIED: _("The person did not copy the value of the call"),
     DEADLINE_PASSED: _("The deadline of the call has passed"),
     TOOL_REMOVED: _("The tool of the call was removed"),
     DECLARATION_CHANGED: _(
         "The arguments of the call no longer match the declaration of the tool"
     ),
-    REQUESTER_RIGHT_LOST: _("The requester lost the right to make calls to the tool"),
-    OUTCOME_SUCCEEDED: _("Outcome reported by the gate: succeeded"),
-    OUTCOME_FAILED: _("Outcome reported by the gate: failed"),
-    OUTCOME_UNKNOWN: _("No outcome reported within the delay: unknown"),
+    REQUESTER_RIGHT_LOST: _("The requester lost the right to use the tool"),
+    OUTCOME_SUCCEEDED: _("Result reported by the gate: succeeded"),
+    OUTCOME_FAILED: _("Result reported by the gate: failed"),
+    OUTCOME_UNKNOWN: _("No result reported within the delay: unknown"),
     SUPERUSER_ONLY_CALL_RIGHT: _(
-        "Only the superuser status gave the requester the right to make calls to "
-        "the tool"
+        "Only the superuser status gave the requester the right to use the tool"
     ),
     CALL_RIGHT_FROM_DECISION_RIGHT: _(
-        "The requester had the right to make calls to the tool only from the right "
-        "to decide them"
+        "The requester had the right to use the tool only from the right to "
+        "decide its calls"
     ),
     SUPERUSER_ONLY_DECISION: _(
         "Only the superuser status gave the person who decided the right to decide "
         "the call"
     ),
     SUPERUSER_ONLY_TARGET: _(
-        "Only the superuser status let the requester see the targets of the call"
+        "Only the superuser status let the requester see the target records of the call"
     ),
+}
+
+# The labels of the codes that the gate gets in place of a stored code. They say no
+# more than the code does: ``TARGET_NOT_VISIBLE`` is also the answer for a target
+# record that does not exist, while in the audit it means that the record exists.
+_GATE_LABELS = {
+    TARGET_NOT_VISIBLE: _("The requester cannot see the target record"),
+    NOT_ALLOWED: _("Not allowed, see the audit"),
 }
 
 
@@ -171,49 +198,81 @@ def is_rule_reason(decision: Decision | None) -> bool:
 
     A rule writes a code (``refused_by_rule``), and so does a refusal that no
     decision made (at arrival or before the forward): ``decision`` is None then.
-    A person writes their own words, also when they type a text that equals a
-    code.
+    A person writes their own words in ``Decision.reason``, also when they type a
+    text that equals a code.
     """
     return decision is None or decision.decided_by_id is None
 
 
-def shown_reason(decision: Decision | None, text: str, emptied: bool) -> str:
-    """Return the reason as a page shows it.
+def person_reason(decision: Decision, emptied: bool) -> str:
+    """Return the reason of a refusal by a person as a page shows it, in lines.
+
+    The label of the code comes first, then the details. A refusal stored before
+    the codes existed has only its text.
 
     Args:
-        decision: The decision that gave the reason, or None.
-        text: The stored reason: the words of a person or a code.
+        decision: The refusal by a person.
         emptied: True when the command ``empty_content`` emptied the call. It
-            empties the words of a person and keeps a code.
+            empties the details and keeps the code.
 
     Returns:
-        The label of a code (a code with no label as is), the words of a person
-        as written, or the emptied text for words that were emptied.
+        The lines, with each hidden character of the details shown as a visible
+        escape. For an emptied call, a text in place of the details says so.
     """
-    if is_rule_reason(decision):
-        return reason_label(text)
-    if not text and emptied:
-        return str(EMPTIED_TEXT)
-    return text
+    label = reason_label(decision.reason_code)
+    if decision.reason or not emptied:
+        # The details are one line and can start with the name of an argument, which
+        # the agent chose: a line feed in it must not start a line of its own.
+        details = (
+            show_hidden(decision.reason)
+            if decision.reason_code
+            else show_text(decision.reason)
+        )
+    else:
+        details = str(DETAILS_EMPTIED_TEXT if decision.reason_code else EMPTIED_TEXT)
+    return "\n".join(part for part in (label, details) if part)
 
 
-def page_reason(decision: Decision | None, text: str, emptied: bool) -> str:
-    """Return the reason as a page shows it (the inbox and the admin page of a call), in lines.
-
-    Each stored text goes through the display of the hidden characters. A
-    label and the emptied text do not: they come from the catalog, and its
-    French texts hold no-break spaces, which this display would turn into a
-    visible escape.
+def split_reason(text: str) -> tuple[str, str]:
+    """Split a reason as a page shows it into its label and its details.
 
     Args:
-        decision: The decision that gave the reason, or None.
-        text: The stored reason: the words of a person or a code.
-        emptied: True when the command ``empty_content`` emptied the call.
-
-    Returns:
-        What ``shown_reason()`` gives, with each hidden character of a stored
-        text shown as a visible escape and the line feeds kept.
+        text: The lines that ``person_reason()`` or ``page_reason()`` gave.
     """
-    if (is_rule_reason(decision) and text in REASON_LABELS) or (not text and emptied):
-        return shown_reason(decision, text, emptied)
-    return "\n".join(show_lines(text))
+    label, _newline, details = text.partition("\n")
+    return label, details
+
+
+def page_reason(
+    decision: Decision | None, code: str, emptied: bool, *, may_open: bool
+) -> str:
+    """Return the reason of a refusal as a page shows it, in lines.
+
+    The code is the one that the gate got (``refusals_of()``), so the two codes of
+    ``_GATE_LABELS`` have a label here that the audit does not use. For a refusal
+    by a person, the reason comes from the decision and not from the code: the
+    gate never gets the details. A reader who may not open the call gets the
+    label of the code and a sentence in place of the details, or of the text of a
+    refusal stored before the codes existed. The sentence is there with or without
+    details, so that it does not tell whether a person wrote some.
+
+    A code with no label goes through the display of the hidden characters. A
+    label does not: it comes from the catalog, and its French texts hold no-break
+    spaces, which this display would turn into a visible escape.
+
+    Args:
+        decision: The decision that refused the call, or None.
+        code: The code that the gate got.
+        emptied: True when the command ``empty_content`` emptied the call.
+        may_open: Whether the reader may open the call (``call_access()``).
+    """
+    if not is_rule_reason(decision):
+        if may_open:
+            return person_reason(decision, emptied)
+        label = reason_label(decision.reason_code)
+        return "\n".join(part for part in (label, str(DETAILS_NOT_SHOWN_TEXT)) if part)
+    if code in _GATE_LABELS:
+        return str(_GATE_LABELS[code])
+    if code in REASON_LABELS:
+        return reason_label(code)
+    return show_text(code)

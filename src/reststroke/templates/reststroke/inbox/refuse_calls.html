@@ -1,0 +1,33 @@
+{% extends "reststroke/base.html" %}
+{% load i18n l10n reststroke_text %}
+{% block title %}{% if page_error %}{% translate "Error: " %}{% endif %}{% translate "Refuse several calls" %}{% endblock %}
+{% block messages %}{% endblock %}
+{% block content %}
+<div class="reststroke-line">
+  <nav aria-label="{% translate "Breadcrumb" %}"><p><span class="reststroke-up"><a href="{{ list_url }}">{% translate "To decide" %}</a> / </span>{% translate "Refuse several calls" %}</p></nav>
+  {% for message in messages %}<p class="reststroke-done" role="alert">{{ message }}</p>{% endfor %}
+</div>
+<article class="reststroke-slip reststroke-several">
+  <header class="reststroke-effect"><h1 id="calls-title">{% blocktranslate count n=rows|length %}Refuse this call?{% plural %}Refuse these {{ n }} calls?{% endblocktranslate %}</h1></header>
+  {# On a narrow screen the sheet gives another display to the table, and some browsers then drop its roles. #}
+  <table class="reststroke-list" role="table" aria-labelledby="calls-title">
+    <tbody role="rowgroup">
+      {% for row in rows %}
+      <tr role="row">
+        <th scope="row" role="rowheader" class="reststroke-cell-action">{% include "reststroke/inbox/_call_action.html" with target=row.target %}<span class="reststroke-by">{% blocktranslate with n=row.call.pk date=row.call.created_at %}Call {{ n }}, arrived {{ date }}{% endblocktranslate %}</span></th>
+        {% include "reststroke/inbox/_call_marks_and_requester.html" %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <section aria-label="{% translate "Your decision" %}">
+    <form class="reststroke-reasons" method="post" action="{{ refuse_url }}" novalidate>
+      {% csrf_token %}
+      {% for number, fingerprint in fingerprints.items %}<input type="hidden" name="call" value="{{ number|unlocalize }}"><input type="hidden" name="fingerprint_{{ number|unlocalize }}" value="{{ fingerprint }}">
+      {% endfor %}
+      {% include "reststroke/reasons.html" %}
+    </form>
+    <p><a href="{{ list_url }}">{% translate "Back to the list" %}</a></p>
+  </section>
+</article>
+{% endblock %}

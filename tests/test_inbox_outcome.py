@@ -1,7 +1,8 @@
+import re
+
 import pytest
 from django.urls import reverse
 from inbox_calls import (
-    accepted_not_forwarded,
     forwarded_by_the_reader,
     refused_before_the_forward,
 )
@@ -55,34 +56,31 @@ def test_an_accepted_call_that_was_not_forwarded_has_no_outcome_in_its_status():
 
 
 @pytest.mark.parametrize(
-    ("outcome", "wording", "advice", "green"),
+    ("outcome", "line", "panel", "advice", "green"),
     [
-        ("succeeded", "Réussi", False, True),
-        ("failed", "Échoué", False, False),
-        ("unknown", "Inconnu (l’appel a pu s’exécuter ou non)", True, False),
+        ("succeeded", "Accepté, l’outil a réussi", "Terminé", False, True),
+        (
+            *("failed", "Accepté, l’outil a échoué", "L’appel s’est arrêté ici"),
+            *(True, False),
+        ),
+        (
+            *("unknown", "Accepté, résultat inconnu", "Dernière étape connue"),
+            *(True, False),
+        ),
+        ("", "Accepté, résultat attendu", "L’appel est ici", False, False),
     ],
 )
-def test_the_page_of_a_forwarded_call_tells_the_outcome_and_keeps_the_stamp(
-    known, tool, decider, outcome, wording, advice, green
+def test_the_page_of_a_gone_call_says_what_the_tool_reported_and_where_the_call_is(
+    known, tool, decider, outcome, line, panel, advice, green
 ):
     call = forwarded_with(outcome, known, tool, decider)
 
     page = client_of(decider).get(url("decision", call)).content.decode()
 
-    assert f"Résultat de l’appel\u00a0: {wording}." in page
-    assert 'reststroke-stamp reststroke-stamp-accepted">Accepté</p>' in page
+    assert f"<strong>{line}</strong>" in page
+    assert re.findall(r'<p class="reststroke-pin"><span>(.*?)</span>', page) == [panel]
     assert ("Vérifiez dans l’outil" in page) is advice
     assert ("reststroke-status-succeeded" in page) is green
-
-
-def test_the_page_of_an_accepted_call_that_was_not_forwarded_shows_no_outcome(
-    known, tool, decider
-):
-    call = accepted_not_forwarded(known, tool, decider)
-
-    page = client_of(decider).get(url("decision", call)).content.decode()
-
-    assert "Résultat de l’appel" not in page
 
 
 @pytest.mark.parametrize(
@@ -94,7 +92,9 @@ def test_the_lists_of_a_person_give_the_status_with_its_outcome(
     forwarded_with("failed", known, tool, decider)
     person_who_reads = {"decider": decider, "known": known}[reader]
 
-    page = client_of(person_who_reads).get(reverse(f"reststroke_inbox:{page_name}"))
+    page = client_of(person_who_reads).get(
+        reverse("reststroke_inbox:follow_up_view", args=[page_name])
+    )
 
     assert "Transmis · Échoué" in page.content.decode()
 
@@ -103,7 +103,7 @@ def test_the_history_of_a_tool_gives_the_status_with_its_outcome(known, tool, de
     call = forwarded_with("failed", known, tool, decider)
 
     page = client_of(decider).get(
-        reverse("reststroke_inbox:tool_history", args=[call.tool_id])
+        reverse("reststroke_inbox:follow_up_tool", args=[call.tool_id])
     )
 
     assert "Transmis · Échoué" in page.content.decode()
@@ -114,6 +114,10 @@ def test_decided_calls_gives_the_status_of_a_call_refused_after_its_acceptance(
 ):
     call = refused_before_the_forward(known, tool, decider)
 
-    [row] = client_of(decider).get(reverse("reststroke_inbox:decided")).context["rows"]
+    [row] = (
+        client_of(decider)
+        .get(reverse("reststroke_inbox:follow_up_view", args=["decided"]))
+        .context["rows"]
+    )
 
-    assert (row.decision.call_id, row.status) == (call.pk, "Refusé")
+    assert (row.call_id, row.status) == (call.pk, "Refusé")

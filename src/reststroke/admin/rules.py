@@ -61,7 +61,7 @@ from reststroke.utils.decimals import plain_decimal
 _ACTIVATION_MESSAGES = {
     NO_RIGHT_TO_WRITE_RULES: _("You cannot write the rules on the tool of this rule."),
     NOTHING_WAITS: _("No text waits for activation on this rule."),
-    AUTHOR_CANNOT_ACTIVATE: _("You wrote this text: a second person must activate it."),
+    AUTHOR_CANNOT_ACTIVATE: _("You wrote this text: another person must activate it."),
     TEXT_CHANGED: _("The waiting text changed. Read it again before you activate it."),
     WEAKER_TEXT_NEEDS_SUPERUSER: _(
         "This text can lower the sensitivity level or the number of approvals "
@@ -103,27 +103,59 @@ def _display_value(field: Any, value: Any, empty: str) -> Any:
     return display_for_field(value, field, empty)
 
 
-def _activation_rows(rule: Rule) -> list[dict[str, Any]]:
-    """Return a row for each field of the text: label and both texts."""
-    rows = []
+def _activation_rows(rule: Rule) -> dict[str, Any]:
+    """Return the lines of the activation page, in the three places it shows them.
+
+    Each field of the text lands in exactly one place:
+
+    - ``changes``: a text is in force and the two shown values differ. A field
+      that loses its value, or that gets one, is a change with one empty side.
+    - ``same``: a text is in force and the two shown values are equal and not
+      empty.
+    - ``empty``: the labels of the fields that are empty in both texts, or, with
+      no text in force, empty in the waiting text.
+
+    With no text in force, each line with a value is new: it goes to ``new``
+    and the page shows no title about a change.
+
+    Each row has ``label``, ``in_force`` and ``waiting`` (shown texts, ``""``
+    for an empty value).
+    """
+    in_force = rule.in_force
+    places: dict[str, list[dict[str, str]]] = {
+        "changes": [],
+        "same": [],
+        "new": [],
+        "empty": [],
+    }
     for name in RuleText.text_field_names():
         field = RuleText._meta.get_field(name)
         shown = []
-        for value in (getattr(rule.in_force, name, None), getattr(rule.waiting, name)):
+        for value in (getattr(in_force, name, None), getattr(rule.waiting, name)):
             if field.choices and value:
                 value = dict(field.flatchoices).get(value, value)
             elif isinstance(value, bool):
                 value = _("Yes") if value else _("No")
-            shown.append("" if value is None else show_typed(name, _plain(value)))
-        rows.append(
-            {
-                "name": name,
-                "label": field.verbose_name,
-                "in_force": shown[0],
-                "waiting": shown[1],
-            }
-        )
-    return rows
+            shown.append("" if value is None else str(show_typed(name, _plain(value))))
+        row = {
+            "label": str(field.verbose_name),
+            "in_force": shown[0],
+            "waiting": shown[1],
+        }
+        if not any(shown):
+            places["empty"].append(row)
+        elif in_force is None:
+            places["new"].append(row)
+        elif shown[0] != shown[1]:
+            places["changes"].append(row)
+        else:
+            places["same"].append(row)
+    return {
+        "changes": places["changes"],
+        "same": places["same"],
+        "new": places["new"],
+        "empty": ", ".join(row["label"] for row in places["empty"]),
+    }
 
 
 _IN_FORCE_PREFIX = "in_force_"
@@ -490,7 +522,8 @@ class RuleAdmin(ShownNamesAdmin):
             "opts": self.opts,
             "original": rule,
             "rule": rule,
-            "rows": _activation_rows(rule),
+            "change_url": change_url,
+            **_activation_rows(rule),
             "fingerprint": waiting.text_fingerprint(),
             "author": shown_label(waiting.author),
             "alone": is_author and request.user.is_superuser,

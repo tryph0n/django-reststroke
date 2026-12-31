@@ -30,6 +30,7 @@ from reststroke.models import (
     AgentStateEntry,
     Tool,
     ToolApprovalsEntry,
+    ToolMainArgumentEntry,
     ToolMarkEntry,
 )
 from reststroke.utils.keys import key_hash
@@ -164,6 +165,7 @@ def test_a_save_from_a_page_opened_before_a_change_of_the_tool_stores_nothing(
     assert Tool.objects.filter(pk=tool.pk).values().get() == stored
     assert not ToolMarkEntry.objects.exists()
     assert not ToolApprovalsEntry.objects.exists()
+    assert not ToolMainArgumentEntry.objects.exists()
 
 
 @pytest.mark.parametrize("change", AGENT_CHANGES)

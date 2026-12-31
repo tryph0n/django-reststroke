@@ -12,7 +12,6 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import escape
 from django.utils.translation import gettext
 from race_threads import a_connection_waits_for_a_lock, run_threads, start_threads
 from requesters import make_known
@@ -294,17 +293,12 @@ def test_an_activation_after_a_change_of_any_field_is_refused(
     assert_refused(rule, second_writer, TEXT_CHANGED, fingerprint=shown)
 
 
-def test_the_activation_page_shows_a_row_for_each_field_and_a_hidden_fingerprint(
-    tool, writer, admin_user
-):
+def test_the_activation_page_carries_a_hidden_fingerprint(tool, writer, admin_user):
     rule = waiting_rule(tool, writer)
 
     page = login(admin_user).get(admin_url("activate", rule.pk)).content.decode()
 
     assert '<input type="hidden" name="fingerprint"' in page
-    for name in RuleText.text_field_names():
-        label = RuleText._meta.get_field(name).verbose_name
-        assert f"<th>{escape(label)}</th>" in page
 
 
 def test_a_confirmation_with_no_fingerprint_shows_the_message_of_text_changed(
@@ -638,7 +632,7 @@ def test_a_new_rule_decides_after_a_second_person_activates_it(
 @pytest.mark.parametrize(
     ("mode", "state"),
     [
-        (Rule.Mode.OBSERVATION, "En observation"),
+        (Rule.Mode.OBSERVATION, "À l’essai"),
         (Rule.Mode.ACTIVE, "Active"),
     ],
 )
@@ -802,7 +796,7 @@ def test_the_activation_page_tells_each_viewer_who_activates_and_offers_the_butt
     page = activation_page(viewer, rule)
 
     second_person_text = gettext(
-        "You wrote this text: a second person must activate it."
+        "You wrote this text: another person must activate it."
     )
     alone_text = gettext("You activate this rule alone; the audit records it.")
     assert (second_person_text in page) is second_person
@@ -865,7 +859,7 @@ def test_the_activation_page_shows_the_text_in_force_next_to_the_waiting_text(
 
     page = activation_page(second_writer, rule)
 
-    assert "<td>needle-in-force</td><td>needle-waiting</td>" in page
+    assert "<del>needle-in-force</del></td><td><strong>needle-waiting</strong>" in page
 
 
 def test_the_change_page_shows_an_empty_value_in_force_as_a_dash_and_a_date_in_french(

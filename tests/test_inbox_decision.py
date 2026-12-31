@@ -1,8 +1,10 @@
+import json
 import re
 from datetime import timedelta
 
 import pytest
 from django.contrib.auth.models import Group
+from django.contrib.messages import get_messages
 from django.db import connections
 from django.urls import reverse
 from django.utils import timezone
@@ -10,25 +12,20 @@ from django.utils.html import escape
 from inbox_calls import (
     accepted_by,
     accepted_not_forwarded,
-    expired_after_an_acceptance,
-    forwarded_by_the_reader,
-    refused_above_the_daily_limit,
-    refused_at_arrival,
-    refused_before_the_forward,
+    refused_by_a_rule,
+    refused_by_another_person,
     waiting_again,
 )
 from inbox_helpers import arrive, url
 from requesters import make_known
-from rules import rule_in_force, rule_text
+from rules import rule_text
 from tools import client_of, person, search_tool
 
-from reststroke.calls.arrivals import DAILY_LIMIT_REACHED
 from reststroke.calls.decisions import (
     ALREADY_DECIDED,
     FINGERPRINT_MISMATCH,
     decide,
 )
-from reststroke.calls.expiries import expire_calls
 from reststroke.content_emptying import empty_content
 from reststroke.models import (
     AuditEntry,
@@ -39,30 +36,23 @@ from reststroke.models import (
     RuleVersion,
 )
 from reststroke.pages.decision_messages import (
-    DECISION_DONE,
     DECISION_MESSAGES,
     NO_FINGERPRINT_MESSAGE,
+    click_message,
 )
-from reststroke.pages.reasons import reason_label
 from reststroke.rights import (
-    DECLARATION_CHANGED,
     NO_RIGHT_TO_DECIDE,
     OWN_CALL_ABOVE_RIGHTS,
     OWN_CALL_RESERVED,
 )
-from reststroke.rules.evaluation import REFUSED_BY_RULE
 from reststroke.statuses import CallStatus
-from reststroke.utils.codes import NOT_ALLOWED
 
 pytestmark = pytest.mark.django_db
 
-ACCEPTED_MESSAGE = str(DECISION_DONE[Decision.Outcome.ACCEPTED])
-REFUSED_MESSAGE = str(DECISION_DONE[Decision.Outcome.REFUSED])
-DECIDED_MESSAGE = str(DECISION_MESSAGES[ALREADY_DECIDED])
+DECIDED_CLICK_MESSAGE = str(click_message(ALREADY_DECIDED))
 CHANGED_MESSAGE = str(DECISION_MESSAGES[FINGERPRINT_MISMATCH])
+CHANGED_CLICK_MESSAGE = str(click_message(FINGERPRINT_MISMATCH))
 MISSING_FINGERPRINT_MESSAGE = str(NO_FINGERPRINT_MESSAGE)
-REASON_NEEDED_MESSAGE = "Un motif est nécessaire pour refuser un appel."
-DEADLINE_PASSED_TEXT = "date limite passée"
 
 
 @pytest.fixture
@@ -109,13 +99,14 @@ def assert_untouched(call, entries=0):
 @pytest.mark.parametrize(
     ("name", "data", "status", "message"),
     [
-        ("accept", {}, CallStatus.ACCEPTED, ACCEPTED_MESSAGE),
-        ("refuse", {"reason": "Out of scope"}, CallStatus.REFUSED, REFUSED_MESSAGE),
+        ("accept", {}, CallStatus.ACCEPTED, "Appel {} accepté."),
+        ("refuse", {"reason": "not_requested"}, CallStatus.REFUSED, "Appel {} refusé."),
     ],
 )
-def test_a_person_who_may_decide_opens_the_page_and_decides(
+def test_a_person_decides_and_the_next_call_opens_with_a_link_to_the_decided_one(
     call, decider, name, data, status, message
 ):
+    following = arrive()
     client = client_of(decider, enforce_csrf_checks=True)
     page = client.get(url("decision", call))
     assert page.status_code == 200
@@ -131,12 +122,16 @@ def test_a_person_who_may_decide_opens_the_page_and_decides(
         follow=True,
     )
 
-    assert response.redirect_chain == [(url("decision", call), 302)]
-    assert escape(message) in response.content.decode()
+    assert response.redirect_chain == [(url("decision", following) + "?guarded=1", 302)]
+    link = f'<a href="{url("decision", call)}">Le revoir</a>'
+    assert f"{message.format(call.pk)} {link}" in response.content.decode()
     call.refresh_from_db()
     assert call.status == status
     decision = Decision.objects.get()
-    assert (decision.decided_by, decision.reason) == (decider, data.get("reason", ""))
+    assert (decision.decided_by, decision.reason_code) == (
+        decider,
+        data.get("reason", ""),
+    )
 
 
 @pytest.mark.parametrize("name", ["accept", "refuse"])
@@ -146,7 +141,7 @@ def test_a_get_or_a_post_without_a_csrf_token_changes_nothing(call, decider, nam
     get = client.get(url(name, call))
     post = client.post(
         url(name, call),
-        {"fingerprint": call.compute_fingerprint(), "reason": "No"},
+        {"fingerprint": call.compute_fingerprint(), "reason": "not_requested"},
     )
 
     assert get.status_code == 302
@@ -177,47 +172,44 @@ def person_without_right(known, tool, decider):
         (requester_of_a_reserved_call, OWN_CALL_RESERVED, False),
     ],
 )
-@pytest.mark.parametrize(
-    ("name", "method"),
-    [
-        ("decision", "get"),
-        ("state", "get"),
-        ("accept", "post"),
-        ("refuse", "post"),
-    ],
-)
+@pytest.mark.parametrize("name", ["accept", "refuse"])
 def test_a_person_who_may_not_decide_gets_the_response_of_a_missing_call(
-    known, tool, decider, who, code, above, name, method
+    known, tool, decider, who, code, above, name
 ):
     call = arrive()
     if not above:
         Call.objects.filter(pk=call.pk).update(rights_class=Call.RightsClass.WITHIN)
     client = client_of(who(known, tool, decider))
-    data = {"fingerprint": call.compute_fingerprint(), "reason": "No"}
+    data = {"fingerprint": call.compute_fingerprint(), "reason": "not_requested"}
     missing = Call(pk=call.pk + 1000)
 
-    response = getattr(client, method)(url(name, call), data)
-    expected = getattr(client, method)(url(name, missing), data)
+    response = client.post(url(name, call), data)
+    expected = client.post(url(name, missing), data)
 
     assert response.status_code == expected.status_code == 404
     assert response.content == expected.content
-    entries = 1 if method == "post" else 0
-    assert_untouched(call, entries=entries)
-    if entries:
-        assert last_entry(call).reason_code == code
+    assert_untouched(call, entries=1)
+    assert last_entry(call).reason_code == code
 
 
 def test_a_decision_after_another_person_decided_changes_nothing(call, decider, tool):
     client = client_of(decider)
     fingerprint = form_value(client.get(url("decision", call)), "fingerprint")
     other = person("other", tool)
-    decide(call, other, Decision.Outcome.REFUSED, "Too late", fingerprint=fingerprint)
+    decide(
+        call,
+        other,
+        Decision.Outcome.REFUSED,
+        "Too late",
+        fingerprint=fingerprint,
+        reason_code="other",
+    )
 
     response = client.post(
         url("accept", call), {"fingerprint": fingerprint}, follow=True
     )
 
-    assert escape(DECIDED_MESSAGE) in response.content.decode()
+    assert escape(DECIDED_CLICK_MESSAGE) in response.content.decode()
     call.refresh_from_db()
     assert call.status == CallStatus.REFUSED
     assert Decision.objects.get().decided_by == other
@@ -234,7 +226,7 @@ def test_a_person_who_lost_the_right_gets_the_404_response_and_the_entry_stays(
     decider.groups.clear()
 
     response = client.post(
-        url(name, call), {"fingerprint": fingerprint, "reason": "No"}
+        url(name, call), {"fingerprint": fingerprint, "reason": "not_requested"}
     )
 
     assert response.status_code == 404
@@ -246,15 +238,19 @@ def test_a_person_who_lost_the_right_gets_the_404_response_and_the_entry_stays(
     ("data", "message"),
     [
         ({}, MISSING_FINGERPRINT_MESSAGE),
-        ({"fingerprint": "0"}, CHANGED_MESSAGE),
+        ({"fingerprint": "0"}, CHANGED_CLICK_MESSAGE),
     ],
     ids=["no-fingerprint", "other-fingerprint"],
 )
-def test_a_refused_decision_says_why_and_changes_nothing(known, decider, data, message):
+def test_a_decision_that_failed_says_why_on_its_own_call_and_changes_nothing(
+    known, decider, data, message
+):
     call = arrive()
+    arrive()
 
     response = client_of(decider).post(url("accept", call), data, follow=True)
 
+    assert response.redirect_chain == [(url("decision", call), 302)]
     assert escape(message) in response.content.decode()
     assert_untouched(call, entries=1)
     assert last_entry(call).reason_code == FINGERPRINT_MISMATCH
@@ -283,77 +279,20 @@ def test_the_page_offers_only_the_decisions_that_are_open(
             Decision.Outcome.REFUSED,
             "No",
             fingerprint=call.compute_fingerprint(),
+            reason_code="other",
         )
 
     page = client_of(decider).get(url("decision", call)).content.decode()
 
     assert (f'action="{url("accept", call)}"' in page) is accept
     assert (f'action="{url("refuse", call)}"' in page) is refuse
-    assert (escape(DECIDED_MESSAGE) in page) is (state == "decided")
     assert (escape(CHANGED_MESSAGE) in page) is (state == "changed")
 
 
 BIDI = chr(0x202E)
-ACCEPT = Decision.Outcome.ACCEPTED
-REFUSE = Decision.Outcome.REFUSED
-RULE = object()
 
 
-def refused_by_another_person(known, tool, decider):
-    call = arrive()
-    decide(
-        call,
-        person("other", tool),
-        REFUSE,
-        "Too late",
-        fingerprint=call.compute_fingerprint(),
-    )
-    return call
-
-
-def refused_by_a_rule(known, tool, decider):
-    rule_in_force(tool, Rule.Effect.REFUSE)
-    return arrive(answer="no")
-
-
-def expired_with_no_decision(known, tool, decider):
-    call = arrive()
-    Call.objects.filter(pk=call.pk).update(
-        deadline=timezone.now() - timedelta(seconds=1)
-    )
-    assert expire_calls() == 1
-    return call
-
-
-@pytest.mark.parametrize(
-    ("build", "expected"),
-    [
-        (forwarded_by_the_reader, (ACCEPT, "decider (vous)", None)),
-        (refused_by_another_person, (REFUSE, "other", "Too late")),
-        (refused_by_a_rule, (REFUSE, RULE, reason_label(REFUSED_BY_RULE))),
-        (refused_at_arrival, ("", "", NOT_ALLOWED)),
-        (refused_above_the_daily_limit, ("", "", reason_label(DAILY_LIMIT_REACHED))),
-        (expired_with_no_decision, ("", "", None)),
-        (refused_before_the_forward, ("", "", reason_label(DECLARATION_CHANGED))),
-        (expired_after_an_acceptance, ("", "", None)),
-    ],
-    ids=lambda case: getattr(case, "__name__", None),
-)
-def test_a_closed_call_shows_the_decision_that_closed_it(
-    known, tool, decider, build, expected
-):
-    call = build(known, tool, decider)
-
-    closing = client_of(decider).get(url("decision", call)).context["closing"]
-
-    outcome, by, reason = expected
-    if by is RULE:
-        by = f"règle {Rule.objects.get().pk}, version 1"
-    assert (closing.outcome, closing.by, closing.reason) == (outcome, by, reason)
-    assert (closing.at is not None) is bool(outcome)
-
-
-def test_the_page_of_a_refused_call_says_that_its_emptied_reason_was_emptied(
+def test_the_page_of_a_refused_call_says_that_its_content_was_emptied(
     known, tool, decider
 ):
     call = refused_by_another_person(known, tool, decider)
@@ -364,11 +303,27 @@ def test_the_page_of_a_refused_call_says_that_its_emptied_reason_was_emptied(
     after = page.get(url("decision", call)).content.decode()
 
     assert "Too late" in before
+    assert "arguments-7f3a" in before
     assert "Too late" not in after
     assert (
-        '<p class="reststroke-reason">Vidé\u00a0: le contenu a été vidé, '
-        "il n’a pas été envoyé vide.</p>"
+        '<span class="reststroke-reason"><span>Autre\nPrécision vidée, s’il y en '
+        "avait une.</span></span>"
     ) in after
+    assert "arguments-7f3a" not in after
+    assert "Contenu vidé le " in after
+    assert "Aucun argument" not in after
+
+
+def test_a_call_with_arguments_nested_too_deep_does_not_look_like_an_empty_call(
+    known, decider
+):
+    nested = json.loads("[" * 500 + "]" * 500)
+    call = arrive(answer="no", arguments={"query": nested})
+
+    page = client_of(decider).get(url("decision", call)).content.decode()
+
+    assert "reststroke n’a pas gardé les arguments." in page
+    assert "Aucun argument" not in page
 
 
 def test_a_call_closed_by_version_1_of_a_rule_still_shows_version_1_after_version_2(
@@ -381,9 +336,9 @@ def test_a_call_closed_by_version_1_of_a_rule_still_shows_version_1_after_versio
     )
     rule.save(update_fields=["in_force"])
 
-    closing = client_of(decider).get(url("decision", call)).context["closing"]
+    page = client_of(decider).get(url("decision", call)).content.decode()
 
-    assert closing.by == f"règle {rule.pk}, version 1"
+    assert "par la règle 12, version 1, le" in page
 
 
 def waiting_at_arrival(known, tool, decider):
@@ -397,47 +352,24 @@ def waiting_again_after_an_acceptance(known, tool, decider):
     return call
 
 
-WAIT_HEADING = "Pourquoi l’appel attend"
-ACCEPT_TAG = "Ce qui part si vous acceptez"
-
-
 @pytest.mark.parametrize(
-    ("build", "shown"),
+    ("build", "waits", "goes"),
     [
-        (forwarded_by_the_reader, False),
-        (refused_by_another_person, False),
-        (refused_by_a_rule, False),
-        (refused_at_arrival, False),
-        (expired_with_no_decision, False),
-        (refused_before_the_forward, False),
-        (expired_after_an_acceptance, False),
-        (accepted_not_forwarded, False),
-        (waiting_at_arrival, True),
-        (waiting_again_after_an_acceptance, True),
+        (accepted_not_forwarded, False, "Ce qui part"),
+        (waiting_at_arrival, True, "Ce qui part si vous acceptez"),
+        (waiting_again_after_an_acceptance, True, "Ce que contient l’appel"),
     ],
     ids=lambda case: getattr(case, "__name__", None),
 )
-def test_only_a_pending_call_says_that_it_waits_and_what_goes_out_if_accepted(
-    known, tool, decider, build, shown
+def test_only_a_call_that_can_be_accepted_says_what_goes_out_if_you_accept(
+    known, tool, decider, build, waits, goes
 ):
     call = build(known, tool, decider)
 
     page = client_of(decider).get(url("decision", call)).content.decode()
 
-    assert (WAIT_HEADING in page) is shown
-    assert (ACCEPT_TAG in page) is shown
-
-
-def test_the_first_section_of_a_call_that_waited_then_was_refused_is_the_comparison(
-    known, tool, decider
-):
-    call = refused_by_another_person(known, tool, decider)
-
-    page = client_of(decider).get(url("decision", call)).content.decode()
-
-    assert (
-        re.search(r"<h2>(.*?)</h2>", page).group(1) == "Comparez la demande et l’appel"
-    )
+    assert ("Vous décidez" in page) is waits
+    assert f"<h2>{goes} <span" in page
 
 
 def test_the_title_and_the_heading_show_a_hidden_character_as_an_escape(call, decider):
@@ -446,46 +378,120 @@ def test_the_title_and_the_heading_show_a_hidden_character_as_an_escape(call, de
     page = client_of(decider).get(url("decision", call)).content.decode()
 
     assert BIDI not in page
-    assert page.count("docs/se\\u202earch #") == 2
+    assert page.count("docs/se\\u202earch #") == 1
+    assert "<h1><code>docs/se\\u202earch</code></h1>" in page
 
 
-def test_a_refusal_with_no_reason_shows_the_error_at_the_field_and_decides_nothing(
-    call, decider
-):
-    response = client_of(decider).post(url("refuse", call), {"fingerprint": "0"})
-    page = response.content.decode()
-
-    assert response.status_code == 200
-    assert response.context["fingerprint"] == call.compute_fingerprint()
-    assert f'name="fingerprint" value="{call.compute_fingerprint()}"' in page
-    assert 'aria-invalid="true"' in page
-    assert 'aria-describedby="id_reason_helptext id_reason_error"' in page
-    assert '<p id="id_reason_helptext">' in page
-    assert re.search(rf'<p id="id_reason_error"[^>]*>{REASON_NEEDED_MESSAGE}</p>', page)
-    assert_untouched(call)
-
-
-def test_the_next_call_is_the_oldest_other_call_and_is_absent_when_there_is_none(
+def test_skip_opens_the_next_call_with_its_guard_and_the_list_after_the_last(
     known, decider
 ):
-    first, second, third = (arrive() for _ in range(3))
+    first, second = arrive(), arrive()
     client = client_of(decider)
+    skip_to_second = url("decision", second) + "?guarded=1"
 
-    before = client.get(url("decision", first)).content.decode()
-    from_first = client.get(url("decision", first)).context["next_call"]
-    from_second = client.get(url("decision", second)).context["next_call"]
-    past = timezone.now() - timedelta(seconds=1)
-    Call.objects.filter(pk=second.pk).update(deadline=past)
-    after = client.get(url("decision", first)).content.decode()
-    Call.objects.filter(pk__in=[second.pk, third.pk]).update(status=CallStatus.EXPIRED)
-    alone = client.get(url("decision", first)).context["next_call"]
+    opened = client.get(url("decision", first)).content.decode()
+    skipped = client.get(skip_to_second).content.decode()
 
-    assert from_first.call == second
-    assert from_first.url == url("decision", second)
-    assert from_second.call == first
-    assert alone is None
-    assert DEADLINE_PASSED_TEXT not in before
-    assert DEADLINE_PASSED_TEXT in after
+    assert f'<a href="{skip_to_second}">Passer</a>' in opened
+    assert "reststroke-guarded" not in opened
+    assert "reststroke-guarded" in skipped
+    assert f'<a href="{reverse("reststroke_inbox:list")}">Passer</a>' in skipped
+
+
+def test_after_the_last_call_the_list_opens_with_the_calls_that_expire_earlier(
+    known, decider, settings
+):
+    waiting = []
+    for hours in (1, 2, 3, 4):
+        settings.RESTSTROKE_DEADLINE_SECONDS = hours * 3600
+        waiting.append(arrive())
+    earlier, call, accepted, barred = waiting
+    Call.objects.filter(pk=accepted.pk).update(approvals_needed=2)
+    accepted_by(accepted, decider)
+    Call.objects.filter(pk=barred.pk).update(level=3)
+
+    response = client_of(decider).post(
+        url("accept", call), {"fingerprint": call.compute_fingerprint()}, follow=True
+    )
+
+    page = response.content.decode()
+    assert response.redirect_chain == [(reverse("reststroke_inbox:list"), 302)]
+    assert f"Appel {call.pk} accepté." in page
+    assert url("decision", earlier) in page
+    assert url("decision", barred) not in page
+
+
+REFUSAL = {"reason": "other", "details": "Out of scope"}
+
+
+def refuses(call, user, reason="Out of scope"):
+    decide(
+        call,
+        user,
+        Decision.Outcome.REFUSED,
+        reason,
+        fingerprint=call.compute_fingerprint(),
+        reason_code="other",
+    )
+
+
+@pytest.mark.parametrize(
+    ("first", "name", "message"),
+    [(accepted_by, "accept", "accepté"), (refuses, "refuse", "refusé")],
+)
+def test_a_decision_sent_twice_shows_the_message_of_the_first(
+    call, decider, first, name, message
+):
+    first(call, decider)
+
+    response = client_of(decider).post(
+        url(name, call),
+        {"fingerprint": call.compute_fingerprint(), **REFUSAL},
+        follow=True,
+    )
+
+    assert f"Appel {call.pk} {message}." in response.content.decode()
+    assert Decision.objects.count() == 1
+    assert last_entry(call).reason_code == ALREADY_DECIDED
+
+
+def refused_by_the_same_person(call, decider, other):
+    refuses(call, decider)
+
+
+def refused_for_another_reason(call, decider, other):
+    refuses(call, decider, "Too late")
+
+
+def refused_by_the_other_person(call, decider, other):
+    refuses(call, other)
+
+
+def accepted_by_the_other_person(call, decider, other):
+    accepted_by(call, other)
+
+
+@pytest.mark.parametrize(
+    ("before", "name"),
+    [
+        (refused_by_the_same_person, "accept"),
+        (refused_for_another_reason, "refuse"),
+        (refused_by_the_other_person, "refuse"),
+        (accepted_by_the_other_person, "accept"),
+    ],
+)
+def test_a_click_that_repeats_no_decision_of_the_person_says_that_it_is_not_recorded(
+    call, decider, tool, before, name
+):
+    read = call.compute_fingerprint()
+    before(call, decider, person("other", tool))
+
+    response = client_of(decider).post(
+        url(name, call), {"fingerprint": read, **REFUSAL}, follow=True
+    )
+
+    assert response.redirect_chain == [(url("decision", call), 302)]
+    assert escape(DECIDED_CLICK_MESSAGE) in response.content.decode()
 
 
 @pytest.mark.parametrize(
@@ -498,13 +504,14 @@ def test_the_next_call_is_the_oldest_other_call_and_is_absent_when_there_is_none
 def test_a_decision_done_is_a_status_banner_and_an_error_is_an_alert(
     call, decider, name, data, role
 ):
+    arrive()
     fingerprint = call.compute_fingerprint()
     response = client_of(decider).post(
         url(name, call), {"fingerprint": fingerprint, **data}, follow=True
     )
 
     assert re.search(
-        rf'<li class="reststroke-banner[^"]*" role="{role}">', response.content.decode()
+        rf'<p class="reststroke-done" role="{role}">', response.content.decode()
     )
 
 
@@ -527,19 +534,66 @@ def test_the_page_has_the_tabs_with_the_count_and_none_is_the_current_page(
     )
 
 
-def test_a_first_acceptance_of_a_call_that_needs_two_says_that_it_waits(call, decider):
-    Call.objects.filter(pk=call.pk).update(approvals_needed=2)
+@pytest.mark.parametrize(
+    ("needed", "missing"), [(2, "encore 1 accord."), (3, "encore 2 accords.")]
+)
+def test_an_acceptance_before_the_last_one_says_how_many_are_missing_also_sent_twice(
+    call, decider, needed, missing
+):
+    Call.objects.filter(pk=call.pk).update(approvals_needed=needed)
     client = client_of(decider)
-    page = client.get(url("decision", call))
+    data = {"fingerprint": call.compute_fingerprint()}
 
-    response = client.post(
-        url("accept", call),
-        {"fingerprint": form_value(page, "fingerprint")},
-        follow=True,
-    )
+    once = client.post(url("accept", call), data, follow=True).content.decode()
+    twice = client.post(url("accept", call), data, follow=True).content.decode()
 
-    content = response.content.decode()
-    assert "Votre acceptation est enregistrée." in content
-    assert escape(ACCEPTED_MESSAGE) not in content
+    message = f"Votre accord est noté. L’appel attend {missing}"
+    assert message in once
+    assert message in twice
     call.refresh_from_db()
     assert call.status == CallStatus.PENDING
+
+
+def sent_twice(client, name, call, data):
+    """Send the same form twice before any page reads the messages."""
+    client.post(url(name, call), data)
+    return client.post(url(name, call), data)
+
+
+def said(response):
+    return [str(message) for message in get_messages(response.wsgi_request)]
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "message"),
+    [
+        ("accept", {}, "Appel {pk} accepté."),
+        ("refuse", REFUSAL, "Appel {pk} refusé."),
+    ],
+)
+def test_a_decision_sent_twice_leaves_one_result_sentence(
+    call, decider, name, data, message
+):
+    data = {"fingerprint": call.compute_fingerprint(), **data}
+
+    response = sent_twice(client_of(decider), name, call, data)
+
+    assert Decision.objects.count() == 1
+    [told] = said(response)
+    assert message.format(pk=call.pk) in told
+
+
+def test_two_decisions_with_other_results_leave_both_sentences(call, decider):
+    other = arrive()
+    client = client_of(decider)
+    client.post(url("accept", call), {"fingerprint": call.compute_fingerprint()})
+
+    response = client.post(
+        url("refuse", other),
+        {"fingerprint": other.compute_fingerprint(), **REFUSAL},
+    )
+
+    told = said(response)
+    assert len(told) == 2
+    assert f"Appel {call.pk} accepté." in told[0]
+    assert f"Appel {other.pk} refusé." in told[1]

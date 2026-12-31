@@ -16,9 +16,6 @@ from reststroke.statuses import CallStatus
 pytestmark = pytest.mark.django_db
 
 
-WHY_HEADING = "Pourquoi l’appel attend"
-
-
 WHY_ASKED = "La règle 48213 demande qu’une personne décide."
 
 
@@ -28,7 +25,7 @@ WHY_FAILED = (
 
 
 WHY_DATA_OUT = (
-    "La règle 48213 accepte cet appel, mais son outil envoie des données "
+    "La règle 48213 accepte cet appel, mais son outil peut envoyer des données "
     "à l’extérieur\u00a0: une personne décide."
 )
 
@@ -40,7 +37,7 @@ WHY_BUDGET = (
 
 
 WHY_TO_REVIEW = (
-    "La règle 48213 accepte cet appel, mais personne n’a examiné la définition "
+    "La règle 48213 accepte cet appel, mais personne n’a relu la définition "
     "actuelle de son outil\u00a0: une personne décide."
 )
 
@@ -74,7 +71,6 @@ WHY_CHANGED = "L’appel a changé après son acceptation\u00a0: il attend de no
 def test_the_page_says_why_the_call_waits(call, admin_client, rule, code, text):
     set_entries(call, ("", CallStatus.PENDING, rule, code))
     content = admin_client.get(refuse_url(call)).content.decode()
-    assert WHY_HEADING in content
     assert escape(text) in content
 
 
@@ -98,4 +94,4 @@ def test_a_call_with_no_such_entry_shows_no_reason(call, admin_client):
     set_entries(call)
     response = admin_client.get(refuse_url(call))
     assert response.status_code == 200
-    assert WHY_HEADING not in response.content.decode()
+    assert response.context["decision_view"].why_it_waits == ""

@@ -1,12 +1,26 @@
-"""The decision of a person on a call that waits."""
+"""The decision of a person on a call that waits, and the one that closed a call."""
 
 from collections.abc import Iterable, Mapping
 
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import (
+    Case,
+    OuterRef,
+    Prefetch,
+    Q,
+    QuerySet,
+    Subquery,
+    Value,
+    When,
+)
+from django.db.models.functions import Coalesce
+from django.db.models.lookups import Exact
 from django.http import HttpRequest
+from django.views.decorators.debug import sensitive_variables
 
+from reststroke.calls.precedents import Precedents
+from reststroke.calls.value_copy import is_copied, value_to_copy
 from reststroke.models import AuditEntry, Call, Decision
 from reststroke.rights import decision_fact, decision_refusal
 from reststroke.rules.in_force import requirements_now, rules_in_force
@@ -25,17 +39,93 @@ FINGERPRINT_MISMATCH = "fingerprint_mismatch"
 # The person already accepted the call, which needs the acceptance of several
 # distinct persons: a second acceptance by one person is no second check.
 ALREADY_APPROVED = "already_approved"
+# The call needs the copy of its main argument (``value_to_copy()``), and the
+# person gave none or another text. The entry never holds the text typed.
+VALUE_NOT_COPIED = "value_not_copied"
 # The audit entry of an acceptance before the last one: the call stays waiting.
 APPROVAL_RECORDED = "approval_recorded"
 
 # The code that the signal ``call_refused`` gives for a refusal by a person. The
-# decision keeps the text of the person, which no signal gives.
+# decision keeps the reason of the person, which no signal gives.
 REFUSED_BY_PERSON = "refused_by_person"
+
+# The reasons that a person chooses from to refuse a call. The agent gets the
+# code, and never the details that the person writes with it.
+NOT_REQUESTED = "not_requested"
+WRONG_VALUE = "wrong_value"
+AGAINST_POLICY = "against_policy"
+OTHER = "other"
+
+PERSON_REASONS = (NOT_REQUESTED, WRONG_VALUE, AGAINST_POLICY, OTHER)
+# These two say too little alone to the persons who read the decision later.
+REASONS_WITH_DETAILS = frozenset({WRONG_VALUE, OTHER})
 
 _STATUS_OF_OUTCOME = {
     Decision.Outcome.ACCEPTED: CallStatus.ACCEPTED,
     Decision.Outcome.REFUSED: CallStatus.REFUSED,
 }
+
+# The outcome of the decision that gives each status.
+_CLOSING_OUTCOME = {
+    CallStatus.ACCEPTED: Decision.Outcome.ACCEPTED,
+    CallStatus.FORWARDED: Decision.Outcome.ACCEPTED,
+    CallStatus.REFUSED: Decision.Outcome.REFUSED,
+}
+
+
+def decisions_with_persons() -> Prefetch:
+    """Return the prefetch of the decisions of calls, each with who decided.
+
+    With it, ``closing_decision()`` and a text that names who decided make no
+    query.
+    """
+    return Prefetch("decisions", Decision.objects.select_related("decided_by"))
+
+
+def closing_decision(call: Call) -> Decision | None:
+    """Return the decision that gave the status of the call, or None.
+
+    It is the last decision of the call when its outcome gave the status: an
+    acceptance for an accepted or forwarded call, a refusal for a refused call.
+    A pending or expired call has none. Nor has a call refused at arrival or
+    before the forward, which no rule and no person decided: an accepted call
+    that changes waits again and keeps its acceptance, so the last decision of
+    such a call can be an acceptance that did not close it.
+
+    Args:
+        call: The call, with its ``decisions`` readable.
+    """
+    decisions = list(call.decisions.all())
+    last = decisions[-1] if decisions else None
+    if last is not None and last.outcome == _CLOSING_OUTCOME.get(call.status):
+        return last
+    return None
+
+
+def closed_by_person() -> Coalesce:
+    """Return, for a query of calls, the outcome that a person closed each call with.
+
+    It is the outcome of ``closing_decision()`` when a person made that decision,
+    for calls that are too many to load; "" for every other call: one that a rule
+    decided, one that waits or expired, and one that reststroke refused.
+    """
+    gave_the_status = Q()
+    for status, outcome in _CLOSING_OUTCOME.items():
+        gave_the_status |= Q(Exact(OuterRef("status"), status), outcome=outcome)
+    # One subquery: with one for each status, the cost that PostgreSQL estimates
+    # made it compile the query for longer than it ran.
+    last = (
+        Decision.objects.filter(call=OuterRef("pk"))
+        .order_by("-decided_at", "-pk")
+        .annotate(
+            by_person=Case(
+                When(gave_the_status, decided_by__isnull=False, then="outcome"),
+                default=Value(""),
+            )
+        )
+        .values("by_person")[:1]
+    )
+    return Coalesce(Subquery(last), Value(""))
 
 
 def acceptance_refusal(call: Call, computed: str) -> str | None:
@@ -170,6 +260,23 @@ class DecisionRefused(Exception):
         super().__init__(reason_code)
 
 
+class InvalidReason(ValueError):
+    """The reason of a decision is not one that ``decide()`` can store."""
+
+
+@sensitive_variables("details")
+def _check_reason(outcome: str, reason_code: str, details: str) -> None:
+    """Raise ``InvalidReason`` when the decision cannot have this reason."""
+    if outcome != Decision.Outcome.REFUSED:
+        if reason_code:
+            raise InvalidReason("An acceptance has no reason code.")
+    elif reason_code not in PERSON_REASONS:
+        raise InvalidReason("The refusal has no known reason code.")
+    elif reason_code in REASONS_WITH_DETAILS and not details.strip():
+        raise InvalidReason(f"The reason {reason_code} needs details.")
+
+
+@sensitive_variables("copied_value", "reason")
 def decide(
     call: Call,
     user: AbstractUser,
@@ -177,7 +284,9 @@ def decide(
     reason: str = "",
     *,
     fingerprint: str,
+    reason_code: str = "",
     personal_rule: bool = False,
+    copied_value: str | None = None,
     request: HttpRequest | None = None,
 ) -> Decision:
     """Record the decision of the user on the call, and return it.
@@ -224,9 +333,26 @@ def decide(
     when they accept again, after the checks above; they can still refuse. A
     refusal refuses the call, also after acceptances.
 
+    A refusal needs ``reason_code``, one of ``PERSON_REASONS``: the agent gets
+    this code. ``reason`` holds the details that the person wrote, which the
+    agent does not get; a code of ``REASONS_WITH_DETAILS`` needs them, and white
+    space alone is none. An acceptance takes no code. Any other reason raises
+    ``InvalidReason``, after the checks of the right, the sign-in way, the status
+    and the fingerprint: a person who may not decide learns nothing from it. It
+    is a mistake of the form, so it stores no decision and writes no audit entry.
+
     A refused decision writes an audit entry with a reason code, then raises
     ``DecisionRefused``. A caller that runs inside its own transaction catches
     ``DecisionRefused``, else its rollback removes the entry.
+
+    An acceptance of a call whose main argument has no precedent needs
+    ``copied_value``, the text that the person typed (``value_to_copy()``, compared
+    without the spaces and the line breaks at both ends, a carriage return too). With another text, with
+    none (a caller that forgets it) and with no answer of the query (a right or a
+    level rule changed between two reads), the acceptance gets ``VALUE_NOT_COPIED``,
+    after the checks above: a call that changed, expired or was decided is
+    reported as such. A refusal never asks for it. The text typed goes nowhere: not
+    in the audit entry, the exception or a log.
 
     ``personal_rule`` asks for a personal rule, a rule on the calls of one person,
     for the user and the
@@ -259,7 +385,16 @@ def decide(
             code = acceptance
         elif accepting and user.pk in (approvers := approvers_of(locked, computed)):
             code = ALREADY_APPROVED
+        elif accepting and not is_copied(
+            value_to_copy(
+                locked,
+                Precedents(user, [locked], {locked.tool_id: rules}).has_precedent(),
+            ),
+            copied_value,
+        ):
+            code = VALUE_NOT_COPIED
         else:
+            _check_reason(outcome, reason_code, reason)
             new_status = _STATUS_OF_OUTCOME[outcome]
             if (
                 accepting
@@ -282,6 +417,7 @@ def decide(
                 call=locked,
                 outcome=outcome,
                 decided_by=user,
+                reason_code=reason_code,
                 reason=reason,
                 fingerprint=computed if accepting else "",
             )

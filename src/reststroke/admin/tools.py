@@ -1,5 +1,6 @@
 from typing import Any
 
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -22,6 +23,7 @@ from reststroke.models import (
     KindOfWork,
     Tool,
     ToolApprovalsEntry,
+    ToolMainArgumentEntry,
     ToolMarkEntry,
     ToolReview,
 )
@@ -79,11 +81,74 @@ class KindOfWorkAdmin(_NamesHoldersAdmin):
     search_fields = ("name",)
 
 
-class _RaiseOnlyToolForm(ModelForm):
+def _declared_names(declaration: object) -> list[str]:
+    """Return the sorted argument names of a declaration, or [] when it is no mapping."""
+    return sorted(declaration) if isinstance(declaration, dict) else []
+
+
+class _ToolForm(ModelForm):
+    """The form of a tool: the main argument is a choice among the declared ones.
+
+    The list offers the arguments of the stored declaration, so a person saves
+    a new argument first, then chooses it. The save checks the name against the
+    declaration that the same form sends, so no save stores a new choice that
+    its own declaration does not hold. The stored name stays accepted when it
+    is unchanged, so that a new declaration can drop it. The list then keeps
+    it, marked as no longer declared, so that the change is seen and a save of
+    another field does not clear it.
+    """
+
+    main_argument = forms.CharField(
+        label=Tool._meta.get_field("main_argument").verbose_name,
+        help_text=Tool._meta.get_field("main_argument").help_text,
+        required=False,
+        strip=False,
+        widget=forms.Select,
+    )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        names = _declared_names(self.instance.arguments)
+        choices = [("", _("No main argument"))]
+        choices += [(name, show_hidden(name)) for name in names]
+        stored = self.instance.main_argument
+        if stored and stored not in names:
+            label = _("%(name)s (no longer declared)") % {"name": show_hidden(stored)}
+            choices.append((stored, label))
+        self.fields["main_argument"].widget.choices = choices
+
+    def clean(self) -> dict[str, Any]:
+        """Refuse a new main argument that the declaration of this save does not hold.
+
+        The name that the tool already stores stays accepted. When the
+        declaration failed its own check, the form is invalid already and
+        there is nothing to check the name against. A form without that field
+        checks the name against the stored declaration.
+        """
+        cleaned = super().clean()
+        name = cleaned.get("main_argument")
+        declaration = cleaned.get("arguments", self.instance.arguments)
+        if (
+            name
+            and "arguments" not in self.errors
+            and name != self.instance.main_argument
+            and name not in _declared_names(declaration)
+        ):
+            self.add_error(
+                "main_argument",
+                ValidationError(
+                    _("This tool does not declare this argument."),
+                    code="invalid_choice",
+                ),
+            )
+        return cleaned
+
+
+class _RaiseOnlyToolForm(_ToolForm):
     """Refuses what only a superuser may do on a tool.
 
     Two changes weaken the check of the later calls: a number of approvals
-    below the one that the tool holds, and the removal of the mark "sends data
+    below the one that the tool holds, and the removal of the mark "may send data
     out" while an "accept" rule is in force on the tool. The rules are read at
     the save, so a rule activated after the page was shown counts.
     """
@@ -116,7 +181,7 @@ class _RaiseOnlyToolForm(ModelForm):
 
 @admin.register(Tool)
 class ToolAdmin(FreshPageAdmin):
-    """Sets the mark "sends data out", the declaration and the kind of work.
+    """Sets the mark "may send data out", the declaration and the kind of work.
 
     The model permissions are not enough: a person also needs the right to
     write rules on the tool, because removing the mark lets an "accept" rule
@@ -124,29 +189,38 @@ class ToolAdmin(FreshPageAdmin):
     (``Tool.clean()``), and a new declaration makes the tool to review.
     The kind of work needs the same right, because it is on the same
     page; a change of it does not make the tool to review and has no record of
-    its own, because it lets no rule apply. The text "what to check" is
-    on the same page under the same right, and has the same rules. The number
+    its own, because it lets no rule apply. The text "what to check", the
+    sentence "what it does" and the main argument are
+    on the same page under the same right, and have the same rules; that right
+    is checked by ``has_change_permission()``, for the save too. The number
     of approvals is on the same page under the same right; only a
     superuser can lower it (``get_form()``), and each change of it is recorded
-    with its actor in a ``ToolApprovalsEntry``. Only a superuser removes the
-    mark while an "accept" rule is in force on the tool (``get_form()``). No
-    tool is added or deleted here, and each change of the mark is recorded with
-    its actor. No bulk action and no editable column: the form of the change
-    page is the only way to change the mark. A save from a page that is out of
-    date is refused (``FreshPageAdmin``).
+    with its actor in a ``ToolApprovalsEntry``. A change of the main argument
+    that the check uses, or of its mark ``target``, is recorded in a
+    ``ToolMainArgumentEntry``, also when a new declaration causes it. Only a
+    superuser removes the mark while an "accept" rule is in force on the tool
+    (``get_form()``). No tool is added or deleted here, and each change of the
+    mark is recorded with its actor. No bulk action and no editable column: the
+    form of the change page is the only way to change the mark. A save from a
+    page that is out of date is refused (``FreshPageAdmin``).
     """
 
     shown_fields = (
         "server",
         "name",
         "kind",
+        "what_it_does",
+        "what_to_check",
     )
 
     actions = None
+    form = _ToolForm
     fields = (
         "server",
         "name",
+        "what_it_does",
         "arguments",
+        "main_argument",
         "sends_data_out",
         "approvals_needed",
         "kind",
@@ -172,6 +246,19 @@ class ToolAdmin(FreshPageAdmin):
     def kind_of_work(self, obj: Tool) -> str | None:
         """Show the kind of the tool in visible form, or "No kind"."""
         return None if obj.kind is None else shown_label(obj.kind)
+
+    @admin.display(description=Tool._meta.get_field("main_argument").verbose_name)
+    def safe_main_argument(self, obj: Tool) -> str:
+        """Show the main argument as read-only text, and say when it is not declared.
+
+        ``ShownNames`` takes this display for the field when the page is read-only.
+        """
+        if not obj.main_argument:
+            return str(self.get_empty_value_display())
+        text = show_hidden(obj.main_argument)
+        if not obj.main_argument_in_force:
+            return _("%(name)s (no longer declared)") % {"name": text}
+        return text
 
     @admin.display(description=_("to review"), boolean=True)
     def to_review(self, obj: Tool) -> bool:
@@ -282,8 +369,29 @@ class ToolAdmin(FreshPageAdmin):
     def save_model(
         self, request: HttpRequest, obj: Tool, form: ModelForm, change: bool
     ) -> None:
-        """Save the tool and record the actor when the mark or the number changes."""
+        """Save the tool and record the actor of each change that the record keeps.
+
+        A change of the mark, of the number of approvals, or of the main
+        argument that the check uses (its name or its mark ``target``, whether
+        by the choice or by the declaration) writes one record in the same
+        transaction as the save. The page locks the row, so the stored tool
+        read here is the one that the save replaces.
+        """
+        before = Tool.objects.get(pk=obj.pk)
         super().save_model(request, obj, form, change)
+        old = (before.main_argument_in_force, before.main_argument_is_target)
+        new = (obj.main_argument_in_force, obj.main_argument_is_target)
+        if old != new:
+            ToolMainArgumentEntry.objects.create(
+                tool=obj,
+                server_name=obj.server,
+                tool_name=obj.name,
+                actor=request.user,
+                old_argument=old[0],
+                old_is_target=old[1],
+                new_argument=new[0],
+                new_is_target=new[1],
+            )
         if "approvals_needed" in form.changed_data:
             ToolApprovalsEntry.objects.create(
                 tool=obj,
@@ -326,9 +434,38 @@ class ToolApprovalsEntryAdmin(_ReadOnlyAdmin):
     list_select_related = ("actor",)
 
 
+@admin.register(ToolMainArgumentEntry)
+class ToolMainArgumentEntryAdmin(_ReadOnlyAdmin):
+    """Shows who changed the main argument that the check uses, with filters."""
+
+    shown_fields = (
+        "tool",
+        "server_name",
+        "tool_name",
+        "actor",
+        "old_argument",
+        "new_argument",
+    )
+
+    actions = None
+    list_display = (
+        "__str__",
+        "created_at",
+        "server_name",
+        "tool_name",
+        "actor",
+        "old_argument",
+        "old_is_target",
+        "new_argument",
+        "new_is_target",
+    )
+    list_filter = ("server_name", "created_at")
+    list_select_related = ("actor",)
+
+
 @admin.register(ToolMarkEntry)
 class ToolMarkEntryAdmin(_ReadOnlyAdmin):
-    """Shows who set or removed the mark "sends data out", with filters."""
+    """Shows who set or removed the mark "may send data out", with filters."""
 
     shown_fields = (
         "tool",

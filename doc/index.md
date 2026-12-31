@@ -1,3 +1,10 @@
+---
+myst:
+  html_meta:
+    "property=og:title": django-reststroke
+    "property=og:description": "Human-in-the-loop approval for the tool calls of AI agents, in Django: a rule or a person accepts or refuses each call before it reaches its tool."
+---
+
 ```{include} ../README.md
 :relative-images:
 :end-before: <!-- home-cards -->

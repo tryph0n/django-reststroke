@@ -25,6 +25,7 @@ from reststroke.models import (
     RuleVersion,
     TeamManagerEntry,
     ToolApprovalsEntry,
+    ToolMainArgumentEntry,
     ToolMarkEntry,
     ToolReview,
 )
@@ -38,6 +39,7 @@ SECOND = timedelta(seconds=1)
 PLAIN = (
     "toolmarkentry",
     "toolapprovalsentry",
+    "toolmainargumententry",
     "ruleactivation",
     "ruleremoval",
     "decisionrightentry",
@@ -70,6 +72,16 @@ def plain_row(name, at, world):
         ),
         "toolapprovalsentry": lambda: ToolApprovalsEntry.objects.create(
             created_at=at, tool=tool, actor=alice, approvals_needed=2, **names
+        ),
+        "toolmainargumententry": lambda: ToolMainArgumentEntry.objects.create(
+            created_at=at,
+            tool=tool,
+            actor=alice,
+            old_argument="",
+            old_is_target=False,
+            new_argument="query",
+            new_is_target=False,
+            **names,
         ),
         "ruleactivation": lambda: RuleActivation.objects.create(
             created_at=at,

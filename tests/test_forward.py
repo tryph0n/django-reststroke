@@ -176,7 +176,13 @@ def test_a_call_that_waits_again_can_be_refused_but_not_accepted(
         decide(waiting, decider, Decision.Outcome.ACCEPTED, fingerprint=seen)
     assert refused.value.reason_code == FINGERPRINT_MISMATCH
 
-    decide(waiting, decider, Decision.Outcome.REFUSED, fingerprint=seen)
+    decide(
+        waiting,
+        decider,
+        Decision.Outcome.REFUSED,
+        fingerprint=seen,
+        reason_code="not_requested",
+    )
     assert Call.objects.get(pk=call.pk).status == CallStatus.REFUSED
 
 

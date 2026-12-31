@@ -6,8 +6,12 @@ from django.utils.translation import override
 from test_reason_labels import stored_codes
 from tools import person, superuser
 
+from reststroke.calls.decisions import PERSON_REASONS
 from reststroke.models import NotificationChoice, TeamManager
-from reststroke.pages.notification_choice import NotificationChoiceForm
+from reststroke.pages.notification_choice import (
+    NotificationChoiceForm,
+)
+from reststroke.pages.notification_reasons import ALONE, GROUPS, SHORT_TEXTS
 from reststroke.rights import persons_with_choices_for
 from reststroke.signals import (
     EVENT_CALL_WAITING,
@@ -71,6 +75,8 @@ def test_a_changed_choice_counts_at_the_next_call_and_the_order_is_kept():
 
 
 NOT_A_REFUSAL = {
+    # The codes that a person chooses: the event names them "refused_by_person".
+    *PERSON_REASONS,
     "above_rights",
     "agent_without_right",
     "already_approved",
@@ -93,6 +99,7 @@ NOT_A_REFUSAL = {
     "superuser_only_call_right",
     "superuser_only_decision",
     "superuser_only_target",
+    "value_not_copied",
 }
 
 
@@ -145,15 +152,17 @@ def test_a_form_with_no_stored_choice_ticks_the_default_and_a_save_and_a_reopen_
     with override("en"):
         form = NotificationChoiceForm(ann)
 
-    boxes = form.waiting_fields() + form.refusal_fields()
-    ticked = [field.name for field in boxes if form.initial[field.name]]
+    ticked = [name for name, value in form.initial.items() if value]
     assert ticked == ["call_waiting", "call_deadline_near", "refused_deadline_passed"]
     assert form["every_event"].initial is False
-    assert boxes[0].label == "A call starts to wait"
-    assert [f.label for f in boxes[2:4]] == [
-        "The deadline of the call has passed",
-        "Refused by a person",
-    ]
+    with override("en"):
+        assert [str(f.label) for f in form.single_fields()] == [
+            "A call waits for your decision",
+            "Its deadline is near",
+            "Its deadline passed",
+            "A person refused it",
+            "A rule refused it",
+        ]
 
     form = NotificationChoiceForm(
         ann, {"call_waiting": "on", "refused_refused_by_person": "on"}
@@ -167,8 +176,7 @@ def test_a_form_with_no_stored_choice_ticks_the_default_and_a_save_and_a_reopen_
         [EVENT_CALL_WAITING, OTHER_REFUSAL],
     )
     reopened = NotificationChoiceForm(ann)
-    reopened_boxes = reopened.waiting_fields() + reopened.refusal_fields()
-    assert [f.name for f in reopened_boxes if reopened.initial[f.name]] == [
+    assert [name for name, value in reopened.initial.items() if value] == [
         "call_waiting",
         "refused_refused_by_person",
     ]
@@ -188,3 +196,114 @@ def test_a_form_with_every_event_ticked_stores_the_flag_and_no_list_and_untickin
     row = NotificationChoice.objects.get(person=ann)
     assert (row.every_event, row.events) == (False, [])
     assert NotificationChoice.objects.count() == 1
+
+
+def test_each_refusal_code_stands_alone_or_in_one_group_and_has_a_short_text():
+    placed = list(ALONE) + [code for group in GROUPS for code in group.codes]
+
+    assert sorted(placed) == sorted(refusal_codes())
+    assert set(SHORT_TEXTS) == set(placed)
+
+
+def reasons(*groups):
+    """Return the stored list that names each reason of the groups."""
+    return [refused_event(code) for group in groups for code in group.codes]
+
+
+AGENT, MALFORMED = GROUPS[0], GROUPS[1]
+ONE = AGENT.codes[0]
+
+
+@pytest.mark.parametrize(
+    ("stored", "group_ticked", "inside_ticked", "opens"),
+    [
+        (reasons(AGENT), True, [], False),
+        ([refused_event(ONE)], False, [ONE], True),
+        ([], False, [], False),
+        (reasons(AGENT)[:-1], False, list(AGENT.codes[:-1]), True),
+    ],
+)
+def test_a_group_shows_ticked_when_all_its_reasons_are_chosen_and_open_when_some_are(
+    stored, group_ticked, inside_ticked, opens
+):
+    ann = person("ann")
+    NotificationChoice.objects.create(person=ann, events=stored)
+
+    form = NotificationChoiceForm(ann)
+
+    group = form.groups()[0]
+    assert form.initial[AGENT.field] is group_ticked
+    assert [
+        code for code in AGENT.codes if form.initial["refused_" + code]
+    ] == inside_ticked
+    assert group.open is opens
+    assert [box.name for box in group.boxes] == ["refused_" + c for c in AGENT.codes]
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        [],
+        reasons(AGENT),
+        reasons(AGENT, MALFORMED),
+        [refused_event(ONE)],
+        reasons(AGENT)[:-1] + reasons(MALFORMED),
+        [EVENT_CALL_WAITING, DEADLINE, OTHER_REFUSAL],
+    ],
+)
+def test_a_save_with_no_change_keeps_the_stored_choice_also_for_some_reasons_of_a_group(
+    stored,
+):
+    ann = person("ann")
+    NotificationChoice.objects.create(person=ann, events=stored)
+    page = NotificationChoiceForm(ann)
+    posted = {name: "on" for name, value in page.initial.items() if value}
+
+    form = NotificationChoiceForm(ann, posted)
+    assert form.is_valid()
+    form.save()
+
+    row = NotificationChoice.objects.get(person=ann)
+    assert (row.every_event, set(row.events)) == (False, set(stored))
+
+
+def test_to_untick_the_box_of_a_group_removes_all_its_reasons_with_no_other_change():
+    ann = person("ann")
+    NotificationChoice.objects.create(
+        person=ann, events=reasons(AGENT, MALFORMED) + [EVENT_CALL_WAITING]
+    )
+    page = NotificationChoiceForm(ann)
+    posted = {name: "on" for name, value in page.initial.items() if value}
+    del posted[AGENT.field]
+
+    form = NotificationChoiceForm(ann, posted)
+    assert form.is_valid()
+    form.save()
+
+    row = NotificationChoice.objects.get(person=ann)
+    assert set(row.events) == set(reasons(MALFORMED)) | {EVENT_CALL_WAITING}
+    again = NotificationChoiceForm(ann, {**posted, AGENT.field: "on"})
+    assert again.is_valid()
+    again.save()
+    row.refresh_from_db()
+    assert set(row.events) == set(reasons(AGENT, MALFORMED)) | {EVENT_CALL_WAITING}
+
+
+def test_a_ticked_group_box_means_each_reason_of_the_group_whatever_the_boxes_inside():
+    ann = person("ann")
+
+    form = NotificationChoiceForm(
+        ann, {AGENT.field: "on", "refused_" + AGENT.codes[2]: "on"}
+    )
+    assert form.is_valid()
+    form.save()
+
+    assert set(NotificationChoice.objects.get(person=ann).events) == set(reasons(AGENT))
+
+
+def test_a_form_shown_again_after_an_error_opens_the_group_of_a_box_posted_ticked():
+    ann = person("ann")
+
+    form = NotificationChoiceForm(ann, {"refused_" + ONE: "on"})
+
+    assert [group.open for group in form.groups()] == [True, False, False, False]

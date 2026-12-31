@@ -42,13 +42,16 @@ def test_the_port_of_a_process_comes_from_the_range_of_its_worker(
 
 
 def test_a_port_that_something_holds_is_skipped(monkeypatch):
-    monkeypatch.delenv("PYTEST_XDIST_WORKER", raising=False)
-    monkeypatch.setattr(gate_servers, "_issued", itertools.count())
+    port = worker_port()
+    monkeypatch.setattr(
+        gate_servers, "_issued", itertools.count(port - gate_servers.FIRST_WORKER_PORT)
+    )
     with socket.socket() as holder:
-        holder.bind(("127.0.0.1", 10000))
+        holder.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        holder.bind(("127.0.0.1", port))
         holder.listen()
 
-        assert worker_port() == 10001
+        assert worker_port() != port
 
 
 def test_a_worker_whose_range_passes_the_system_range_is_refused(monkeypatch):

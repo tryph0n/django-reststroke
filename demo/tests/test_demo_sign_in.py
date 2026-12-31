@@ -51,7 +51,7 @@ def test_each_demo_user_signs_in_and_reaches_the_inbox(seeded, username):
 
 
 def test_a_sign_in_goes_to_next_when_there_is_one(seeded):
-    target = reverse("reststroke_inbox:mine")
+    target = reverse("reststroke_inbox:follow_up_view", args=["mine"])
 
     response = sign_in(Client(), "alice@acme.example", next=target)
 
@@ -70,14 +70,19 @@ def test_a_wrong_password_shows_the_form_again(seeded):
 def test_sign_out_goes_to_the_sign_in_page_and_ends_the_session(seeded):
     client = Client()
     sign_in(client, "alice@acme.example")
-    inbox = client.get(reverse("reststroke_inbox:mine"))
+    inbox = client.get(reverse("reststroke_inbox:follow_up_view", args=["mine"]))
     assert re.search(r'action="/accounts/logout/"', inbox.content.decode())
 
     response = client.post(reverse("logout"))
 
     assert response.status_code == 302
     assert response.url == reverse("login")
-    assert client.get(reverse("reststroke_inbox:mine")).status_code == 302
+    assert (
+        client.get(
+            reverse("reststroke_inbox:follow_up_view", args=["mine"])
+        ).status_code
+        == 302
+    )
 
 
 @pytest.mark.skipif(
@@ -157,3 +162,15 @@ def test_the_root_leads_to_the_inbox_in_each_sign_in_mode(client, urlconf, setti
 
     assert response.status_code == 302
     assert response.url == reverse("reststroke_inbox:list")
+
+
+def test_the_error_of_an_empty_field_is_named_by_its_input(seeded):
+    html = (
+        Client()
+        .post(reverse("login"), {"username": "", "password": ""})
+        .content.decode()
+    )
+
+    error = re.search(r'<span class="[^"]*" id="([^"]+)">', html).group(1)
+    described = re.findall(r'aria-describedby="([^"]*)"', html)
+    assert any(error in names.split() for names in described)

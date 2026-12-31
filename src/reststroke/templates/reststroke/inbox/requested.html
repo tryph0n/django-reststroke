@@ -1,0 +1,68 @@
+{% extends "reststroke/base.html" %}
+{% load i18n reststroke_text %}
+{% comment %}
+The page of a call for its requester, who decides nothing. All that it says of the call
+comes from "requested" (reststroke.pages.requester_page). Each part of reststroke/call/
+is included with "only", so that it gets the values named here and no other.
+{% endcomment %}
+{% block title %}{{ requested.tool_name }} #{{ requested.number }}{% endblock %}
+{% block messages %}{% endblock %}
+{% block content %}
+{% with steps=requested.steps pending=requested.pending %}
+<div class="reststroke-line">
+  <nav aria-label="{% translate "Breadcrumb" %}"><p><a href="{{ list_url }}">{% translate "In my name" %}</a> / {% blocktranslate with n=requested.number %}Call {{ n }}{% endblocktranslate %}{% if pending %}<span class="reststroke-stage" data-reststroke-hide="closed">, {% translate "step 3 of 5: a person decides" %}</span>{% endif %}</p></nav>
+  {% for message in messages %}<p class="reststroke-done" role="{% if message.level_tag == "error" or message.level_tag == "warning" %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
+  <p class="reststroke-deadline">{% include "reststroke/call/deadline.html" with call=requested pending=pending steps=steps outcome_succeeded=requested.succeeded deadline_passed=requested.deadline_passed only %}</p>
+</div>
+<article class="reststroke-slip reststroke-way{% if requested.long_rows %} reststroke-tall{% endif %}">
+  <header class="reststroke-effect">
+    {% if requested.what_it_does %}
+    <h1>{{ requested.what_it_does }}</h1>
+    <p class="reststroke-tool"><code>{{ requested.tool_name }}</code> <span class="reststroke-by">{% translate "Description written by an administrator" %}</span></p>
+    {% else %}
+    <h1><code>{{ requested.tool_name }}</code></h1>
+    {% endif %}
+  </header>
+  <div class="reststroke-heard">
+    <section class="reststroke-agent">
+      <div class="reststroke-step"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="agent" only %}</span><h2>{% translate "The agent says" %} <span class="reststroke-by">{% translate "not verified" %}</span></h2></div>
+      {% if requested.content_emptied_at %}
+      <div class="reststroke-gone"><p class="reststroke-strong">{% translate "Content emptied" %}</p></div>
+      {% else %}
+      <div class="reststroke-copy reststroke-bubble">
+        <p class="reststroke-from">{% translate "It passes this request on in your name:" %}</p>
+        <p class="reststroke-words">{{ requested.message|marked }}</p>
+      </div>
+      {% endif %}
+      <p class="reststroke-by">{% blocktranslate with agent=requested.agent time=requested.arrived_at %}Agent {{ agent }} · arrived on {{ time }}{% endblocktranslate %}</p>
+    </section>
+  </div>
+  <section class="reststroke-goes">
+    <div class="reststroke-step"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="parcel" only %}</span><h2>{{ steps.goes }} <span class="reststroke-by">{{ steps.goes_note }}</span></h2></div>
+    {% if requested.content_emptied_at or not steps.arguments_kept %}
+    {% include "reststroke/call/no_arguments.html" with emptied_at=requested.content_emptied_at only %}
+    {% else %}
+    {% include "reststroke/call/main_argument.html" with main=requested.main_row only %}
+    {% include "reststroke/call/other_arguments.html" with arguments=requested only %}
+    {% endif %}
+  </section>
+  <section class="reststroke-you" aria-label="{% translate "Decision and result" %}">
+    <ol class="reststroke-after">
+      {% if pending %}
+      <li class="{{ steps.decision.mark }}"><span class="reststroke-ring">{% include "reststroke/sign.html" with name=steps.decision.sign only %}</span><div>
+        <p class="reststroke-pin" data-reststroke-hide="closed"><span>{{ steps.decision.pin }}</span></p>
+        <h2 class="reststroke-what" data-reststroke-text="short">{% translate "A person decides" %}</h2>
+        {% include "reststroke/notice.html" with page_url=page_url button_class="reststroke-button" only %}
+        {% include "reststroke/refresh.html" with state_url=state_url only %}
+      </div></li>
+      {% else %}
+      {% include "reststroke/call_step.html" with step=steps.decision heading=True only %}
+      {% endif %}
+      {% include "reststroke/call_step.html" with step=steps.tool only %}
+      {% include "reststroke/call_step.html" with step=steps.result only %}
+    </ol>
+  </section>
+  {% include "reststroke/call/not_asked.html" with agent=requested.agent contact=requested.contact pending=pending only %}
+</article>
+{% endwith %}
+{% endblock %}

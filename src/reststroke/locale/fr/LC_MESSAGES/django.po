@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: django-reststroke\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 12:13+0000\n"
+"POT-Creation-Date: 2026-12-31 09:05+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -77,19 +77,13 @@ msgid "call"
 msgstr "appel"
 
 msgid "approvals needed"
-msgstr "approbations nécessaires"
+msgstr "accords nécessaires"
 
 msgid "Accept a call"
 msgstr "Accepter un appel"
 
 msgid "Refuse a call"
 msgstr "Refuser un appel"
-
-msgid "Accept this call"
-msgstr "Accepter cet appel"
-
-msgid "Refuse this call"
-msgstr "Refuser cet appel"
 
 msgid "Levels of the rules in force"
 msgstr "Niveaux des règles en vigueur"
@@ -103,8 +97,8 @@ msgstr "Vous ne pouvez pas écrire les règles sur l’outil de cette règle."
 msgid "No text waits for activation on this rule."
 msgstr "Aucun texte n’attend d’activation sur cette règle."
 
-msgid "You wrote this text: a second person must activate it."
-msgstr "Vous avez écrit ce texte : une seconde personne doit l’activer."
+msgid "You wrote this text: another person must activate it."
+msgstr "Vous avez écrit ce texte : une autre personne doit l’activer."
 
 msgid "The waiting text changed. Read it again before you activate it."
 msgstr "Le texte en attente a changé. Relisez-le avant de l’activer."
@@ -113,8 +107,8 @@ msgid ""
 "This text can lower the sensitivity level or the number of approvals of the "
 "calls: only a superuser can activate it."
 msgstr ""
-"Ce texte peut baisser le niveau de sensibilité ou le nombre d’approbations "
-"des appels : seul un superutilisateur peut l’activer."
+"Ce texte peut baisser le niveau de sensibilité ou le nombre d’accords des "
+"appels : seul un superutilisateur peut l’activer."
 
 msgid "Yes"
 msgstr "Oui"
@@ -172,7 +166,7 @@ msgid ""
 "its server is stored."
 msgstr ""
 "Aucune liste d’outils enregistrée ne contient la définition de cet outil, il "
-"ne peut donc pas être revu : aucune liste ne l’a encore signalée, ou le "
+"ne peut donc pas être relu : aucune liste ne l’a encore signalée, ou le "
 "dernier signalement de son serveur a été refusé (voir le journal de "
 "reststroke). Il pourra l’être quand une liste d’outils de son serveur aura "
 "été enregistrée."
@@ -181,14 +175,24 @@ msgid "You cannot write the rules on this tool."
 msgstr "Vous ne pouvez pas écrire les règles sur cet outil."
 
 msgid "This tool does not wait for a review."
-msgstr "Cet outil n’attend pas de revue."
+msgstr "Cet outil n’attend pas de relecture."
 
 msgid ""
 "The tool changed since the page showed it. Read it again before you review "
 "it."
 msgstr ""
-"L’outil a changé depuis l’affichage de la page. Relisez-le avant de le "
-"revoir."
+"L’outil a changé depuis l’affichage de la page. Lisez-le à nouveau avant de "
+"le marquer comme relu."
+
+msgid "No main argument"
+msgstr "Aucun argument principal"
+
+#, python-format
+msgid "%(name)s (no longer declared)"
+msgstr "%(name)s (n’est plus déclaré)"
+
+msgid "This tool does not declare this argument."
+msgstr "Cet outil ne déclare pas cet argument."
 
 msgid ""
 "Only a superuser can remove this mark while an \"accept\" rule is in force "
@@ -198,31 +202,31 @@ msgstr ""
 "« Accepter » est en vigueur sur l’outil."
 
 msgid "Only a superuser can lower the number of approvals."
-msgstr "Seul un superutilisateur peut baisser le nombre d’approbations."
+msgstr "Seul un superutilisateur peut baisser le nombre d’accords."
 
 msgid "kind of work"
 msgstr "type de travail"
 
 msgid "to review"
-msgstr "à revoir"
+msgstr "à relire"
 
 msgid "review"
-msgstr "revue"
+msgstr "relecture"
 
 msgid "Reviewed"
-msgstr "Revu"
+msgstr "Relu"
 
 msgid "Review the tool"
-msgstr "Revoir l’outil"
+msgstr "Relire l’outil"
 
 msgid "The tool is reviewed."
-msgstr "L’outil est revu."
+msgstr "L’outil est relu."
 
 msgid "Review a tool"
-msgstr "Revoir un outil"
+msgstr "Relire un outil"
 
 msgid "Agent action approvals"
-msgstr "Approbations des actions d’agents"
+msgstr "Accords pour les actions d’agents"
 
 msgid "name"
 msgstr "nom"
@@ -352,8 +356,8 @@ msgstr "message du demandeur"
 msgid "justification"
 msgstr "justification"
 
-msgid "evidence"
-msgstr "preuves"
+msgid "quoted text"
+msgstr "texte cité"
 
 msgid "origin reference"
 msgstr "référence d’origine"
@@ -361,11 +365,11 @@ msgstr "référence d’origine"
 msgid "class of the call"
 msgstr "classe de l’appel"
 
-msgid "status"
-msgstr "statut"
+msgid "decision"
+msgstr "décision"
 
-msgid "outcome"
-msgstr "résultat"
+msgid "result of the tool"
+msgstr "résultat de l’outil"
 
 msgid "deadline"
 msgstr "date limite"
@@ -374,10 +378,10 @@ msgid "reminded at"
 msgstr "rappel envoyé le"
 
 msgid "rule of the approvals needed"
-msgstr "règle des approbations nécessaires"
+msgstr "règle des accords nécessaires"
 
 msgid "version of the rule of the approvals needed"
-msgstr "version de la règle des approbations nécessaires"
+msgstr "version de la règle des accords nécessaires"
 
 msgid "sensitivity level"
 msgstr "niveau de sensibilité"
@@ -388,8 +392,8 @@ msgstr "règle du niveau"
 msgid "version of the rule of the level"
 msgstr "version de la règle du niveau"
 
-msgid "target versions"
-msgstr "versions des cibles"
+msgid "versions of the target records"
+msgstr "versions des dossiers visés"
 
 msgid "fingerprint"
 msgstr "empreinte"
@@ -411,14 +415,14 @@ msgctxt "decision"
 msgid "Refused"
 msgstr "Refusée"
 
-msgid "decision"
-msgstr "décision"
-
 msgid "rule version"
 msgstr "version de règle"
 
 msgid "person who decided"
 msgstr "personne qui a décidé"
+
+msgid "reason code"
+msgstr "code du motif"
 
 msgid "reason"
 msgstr "motif"
@@ -435,14 +439,11 @@ msgstr "décisions"
 msgid "person"
 msgstr "personne"
 
-msgid "old status"
-msgstr "ancien statut"
+msgid "old state"
+msgstr "ancien état"
 
-msgid "new status"
-msgstr "nouveau statut"
-
-msgid "reason code"
-msgstr "code du motif"
+msgid "new state"
+msgstr "nouvel état"
 
 msgid "audit entry"
 msgstr "entrée d’audit"
@@ -484,11 +485,11 @@ msgstr "droit d’écrire des règles"
 msgid "rights to write rules"
 msgstr "droits d’écrire des règles"
 
-msgid "right to make calls"
-msgstr "droit de faire des appels"
+msgid "right to use a tool"
+msgstr "droit d’utiliser un outil"
 
-msgid "rights to make calls"
-msgstr "droits de faire des appels"
+msgid "rights to use a tool"
+msgstr "droits d’utiliser un outil"
 
 msgid "right of an agent to a tool"
 msgstr "droit d’un agent à un outil"
@@ -585,28 +586,28 @@ msgid "Active"
 msgstr "Active"
 
 msgctxt "rule"
-msgid "Observation"
-msgstr "Observation"
+msgid "On trial"
+msgstr "À l’essai"
 
 msgctxt "rule"
-msgid "Is exactly the value"
-msgstr "Est exactement la valeur"
+msgid "Is exactly"
+msgstr "Est exactement"
 
 msgctxt "rule"
-msgid "Ends with one of the texts"
-msgstr "Se termine par l’un des textes"
+msgid "Ends with"
+msgstr "Finit par"
 
 msgctxt "rule"
-msgid "Is at most the upper bound"
-msgstr "Est au plus la borne haute"
+msgid "Is at most"
+msgstr "Est au plus"
 
 msgctxt "rule"
-msgid "Is at least the lower bound"
-msgstr "Est au moins la borne basse"
+msgid "Is at least"
+msgstr "Est au moins"
 
 msgctxt "rule"
-msgid "Is between the two bounds"
-msgstr "Est entre les deux bornes"
+msgid "Is between"
+msgstr "Est entre"
 
 msgid "effect"
 msgstr "effet"
@@ -716,39 +717,39 @@ msgid "mode"
 msgstr "mode"
 
 msgid ""
-"In observation, the rule changes the answer to no call: the audit records "
-"what it would have given."
+"On trial, the rule changes the answer to no call: the audit records what it "
+"would have given."
 msgstr ""
-"En observation, la règle ne change la réponse à aucun appel : l’audit note "
-"ce qu’elle aurait donné."
+"À l’essai, la règle ne change la réponse à aucun appel : l’audit note ce "
+"qu’elle aurait donné."
 
 msgid ""
 "Leave empty for the kind of the tool. The kind of the calls that cite this "
-"rule. A change of the kind waits for a second person."
+"rule. A change of the kind waits for another person."
 msgstr ""
 "Laisser vide pour le type de l’outil. Le type de travail des appels qui "
-"citent cette règle. Un changement du type attend une seconde personne."
+"citent cette règle. Un changement du type attend une autre personne."
 
 msgid ""
 "Only for an \"ask\" rule: the sensitivity level that the calls it covers "
-"get. 0 asks nothing more. A change of the level waits for a second person; "
+"get. 0 asks nothing more. A change of the level waits for another person; "
 "only a superuser can activate a lower one."
 msgstr ""
 "Seulement pour une règle « Demander à une personne » : le niveau de "
 "sensibilité des appels qu’elle couvre. 0 n’exige rien de plus. Un changement "
-"du niveau attend une seconde personne ; seul un superutilisateur peut "
-"activer un niveau plus bas."
+"du niveau attend une autre personne ; seul un superutilisateur peut activer "
+"un niveau plus bas."
 
 msgid ""
 "Only for an \"ask\" rule: the number of different persons who must accept "
 "each call that it covers. 1 asks nothing more, and a tool that needs more "
-"keeps its own number. A change of the number waits for a second person; only "
+"keeps its own number. A change of the number waits for another person; only "
 "a superuser can activate a lower one."
 msgstr ""
 "Seulement pour une règle « Demander à une personne » : le nombre de "
 "personnes différentes qui doivent accepter chaque appel qu’elle couvre. 1 "
 "n’exige rien de plus, et un outil qui en exige davantage garde son propre "
-"nombre. Un changement du nombre attend une seconde personne ; seul un "
+"nombre. Un changement du nombre attend une autre personne ; seul un "
 "superutilisateur peut activer un nombre plus bas."
 
 msgid "A value needs the name of an argument."
@@ -759,12 +760,11 @@ msgstr ""
 "Seule une règle « Demander à une personne » a un niveau de sensibilité."
 
 msgid "A call needs at least one approval."
-msgstr "Un appel a besoin d’au moins une approbation."
+msgstr "Un appel a besoin d’au moins un accord."
 
 msgid "Only an \"ask\" rule can need more than one approval."
 msgstr ""
-"Seule une règle « Demander à une personne » peut exiger plus d’une "
-"approbation."
+"Seule une règle « Demander à une personne » peut exiger plus d’un accord."
 
 msgid "Only an \"accept\" rule has a daily budget."
 msgstr "Seule une règle « Accepter » a un budget quotidien."
@@ -844,8 +844,8 @@ msgstr "Terminée"
 msgid "Not yet in force"
 msgstr "Pas encore en vigueur"
 
-msgid "In observation"
-msgstr "En observation"
+msgid "On trial"
+msgstr "À l’essai"
 
 msgid "Active"
 msgstr "Active"
@@ -890,10 +890,10 @@ msgstr "texte de règle en attente"
 msgid "waiting rule texts"
 msgstr "textes de règle en attente"
 
-msgid "A tool marked \"sends data out\" cannot have an \"accept\" rule."
+msgid "A tool marked \"may send data out\" cannot have an \"accept\" rule."
 msgstr ""
-"Un outil marqué « envoie des données à l’extérieur » ne peut pas avoir de "
-"règle « Accepter »."
+"Un outil marqué « peut envoyer des données à l’extérieur » ne peut pas avoir "
+"de règle « Accepter »."
 
 msgid "A personal rule has the effect \"accept\"."
 msgstr "Une règle personnelle a l’effet « Accepter »."
@@ -953,8 +953,8 @@ msgstr "types de travail"
 msgid "declaration of the arguments"
 msgstr "déclaration des arguments"
 
-msgid "sends data out"
-msgstr "envoie des données à l’extérieur"
+msgid "may send data out"
+msgstr "peut envoyer des données à l’extérieur"
 
 msgid ""
 "A call to a marked tool never passes by an \"accept\" rule: a person decides "
@@ -981,11 +981,31 @@ msgstr ""
 "Ce qu’il faut vérifier avant d’accepter un appel à cet outil. La personne "
 "qui décide d’un appel le lit."
 
+msgid "what it does"
+msgstr "ce qu’il fait"
+
+msgid ""
+"One sentence that says what a call to this tool does, in the language of the "
+"persons who decide."
+msgstr ""
+"Une phrase qui dit ce que fait un appel à cet outil, dans la langue des "
+"personnes qui décident."
+
+msgid "main argument"
+msgstr "argument principal"
+
+msgid ""
+"The argument that matters most when a person decides a call. Choose it among "
+"the declared arguments."
+msgstr ""
+"L’argument qui compte le plus quand une personne décide d’un appel. "
+"Choisissez-le parmi les arguments déclarés."
+
 msgid "definition served"
 msgstr "définition servie"
 
 msgid "reviewed fingerprint"
-msgstr "empreinte examinée"
+msgstr "empreinte relue"
 
 msgid "tools"
 msgstr "outils"
@@ -997,28 +1017,292 @@ msgid "tool mark entries"
 msgstr "entrées de marque d’outil"
 
 msgid "tool approvals entry"
-msgstr "entrée d’approbations d’outil"
+msgstr "entrée d’accords d’outil"
 
 msgid "tool approvals entries"
-msgstr "entrées d’approbations d’outil"
+msgstr "entrées d’accords d’outil"
+
+msgid "old main argument"
+msgstr "ancien argument principal"
+
+msgid "old argument is a target"
+msgstr "l’ancien argument est un dossier visé"
+
+msgid "new main argument"
+msgstr "nouvel argument principal"
+
+msgid "new argument is a target"
+msgstr "le nouvel argument est un dossier visé"
+
+msgid "tool main argument entry"
+msgstr "entrée d’argument principal d’outil"
+
+msgid "tool main argument entries"
+msgstr "entrées d’argument principal d’outil"
 
 msgid "person who reviewed"
-msgstr "personne qui a revu"
+msgstr "personne qui a relu"
 
 msgid "definition seen"
 msgstr "définition vue"
 
 msgid "tool review"
-msgstr "revue d’outil"
+msgstr "relecture d’outil"
 
 msgid "tool reviews"
-msgstr "revues d’outils"
+msgstr "relectures d’outils"
 
-msgid "number"
-msgstr "numéro"
+msgid "See it again"
+msgstr "Le revoir"
 
-msgid "tool / Request"
-msgstr "outil / Demande"
+msgid "A rule on trial would have refused this call."
+msgstr "Une règle à l’essai aurait refusé cet appel."
+
+msgid "The text that the agent quotes contains the name of this tool:"
+msgstr "Le texte que cite l’agent contient le nom de cet outil :"
+
+#, python-format
+msgid "%(arg)s, line %(n)s: a hidden character."
+msgstr "%(arg)s, ligne %(n)s : un caractère caché."
+
+msgid "May send data out"
+msgstr "Peut envoyer des données à l’extérieur"
+
+#, python-format
+msgid "%(given)s of %(needed)s approvals"
+msgid_plural "%(given)s of %(needed)s approvals"
+msgstr[0] "%(given)s accord sur %(needed)s"
+msgstr[1] "%(given)s accords sur %(needed)s"
+msgstr[2] "%(given)s accords sur %(needed)s"
+
+msgid "Action"
+msgstr "Action"
+
+msgid "Flags"
+msgstr "À noter"
+
+msgid "Requester"
+msgstr "Demandeur"
+
+msgid "Expires"
+msgstr "Expire"
+
+msgid "The call is here"
+msgstr "L’appel est ici"
+
+msgid "The call stopped here"
+msgstr "L’appel s’est arrêté ici"
+
+msgid "Last known step"
+msgstr "Dernière étape connue"
+
+msgid "Finished"
+msgstr "Terminé"
+
+msgctxt "step of a call"
+msgid "Succeeded"
+msgstr "A réussi"
+
+msgctxt "step of a call"
+msgid "Failed"
+msgstr "A échoué"
+
+msgid "Unknown result"
+msgstr "Résultat inconnu"
+
+msgid "Result not known yet"
+msgstr "Résultat pas encore connu"
+
+msgid "Not gone out yet"
+msgstr "Pas encore parti"
+
+msgid "Nothing went out"
+msgstr "Rien n’est parti"
+
+#, python-format
+msgid "Refused by mistake? Ask %(who)s to have the agent make the call again."
+msgstr ""
+"Refusé par erreur ? Demandez à %(who)s de faire refaire l’appel par l’agent."
+
+msgid "Refused by mistake? Ask the agent to make the call again."
+msgstr "Refusé par erreur ? Demandez à l’agent de refaire l’appel."
+
+msgid "Tell the agent which value to correct: it does not know it."
+msgstr "Dites à l’agent quelle valeur corriger : il ne la connaît pas."
+
+msgid "What did not go out"
+msgstr "Ce qui n’est pas parti"
+
+msgid "chosen by the agent, sent as is"
+msgstr "choisi par l’agent, transmis tel quel"
+
+msgid "chosen by the agent"
+msgstr "choisi par l’agent"
+
+msgid "The tool"
+msgstr "L’outil"
+
+msgid "Nothing goes out without an approval."
+msgstr "Rien ne part sans accord."
+
+#, python-format
+msgid "Nothing goes out without %(n)s approvals."
+msgstr "Rien ne part sans %(n)s accords."
+
+msgid "What the call holds"
+msgstr "Ce que contient l’appel"
+
+msgid "What goes out if the call is accepted"
+msgstr "Ce qui part si l’appel est accepté"
+
+msgid "Expired, nothing went out"
+msgstr "Expiré, rien n’est parti"
+
+msgctxt "call status"
+msgid "Expired"
+msgstr "Expiré"
+
+#, python-format
+msgid "Not accepted before %(date)s"
+msgstr "Pas accepté avant le %(date)s"
+
+msgid "The agent gets only the reason."
+msgstr "L’agent ne reçoit que le motif."
+
+msgid "The agent could read this text."
+msgstr "L’agent a pu lire ce texte."
+
+msgid "Refused, nothing went out"
+msgstr "Refusé, rien n’est parti"
+
+msgctxt "call status"
+msgid "Refused"
+msgstr "Refusé"
+
+#, python-format
+msgid "Refused by reststroke, %(date)s"
+msgstr "Refusé par reststroke, le %(date)s"
+
+msgid "by reststroke"
+msgstr "par reststroke"
+
+#, python-format
+msgid "by reststroke, while it waited, %(date)s"
+msgstr "par reststroke, pendant l’attente, le %(date)s"
+
+#, python-format
+msgid "by reststroke, on arrival, %(date)s"
+msgstr "par reststroke, à l’arrivée, le %(date)s"
+
+msgid "The deadline passed before it went out."
+msgstr "La date limite est passée avant son départ."
+
+msgid ""
+"It should have gone out at once. If it is still here in a minute, it will "
+"probably not go out any more."
+msgstr ""
+"Il devait partir aussitôt. S’il est encore ici dans une minute, il ne "
+"partira sans doute plus."
+
+msgid "The call waits for the agent to come and get the answer."
+msgstr "L’appel attend que l’agent vienne chercher la réponse."
+
+msgid "Accepted, not gone out yet"
+msgstr "Accepté, pas encore parti"
+
+msgid "What goes out"
+msgstr "Ce qui part"
+
+msgid "Accepted, never went out"
+msgstr "Accepté, jamais parti"
+
+msgid "Never went out"
+msgstr "Jamais parti"
+
+#, python-format
+msgid "on %(date)s"
+msgstr "le %(date)s"
+
+#, python-format
+msgid "reported %(date)s"
+msgstr "signalé le %(date)s"
+
+msgid "Accepted, the tool succeeded"
+msgstr "Accepté, l’outil a réussi"
+
+msgid "Accepted, the tool failed"
+msgstr "Accepté, l’outil a échoué"
+
+msgid "Check in the tool what was done."
+msgstr "Vérifiez dans l’outil ce qui a été fait."
+
+msgid "reststroke never sends a call again."
+msgstr "reststroke ne relance jamais un appel."
+
+msgid "Accepted, unknown result"
+msgstr "Accepté, résultat inconnu"
+
+msgid "The tool may have acted."
+msgstr "L’outil a peut-être agi."
+
+msgid "Check in the tool before you ask the agent for this call again."
+msgstr "Vérifiez dans l’outil avant de redemander cet appel à l’agent."
+
+msgid "Check in the tool before you accept a call that repeats this one."
+msgstr "Vérifiez dans l’outil avant d’accepter un appel qui répète celui-ci."
+
+msgid "Accepted, waiting for the result"
+msgstr "Accepté, résultat attendu"
+
+msgid "Gone to the tool"
+msgstr "Parti vers l’outil"
+
+msgid "What went out"
+msgstr "Ce qui est parti"
+
+msgctxt "call status"
+msgid "Accepted"
+msgstr "Accepté"
+
+msgid "and"
+msgstr "et"
+
+#, python-format
+msgid "by %(who)s, %(date)s"
+msgstr "par %(who)s, le %(date)s"
+
+#, python-format
+msgid "by rule %(rule)s, %(date)s"
+msgstr "par la règle %(rule)s, le %(date)s"
+
+#, python-format
+msgid "by rule %(rule)s, version %(version)s, %(date)s"
+msgstr "par la règle %(rule)s, version %(version)s, le %(date)s"
+
+msgid "No result"
+msgstr "Pas de résultat"
+
+msgid "The result"
+msgstr "Le résultat"
+
+msgid "Shown here, if it is reported."
+msgstr "Affiché ici, s’il est signalé."
+
+msgid "All"
+msgstr "Tout"
+
+msgid "This is not the value of the call."
+msgstr "Ce n’est pas la valeur de l’appel."
+
+msgid "The value could not be checked: try again."
+msgstr "La valeur n’a pas pu être vérifiée : réessayez."
+
+msgid "Nothing is sent: reststroke could not check the value of the call."
+msgstr ""
+"Rien n’est envoyé : reststroke n’a pas pu vérifier la valeur de l’appel."
+
+msgid "Correct it"
+msgstr "Corriger"
 
 msgid ""
 "You cannot decide this call: you need a right that covers its tool and its "
@@ -1064,6 +1348,21 @@ msgstr ""
 "seulement refusé."
 
 msgid ""
+"Your decision is not recorded: this call does not wait for a decision any "
+"more."
+msgstr ""
+"Votre décision n’est pas enregistrée : cet appel n’attend plus de décision."
+
+msgid "Nothing is sent: the content changed. Read the call again."
+msgstr "Rien n’est envoyé : le contenu a changé. Relisez l’appel."
+
+msgid "Nothing is sent: the deadline passed."
+msgstr "Rien n’est envoyé : la date limite est passée."
+
+msgid "Nothing is sent: this is not the value of the call."
+msgstr "Rien n’est envoyé : ce n’est pas la valeur de l’appel."
+
+msgid ""
 "The decision came without the fingerprint of the call. Open the call again, "
 "then accept it or refuse it."
 msgstr ""
@@ -1071,11 +1370,11 @@ msgstr ""
 "nouveau, puis acceptez-le ou refusez-le."
 
 msgid ""
-"The personal rule is made. It waits for a second person to activate it: "
-"until then your calls to this tool wait for a decision."
+"The personal rule is made. It waits for another person to activate it: until "
+"then your calls to this tool wait for a decision."
 msgstr ""
-"La règle personnelle est créée. Elle attend qu’une seconde personne "
-"l’active : d’ici là, vos appels à cet outil attendent une décision."
+"La règle personnelle est créée. Elle attend qu’une autre personne l’active : "
+"d’ici là, vos appels à cet outil attendent une décision."
 
 #, python-brace-format
 msgid ""
@@ -1085,22 +1384,21 @@ msgstr ""
 "Vous avez déjà une règle personnelle sur cet outil : {state}. La case n’a "
 "rien changé."
 
-msgid ""
-"The call is accepted. It goes to its tool when the agent comes back for the "
-"answer."
-msgstr ""
-"L’appel est accepté. Il part vers son outil quand l’agent revient chercher "
-"la réponse."
+#, python-format
+msgid "Call %(n)s refused."
+msgstr "Appel %(n)s refusé."
 
-msgid "The call is refused."
-msgstr "L’appel est refusé."
+#, python-format
+msgid "Your acceptance is recorded. The call waits for %(n)s more approval."
+msgid_plural ""
+"Your acceptance is recorded. The call waits for %(n)s more approvals."
+msgstr[0] "Votre accord est noté. L’appel attend encore %(n)s accord."
+msgstr[1] "Votre accord est noté. L’appel attend encore %(n)s accords."
+msgstr[2] "Votre accord est noté. L’appel attend encore %(n)s accords."
 
-msgid ""
-"Your acceptance is recorded. The call waits for the acceptance of other "
-"persons."
-msgstr ""
-"Votre acceptation est enregistrée. L’appel attend l’acceptation d’autres "
-"personnes."
+#, python-format
+msgid "Call %(n)s accepted."
+msgstr "Appel %(n)s accepté."
 
 msgid "No rule decides this call, so a person decides."
 msgstr "Aucune règle ne décide cet appel : une personne décide."
@@ -1116,11 +1414,11 @@ msgstr ""
 
 #, python-format
 msgid ""
-"Rule %(rule)s accepts this call, but its tool sends data out, so a person "
+"Rule %(rule)s accepts this call, but its tool may send data out, so a person "
 "decides."
 msgstr ""
-"La règle %(rule)s accepte cet appel, mais son outil envoie des données à "
-"l’extérieur : une personne décide."
+"La règle %(rule)s accepte cet appel, mais son outil peut envoyer des données "
+"à l’extérieur : une personne décide."
 
 #, python-format
 msgid ""
@@ -1135,7 +1433,7 @@ msgid ""
 "Rule %(rule)s accepts this call, but no person reviewed the current "
 "definition of its tool, so a person decides."
 msgstr ""
-"La règle %(rule)s accepte cet appel, mais personne n’a examiné la définition "
+"La règle %(rule)s accepte cet appel, mais personne n’a relu la définition "
 "actuelle de son outil : une personne décide."
 
 #, python-format
@@ -1143,7 +1441,7 @@ msgid ""
 "Rule %(rule)s accepts this call, but its tool needs the approval of several "
 "persons, so persons decide."
 msgstr ""
-"La règle %(rule)s accepte cet appel, mais son outil demande l’approbation de "
+"La règle %(rule)s accepte cet appel, mais son outil demande l’accord de "
 "plusieurs personnes : des personnes décident."
 
 msgid "The call changed after it was accepted, so it waits again."
@@ -1151,11 +1449,11 @@ msgstr "L’appel a changé après son acceptation : il attend de nouveau."
 
 #, python-format
 msgid ""
-"Rule %(rule)s accepts this call, but the requester has no right to make "
-"calls to this tool, so a person decides."
+"Rule %(rule)s accepts this call, but the requester may not use this tool, so "
+"a person decides."
 msgstr ""
-"La règle %(rule)s accepte cet appel, mais le demandeur n’a pas le droit de "
-"faire des appels à cet outil : une personne décide."
+"La règle %(rule)s accepte cet appel, mais le demandeur n’a pas le droit "
+"d’utiliser cet outil : une personne décide."
 
 #, python-format
 msgid ""
@@ -1165,26 +1463,8 @@ msgstr ""
 "La règle %(rule)s accepte cet appel, mais l’agent n’a pas le droit "
 "d’utiliser cet outil : une personne décide."
 
-msgid "Reason (sent back to the agent with the refusal)"
-msgstr "Motif (renvoyé à l’agent avec le refus)"
-
-msgid ""
-"Warning: reststroke sends this reason back to the agent with the refusal, "
-"and the requester can read it with your name. It can reach the AI provider "
-"through the agent, and stay in the conversation of the agent."
-msgstr ""
-"Attention : reststroke renvoie ce motif à l’agent avec le refus, et le "
-"demandeur peut le lire avec votre nom. Il peut parvenir au fournisseur de "
-"l’IA par l’agent, et rester dans la conversation de l’agent."
-
-msgid "A reason is needed to refuse a call."
-msgstr "Un motif est nécessaire pour refuser un appel."
-
-msgid "The agent cites no evidence."
-msgstr "L’agent ne cite aucune preuve."
-
-msgid "evidence (quoted by the agent, not verified)"
-msgstr "preuves (citées par l’agent, non vérifiées)"
+msgid "number"
+msgstr "numéro"
 
 msgid "Not reported yet"
 msgstr "Pas encore signalé"
@@ -1194,19 +1474,15 @@ msgid "%(outcome)s (the call may have run or not)"
 msgstr "%(outcome)s (l’appel a pu s’exécuter ou non)"
 
 #, python-format
-msgid "Outcome of the call: %(outcome)s."
-msgstr "Résultat de l’appel : %(outcome)s."
-
-msgid "Check in the tool before you accept a call that repeats this one."
-msgstr "Vérifiez dans l’outil avant d’accepter un appel qui répète celui-ci."
-
-#, python-format
 msgid "rule %(rule)s"
 msgstr "règle %(rule)s"
 
 #, python-format
 msgid "rule %(rule)s, version %(version)s"
 msgstr "règle %(rule)s, version %(version)s"
+
+msgid "a rule"
+msgstr "une règle"
 
 #, python-format
 msgid "%(name)s (you)"
@@ -1225,7 +1501,7 @@ msgstr "%(number)s (%(source)s)"
 
 #, python-format
 msgid "Approvals: %(done)s of %(needed)s"
-msgstr "Approbations : %(done)s sur %(needed)s"
+msgstr "Accords : %(done)s sur %(needed)s"
 
 #, python-format
 msgid "Number set by: %(source)s"
@@ -1235,30 +1511,36 @@ msgstr "Nombre fixé par : %(source)s"
 msgid "Accepted by: %(names)s"
 msgstr "Accepté par : %(names)s"
 
+msgid "Waiting"
+msgstr "En attente"
+
+msgid "Decided by me"
+msgstr "Décidés par moi"
+
+msgid "In my name"
+msgstr "À mon nom"
+
+msgid "Decisions by person"
+msgstr "Décisions par personne"
+
+msgid "By tool"
+msgstr "Par outil"
+
 #, python-format
 msgid "The agent %(name)s is stopped. Its open calls are refused."
 msgstr "L’agent %(name)s est arrêté. Ses appels ouverts sont refusés."
 
-msgid "Calls to decide"
-msgstr "Appels à décider"
+msgid "To decide"
+msgstr "À décider"
 
-msgid "Decided"
-msgstr "Décidés"
-
-msgid "History"
-msgstr "Historique"
-
-msgid "Calls in my name"
-msgstr "Appels à mon nom"
+msgid "Follow-up"
+msgstr "Suivi"
 
 msgid "My rules"
 msgstr "Mes règles"
 
 msgid "Notifications"
 msgstr "Notifications"
-
-msgid "Decision counts"
-msgstr "Décisions par personne"
 
 msgid "The notification choice is saved."
 msgstr "Le choix de notification est enregistré."
@@ -1270,17 +1552,414 @@ msgstr ""
 "La règle est supprimée. Vos prochains appels à cet outil suivent ses autres "
 "règles, et attendent une personne quand aucune règle ne les décide."
 
+#, python-format
+msgid "%(n)d lines, all shown"
+msgstr "%(n)d lignes, tout est affiché"
+
+#, python-format
+msgid "%(n)d characters, all shown"
+msgstr "%(n)d caractères, tout est affiché"
+
+#, python-format
+msgid "%(n)d lines: read them above"
+msgstr "%(n)d lignes, à lire plus haut"
+
+#, python-format
+msgid "%(n)d characters: read them above"
+msgstr "%(n)d caractères, à lire plus haut"
+
+#, python-format
+msgid "%(n)d lines"
+msgstr "%(n)d lignes"
+
+#, python-format
+msgid "%(n)d characters"
+msgstr "%(n)d caractères"
+
 msgid "A call starts to wait"
 msgstr "Un appel commence à attendre"
 
 msgid "The deadline of a waiting call is near"
 msgstr "La date limite d’un appel en attente est proche"
 
-msgid "Every event, also a later one"
-msgstr "Chaque événement, aussi un événement futur"
+msgctxt "notification"
+msgid "Everything, even what is added later"
+msgstr "Tout, même ce qui sera ajouté plus tard"
+
+msgctxt "notification"
+msgid "A call waits for your decision"
+msgstr "Un appel attend votre décision"
+
+msgctxt "notification"
+msgid "A call waits for their decision"
+msgstr "Un appel attend sa décision"
+
+msgctxt "notification"
+msgid "Its deadline is near"
+msgstr "Sa date limite approche"
+
+msgctxt "notification"
+msgid "The agent could not send it"
+msgstr "L’agent ne pouvait pas l’envoyer"
+
+msgctxt "notification"
+msgid ""
+"Agent stopped, key changed or ended, requester not on its list, inactive, "
+"over the daily limit or without the right to use the tool"
+msgstr ""
+"Agent arrêté, clé changée ou terminée, demandeur hors de sa liste, inactif, "
+"au-delà de la limite du jour ou sans le droit d’utiliser l’outil"
+
+msgctxt "notification"
+msgid "The call was malformed"
+msgstr "L’appel était mal formé"
+
+msgctxt "notification"
+msgid ""
+"Argument missing, unknown, of the wrong type, too long, unreadable or nested "
+"too deep"
+msgstr ""
+"Argument manquant, inconnu, de mauvais type, trop long, illisible ou "
+"imbriqué trop profond"
+
+msgctxt "notification"
+msgid "Problem with the tool or the target record"
+msgstr "Problème avec l’outil ou le dossier visé"
+
+msgctxt "notification"
+msgid ""
+"Tool removed, changed or declared wrongly, target record missing, hidden, "
+"not declared or changed"
+msgstr ""
+"Outil supprimé, modifié ou mal déclaré, dossier introuvable, caché, non "
+"déclaré ou modifié"
+
+msgctxt "notification"
+msgid "The approval no longer held when the call left"
+msgstr "L’accord ne valait plus au départ"
+
+msgctxt "notification"
+msgid "Right lost, tool to review or approval missing"
+msgstr "Droit perdu, outil à relire ou accord manquant"
+
+msgctxt "notification"
+msgid "Its deadline passed"
+msgstr "Sa date limite est passée"
+
+msgctxt "notification"
+msgid "A person refused it"
+msgstr "Une personne l’a refusé"
+
+msgctxt "notification"
+msgid "A rule refused it"
+msgstr "Une règle l’a refusé"
+
+msgctxt "notification"
+msgid "The agent is disabled"
+msgstr "L’agent est désactivé"
+
+msgctxt "notification"
+msgid "The agent got a new key"
+msgstr "L’agent a reçu une nouvelle clé"
+
+msgctxt "notification"
+msgid "The key of the agent is past its end date"
+msgstr "La clé de l’agent a dépassé sa date de fin"
+
+msgctxt "notification"
+msgid "The agent may not act for the requester"
+msgstr "L’agent n’a pas le droit d’agir pour le demandeur"
+
+msgctxt "notification"
+msgid "The requester left the list of the agent"
+msgstr "Le demandeur a quitté la liste de l’agent"
+
+msgctxt "notification"
+msgid "The requester is an inactive user"
+msgstr "Le demandeur est un utilisateur inactif"
+
+msgctxt "notification"
+msgid "The requester reached the daily limit of calls above their rights"
+msgstr ""
+"Le demandeur a atteint sa limite quotidienne d’appels au-delà de ses droits"
+
+msgctxt "notification"
+msgid "The requester lost the right to use the tool"
+msgstr "Le demandeur a perdu le droit d’utiliser l’outil"
+
+msgctxt "notification"
+msgid "A required argument is missing"
+msgstr "Un argument obligatoire manque"
+
+msgctxt "notification"
+msgid "An argument is not declared by the tool"
+msgstr "Un argument n’est pas déclaré par l’outil"
+
+msgctxt "notification"
+msgid "An argument is not of the declared type"
+msgstr "Un argument n’est pas du type déclaré"
+
+msgctxt "notification"
+msgid "A text is longer than allowed"
+msgstr "Un texte est plus long que permis"
+
+msgctxt "notification"
+msgid "A text holds a hidden character that the tool does not allow"
+msgstr "Un texte contient un caractère caché que l’outil n’autorise pas"
+
+msgctxt "notification"
+msgid "The call holds a character that cannot be stored"
+msgstr "L’appel contient un caractère impossible à enregistrer"
+
+msgctxt "notification"
+msgid "The arguments are nested too deep"
+msgstr "Les arguments sont imbriqués trop profondément"
+
+msgctxt "notification"
+msgid "The declaration of the arguments of the tool is wrong"
+msgstr "La déclaration des arguments de l’outil est erronée"
+
+msgctxt "notification"
+msgid "The tool was removed"
+msgstr "L’outil a été supprimé"
+
+msgctxt "notification"
+msgid "The arguments no longer match the declaration of the tool"
+msgstr "Les arguments ne correspondent plus à la déclaration de l’outil"
+
+msgctxt "notification"
+msgid "The target record does not exist"
+msgstr "Le dossier visé n’existe pas"
+
+msgctxt "notification"
+msgid "The requester cannot see the target record"
+msgstr "Le demandeur ne peut pas voir le dossier visé"
+
+msgctxt "notification"
+msgid "The target record changed since the call arrived"
+msgstr "Le dossier visé a changé depuis l’arrivée de l’appel"
+
+msgctxt "notification"
+msgid "Your site did not say who can see the target record"
+msgstr "Votre site n’a pas dit qui peut voir le dossier visé"
+
+msgctxt "notification"
+msgid "The person has no right to decide this call"
+msgstr "La personne n’a pas le droit de décider cet appel"
+
+msgctxt "notification"
+msgid "The decision on one's own call is reserved"
+msgstr "La décision sur son propre appel est réservée"
+
+msgctxt "notification"
+msgid "The call is above the rights of its requester"
+msgstr "L’appel dépasse les droits de son demandeur"
+
+msgctxt "notification"
+msgid "Nobody read the current definition of the tool"
+msgstr "Personne n’a relu la définition actuelle de l’outil"
+
+msgctxt "notification"
+msgid "The call needs several approvals"
+msgstr "L’appel demande plusieurs accords"
+
+#, python-format
+msgid ""
+"Among the calls that you may decide and that still have their content, no "
+"call of this tool was accepted before this call arrived: %(arg)s is compared "
+"with nothing."
+msgstr ""
+"Parmi les appels que vous pouvez décider et dont le contenu est conservé, "
+"aucun appel de cet outil n’a été accepté avant l’arrivée de celui-ci : "
+"%(arg)s n’est comparé à rien."
+
+#, python-format
+msgid ""
+"Among the calls that you may decide and that still have their content, none "
+"accepted before this call arrived had this value of %(arg)s."
+msgstr ""
+"Parmi les appels que vous pouvez décider et dont le contenu est conservé, "
+"aucun appel accepté avant l’arrivée de celui-ci n’avait cette valeur de "
+"%(arg)s."
+
+msgid "No main argument is chosen for this tool: reststroke compares nothing."
+msgstr ""
+"Aucun argument principal n’est choisi pour cet outil : reststroke ne compare "
+"rien."
+
+#, python-format
+msgid "Already accepted with this tool on %(record)s: call %(n)s, %(date)s."
+msgstr "Déjà accepté avec cet outil sur %(record)s : appel %(n)s, le %(date)s."
+
+#, python-format
+msgid "No visible precedent for %(arg)s on arrival"
+msgstr "Pas de précédent visible pour %(arg)s à l’arrivée"
+
+#, python-format
+msgid "Already accepted on %(record)s"
+msgstr "Déjà accepté sur %(record)s"
+
+#, python-format
+msgid "A rule is proposed from past decisions."
+msgid_plural "%(total)s rules are proposed from past decisions."
+msgstr[0] "Une règle est proposée d’après les décisions passées."
+msgstr[1] "%(total)s de règles sont proposées d’après les décisions passées."
+msgstr[2] "%(total)s règles sont proposées d’après les décisions passées."
+
+msgid "The rule is written. Another person must activate it, in the admin."
+msgstr "La règle est écrite. Une autre personne doit l’activer, dans l’admin."
+
+msgid ""
+"Some earlier calls to this tool are above your sensitivity level, so no rule "
+"is written."
+msgstr ""
+"Des appels antérieurs à cet outil dépassent votre niveau de sensibilité : "
+"aucune règle n’est écrite."
+
+msgid "This proposal no longer holds, so no rule is written."
+msgstr "Cette proposition ne tient plus : aucune règle n’est écrite."
+
+#, python-format
+msgid "Accept %(tool)s when %(arg)s is exactly %(value)s"
+msgstr "Accepter %(tool)s quand %(arg)s est exactement %(value)s"
+
+#, python-format
+msgid "Refuse %(tool)s when %(arg)s is exactly %(value)s"
+msgstr "Refuser %(tool)s quand %(arg)s est exactement %(value)s"
+
+#, python-format
+msgid "Accept %(tool)s, for all calls"
+msgstr "Accepter %(tool)s, pour tous les appels"
+
+#, python-format
+msgid "Refuse %(tool)s, for all calls"
+msgstr "Refuser %(tool)s, pour tous les appels"
+
+#, python-format
+msgid ""
+"Accept the calls whose %(arg)s has exactly this value, whatever the other "
+"values"
+msgstr ""
+"Accepter les appels dont %(arg)s a exactement cette valeur, quelles que "
+"soient les autres valeurs"
+
+#, python-format
+msgid "Refuse the calls whose %(arg)s has exactly this value"
+msgstr "Refuser les appels dont %(arg)s a exactement cette valeur"
+
+msgid "Accept every call to this tool, whatever its values"
+msgstr "Accepter tout appel à cet outil, quelles que soient ses valeurs"
+
+msgid "Refuse every call to this tool"
+msgstr "Refuser tout appel à cet outil"
+
+msgid "Any other value goes by the other rules."
+msgstr "Toute autre valeur suit les autres règles."
+
+msgid ""
+"Every new call would be refused: a rule that refuses comes before all the "
+"others."
+msgstr ""
+"Tout nouvel appel serait refusé : une règle qui refuse passe avant toutes "
+"les autres."
+
+msgid ""
+"Nobody would read these calls any more. A rule with a limit lets less "
+"through."
+msgstr ""
+"Personne ne lirait plus ces appels. Une règle avec une borne laisse passer "
+"moins de choses."
+
+#, python-format
+msgid ""
+"Across these %(n)s calls, %(names)s changed from call to call: the rule "
+"would not look at it."
+msgid_plural ""
+"Across these %(n)s calls, %(names)s changed from call to call: the rule "
+"would not look at them."
+msgstr[0] ""
+"Dans ces %(n)s appels, %(names)s changeait d’un appel à l’autre : la règle "
+"ne le regarderait pas."
+msgstr[1] ""
+"Dans ces %(n)s appels, %(names)s changeaient d’un appel à l’autre : la règle "
+"ne les regarderait pas."
+msgstr[2] ""
+"Dans ces %(n)s appels, %(names)s changeaient d’un appel à l’autre : la règle "
+"ne les regarderait pas."
+
+#, python-format
+msgid ""
+"Across these %(n)s calls, the other values were always the same. The rule "
+"would also let different values through."
+msgstr ""
+"Dans ces %(n)s appels, les autres valeurs étaient toujours les mêmes. La "
+"règle laisserait aussi passer des valeurs différentes."
+
+msgid "Nobody would read these calls any more."
+msgstr "Personne ne lirait plus ces appels."
+
+#, python-format
+msgid "From %(total)s call accepted by a person"
+msgid_plural "From %(total)s calls accepted by persons"
+msgstr[0] "D’après %(total)s appel accepté par une personne"
+msgstr[1] "D’après %(total)s d’appels acceptés par des personnes"
+msgstr[2] "D’après %(total)s appels acceptés par des personnes"
+
+#, python-format
+msgid "From %(total)s call refused by a person"
+msgid_plural "From %(total)s calls refused by persons"
+msgstr[0] "D’après %(total)s appel refusé par une personne"
+msgstr[1] "D’après %(total)s d’appels refusés par des personnes"
+msgstr[2] "D’après %(total)s appels refusés par des personnes"
+
+msgid "Nothing is sent: choose a reason to refuse."
+msgstr "Rien n’est envoyé : choisissez un motif pour refuser."
+
+msgid "Nothing is sent: this reason needs details."
+msgstr "Rien n’est envoyé : ce motif demande une précision."
+
+msgid "A value is wrong (say which one)"
+msgstr "Une valeur est fausse (dites laquelle)"
+
+msgid "Other (give details)"
+msgstr "Autre (à préciser)"
+
+msgid "Details, optional"
+msgstr "Précision, facultative"
+
+msgctxt "reason for a refusal"
+msgid "Details"
+msgstr "Précision"
+
+msgid "Choose a reason to refuse."
+msgstr "Choisissez un motif pour refuser."
+
+msgid "This reason needs details."
+msgstr "Ce motif demande une précision."
+
+msgid "Read by the persons who can open the call, with your name."
+msgstr "Lue par les personnes qui peuvent ouvrir l’appel, avec votre nom."
+
+#, python-brace-format
+msgid "Read by {who} and by the persons who can open the call, with your name."
+msgstr ""
+"Lue par {who} et par les personnes qui peuvent ouvrir l’appel, avec votre "
+"nom."
+
+msgid "For a wrong value, say what is wrong with it."
+msgstr "Pour une valeur fausse, dites ce qui ne va pas."
+
+msgid "One click refuses for good. The agent gets only the reason."
+msgstr "Un clic refuse pour de bon. L’agent ne reçoit que le motif."
 
 msgid "Emptied: the content was emptied, it was not sent empty."
 msgstr "Vidé : le contenu a été vidé, il n’a pas été envoyé vide."
+
+msgid "Details emptied, if there were any."
+msgstr "Précision vidée, s’il y en avait une."
+
+msgid "Only the persons who can open this call read the details."
+msgstr "Seules les personnes qui peuvent ouvrir cet appel lisent la précision."
 
 msgid "Refused by a rule"
 msgstr "Refusé par une règle"
@@ -1288,39 +1967,52 @@ msgstr "Refusé par une règle"
 msgid "Refused by a person"
 msgstr "Refusé par une personne"
 
+msgid "This is not what was asked for"
+msgstr "Ce n’est pas ce qui est demandé"
+
+msgid "A value is wrong"
+msgstr "Une valeur est fausse"
+
+msgid "Asked for, but not allowed here"
+msgstr "Demandé, mais pas permis ici"
+
+msgctxt "reason for a refusal"
+msgid "Other"
+msgstr "Autre"
+
 msgid "A rule could not compare its argument"
 msgstr "Une règle n’a pas pu comparer son argument"
 
-msgid "The tool sends data out"
-msgstr "L’outil envoie des données à l’extérieur"
+msgid "The tool may send data out"
+msgstr "L’outil peut envoyer des données à l’extérieur"
 
 msgid "No person reviewed the current definition of the tool"
-msgstr "Personne n’a examiné la définition actuelle de l’outil"
+msgstr "Personne n’a relu la définition actuelle de l’outil"
 
 msgid "The call needs the approval of several persons"
-msgstr "L’appel demande l’approbation de plusieurs personnes"
+msgstr "L’appel demande l’accord de plusieurs personnes"
 
 msgid "The daily budget of a rule is used up"
 msgstr "Le budget quotidien d’une règle est épuisé"
 
-msgid "A rule in observation would have accepted the call"
-msgstr "Une règle en observation aurait accepté l’appel"
+msgid "A rule on trial would have accepted the call"
+msgstr "Une règle à l’essai aurait accepté l’appel"
 
-msgid "A rule in observation would have refused the call"
-msgstr "Une règle en observation aurait refusé l’appel"
+msgid "A rule on trial would have refused the call"
+msgstr "Une règle à l’essai aurait refusé l’appel"
 
 msgid ""
-"An \"accept\" rule in observation matched, but the call would have waited "
-"for a person"
+"An \"accept\" rule on trial matched, but the call would have waited for a "
+"person"
 msgstr ""
-"Une règle « accepter » en observation correspond, mais l’appel aurait "
-"attendu une personne"
+"Une règle « accepter » à l’essai correspond, mais l’appel aurait attendu une "
+"personne"
 
-msgid "A rule in observation would have asked a person"
-msgstr "Une règle en observation aurait demandé à une personne"
+msgid "A rule on trial would have asked a person"
+msgstr "Une règle à l’essai aurait demandé à une personne"
 
-msgid "A rule in observation could not compare its argument"
-msgstr "Une règle en observation n’a pas pu comparer son argument"
+msgid "A rule on trial could not compare its argument"
+msgstr "Une règle à l’essai n’a pas pu comparer son argument"
 
 msgid "A required argument is missing"
 msgstr "Un argument obligatoire est manquant"
@@ -1355,20 +2047,21 @@ msgstr "Les arguments sont imbriqués trop profondément"
 msgid "The requester is an inactive user"
 msgstr "Le demandeur est un utilisateur inactif"
 
-msgid "The target exists and the requester cannot see it"
-msgstr "La cible existe et le demandeur ne peut pas la voir"
+msgid "The target record exists and the requester cannot see it"
+msgstr "Le dossier visé existe et le demandeur ne peut pas le voir"
 
-msgid "The target does not exist"
-msgstr "La cible n’existe pas"
+msgid "The target record does not exist"
+msgstr "Le dossier visé n’existe pas"
 
-msgid "The host did not say who can see the target of the tool"
-msgstr "L’hôte n’a pas dit qui peut voir la cible de l’outil"
+msgid "The organization did not say who can see the target records of the tool"
+msgstr ""
+"L’organisation n’a pas dit qui peut voir les dossiers visés par l’outil"
 
-msgid "The target changed since the call arrived"
-msgstr "La cible a changé depuis l’arrivée de l’appel"
+msgid "The target record changed since the call arrived"
+msgstr "Le dossier visé a changé depuis l’arrivée de l’appel"
 
-msgid "The requester has no right to make calls to the tool"
-msgstr "Le demandeur n’a pas le droit de faire des appels à l’outil"
+msgid "The requester may not use the tool"
+msgstr "Le demandeur n’a pas le droit d’utiliser l’outil"
 
 msgid "The agent has no right to the tool"
 msgstr "L’agent n’a pas le droit d’utiliser l’outil"
@@ -1402,8 +2095,9 @@ msgstr "La décision sur son propre appel est réservée"
 msgid "The call arrived above the rights of its requester"
 msgstr "L’appel est arrivé au-delà des droits de son demandeur"
 
-msgid "The person signed in a way that the host does not allow"
-msgstr "La personne s’est connectée d’une manière que l’hôte n’autorise pas"
+msgid "The person signed in in a way that the organization does not allow"
+msgstr ""
+"La personne s’est connectée d’une manière que l’organisation n’autorise pas"
 
 msgid "The call was already decided"
 msgstr "L’appel a déjà été décidé"
@@ -1417,6 +2111,9 @@ msgstr "Une acceptation avant la dernière : l’appel reste en attente"
 msgid "The call changed since it was read or accepted"
 msgstr "L’appel a changé depuis sa lecture ou son acceptation"
 
+msgid "The person did not copy the value of the call"
+msgstr "La personne n’a pas recopié la valeur de l’appel"
+
 msgid "The deadline of the call has passed"
 msgstr "La date limite de l’appel est passée"
 
@@ -1427,31 +2124,29 @@ msgid "The arguments of the call no longer match the declaration of the tool"
 msgstr ""
 "Les arguments de l’appel ne correspondent plus à la déclaration de l’outil"
 
-msgid "The requester lost the right to make calls to the tool"
-msgstr "Le demandeur a perdu le droit de faire des appels à l’outil"
+msgid "The requester lost the right to use the tool"
+msgstr "Le demandeur a perdu le droit d’utiliser l’outil"
 
-msgid "Outcome reported by the gate: succeeded"
-msgstr "Résultat signalé par la porte : réussi"
+msgid "Result reported by the gate: succeeded"
+msgstr "Résultat signalé par la passerelle : réussi"
 
-msgid "Outcome reported by the gate: failed"
-msgstr "Résultat signalé par la porte : échoué"
+msgid "Result reported by the gate: failed"
+msgstr "Résultat signalé par la passerelle : échoué"
 
-msgid "No outcome reported within the delay: unknown"
+msgid "No result reported within the delay: unknown"
 msgstr "Aucun résultat signalé dans le délai : inconnu"
 
-msgid ""
-"Only the superuser status gave the requester the right to make calls to the "
-"tool"
+msgid "Only the superuser status gave the requester the right to use the tool"
 msgstr ""
-"Seul le statut de superutilisateur a donné au demandeur le droit de faire "
-"des appels à l’outil"
+"Seul le statut de superutilisateur a donné au demandeur le droit d’utiliser "
+"l’outil"
 
 msgid ""
-"The requester had the right to make calls to the tool only from the right to "
-"decide them"
+"The requester had the right to use the tool only from the right to decide "
+"its calls"
 msgstr ""
-"Le demandeur n’avait le droit de faire des appels à l’outil que par le droit "
-"de les décider"
+"Le demandeur n’avait le droit d’utiliser l’outil que par le droit de décider "
+"ses appels"
 
 msgid ""
 "Only the superuser status gave the person who decided the right to decide "
@@ -1460,25 +2155,573 @@ msgstr ""
 "Seul le statut de superutilisateur a donné à la personne qui a décidé le "
 "droit de décider l’appel"
 
-msgid "Only the superuser status let the requester see the targets of the call"
+msgid ""
+"Only the superuser status let the requester see the target records of the "
+"call"
 msgstr ""
-"Seul le statut de superutilisateur a permis au demandeur de voir les cibles "
-"de l’appel"
+"Seul le statut de superutilisateur a permis au demandeur de voir les "
+"dossiers visés par l’appel"
 
-#, python-format
-msgid "%(status)s · content changed"
-msgstr "%(status)s · contenu modifié"
+msgid "The requester cannot see the target record"
+msgstr "Le demandeur ne peut pas voir le dossier visé"
+
+msgid "Not allowed, see the audit"
+msgstr "Non permis, voir l’audit"
+
+msgid "You may not decide this call any more. Load the page again."
+msgstr "Vous ne pouvez plus décider de cet appel. Rechargez la page."
+
+msgid "The content of this call changed while you were reading. Read it again."
+msgstr "Le contenu de cet appel a changé pendant votre lecture. Relisez-le."
+
+msgid "Content changed"
+msgstr "Contenu changé"
+
+msgid "Content changed."
+msgstr "Contenu changé."
+
+msgid "The deadline passed: the call will not go out."
+msgstr "La date limite est passée : l’appel ne partira pas."
+
+msgid "Deadline passed."
+msgstr "Date limite passée."
 
 msgid ""
-"The content of this call changed after this page loaded. Read it again "
+"The content of this call changed while you were reading. Read it again "
+"before you decide: the reason that you typed to refuse is kept."
+msgstr ""
+"Le contenu de cet appel a changé pendant votre lecture. Relisez-le avant de "
+"décider : le motif que vous avez saisi pour refuser est gardé."
+
+msgid ""
+"The content of this call changed while you were reading. Read it again "
+"before you decide: your text is kept."
+msgstr ""
+"Le contenu de cet appel a changé pendant votre lecture. Relisez-le avant de "
+"décider : votre texte est gardé."
+
+msgid ""
+"The content of this call changed while you were reading. Read it again "
 "before you decide."
 msgstr ""
-"Le contenu de cet appel a changé depuis l’affichage de la page. Relisez-le "
-"avant de décider."
+"Le contenu de cet appel a changé pendant votre lecture. Relisez-le avant de "
+"décider."
+
+msgid ""
+"The deadline passed: the call will not go out. You can still refuse it with "
+"a reason."
+msgstr ""
+"La date limite est passée : l’appel ne partira pas. Vous pouvez encore le "
+"refuser avec un motif."
 
 #, python-format
-msgid "Status: %(status)s."
-msgstr "Statut : %(status)s."
+msgid "While you were reading, %(who)s gave their approval. %(n)s missing."
+msgstr "Pendant votre lecture, %(who)s a donné son accord. Il en manque %(n)s."
+
+msgid "While you were reading, this call expired. It will not go out."
+msgstr "Pendant votre lecture, cet appel a expiré. Il ne partira pas."
+
+msgid "Expired."
+msgstr "Expiré."
+
+msgid "Your text is not sent."
+msgstr "Votre texte n’est pas envoyé."
+
+msgid "Already decided."
+msgstr "Déjà décidé."
+
+#, python-format
+msgid "While you were reading, %(who)s refused this call."
+msgstr "Pendant votre lecture, %(who)s a refusé cet appel."
+
+#, python-format
+msgid "Accepted at %(time)s"
+msgstr "Accepté à %(time)s"
+
+#, python-format
+msgid "Accepted on %(date)s"
+msgstr "Accepté le %(date)s"
+
+#, python-format
+msgid "While you were reading, %(who)s accepted this call."
+msgstr "Pendant votre lecture, %(who)s a accepté cet appel."
+
+#, python-format
+msgid "While you were reading, reststroke refused this call: %(reason)s."
+msgstr "Pendant votre lecture, reststroke a refusé cet appel : %(reason)s."
+
+#, python-format
+msgid "Deadline passed at %(time)s"
+msgstr "Date limite passée à %(time)s"
+
+#, python-format
+msgid "Deadline passed on %(date)s"
+msgstr "Date limite passée le %(date)s"
+
+#, python-format
+msgid "Refused at %(time)s"
+msgstr "Refusé à %(time)s"
+
+#, python-format
+msgid "Refused on %(date)s"
+msgstr "Refusé le %(date)s"
+
+msgid "No call is ticked: tick the calls to refuse."
+msgstr "Aucun appel n’est coché : cochez les appels à refuser."
+
+#, python-brace-format
+msgid "{n} of 1 call refused."
+msgstr "{n} appel sur 1 refusé."
+
+#, python-brace-format
+msgid "{n} of {total} calls refused."
+msgid_plural "{n} of {total} calls refused."
+msgstr[0] "{n} appel sur {total} refusé."
+msgstr[1] "{n} appels sur {total} refusés."
+msgstr[2] "{n} appels sur {total} refusés."
+
+#, python-brace-format
+msgid "{n} was no longer waiting."
+msgid_plural "{n} were no longer waiting."
+msgstr[0] "{n} n’attendait déjà plus."
+msgstr[1] "{n} n’attendaient déjà plus."
+msgstr[2] "{n} n’attendaient déjà plus."
+
+#, python-brace-format
+msgid "{n} changed while you were reading and still waits: {calls}."
+msgid_plural "{n} changed while you were reading and still wait: {calls}."
+msgstr[0] "{n} a changé pendant votre lecture et attend encore : {calls}."
+msgstr[1] "{n} ont changé pendant votre lecture et attendent encore : {calls}."
+msgstr[2] "{n} ont changé pendant votre lecture et attendent encore : {calls}."
+
+#, python-brace-format
+msgid "{n} was not refused: it does not exist, or you may not decide it."
+msgid_plural ""
+"{n} were not refused: they do not exist, or you may not decide them."
+msgstr[0] ""
+"{n} n’a pas été refusé : il n’existe pas, ou vous ne pouvez pas le décider."
+msgstr[1] ""
+"{n} n’ont pas été refusés : ils n’existent pas, ou vous ne pouvez pas les "
+"décider."
+msgstr[2] ""
+"{n} n’ont pas été refusés : ils n’existent pas, ou vous ne pouvez pas les "
+"décider."
+
+#, python-brace-format
+msgid "Nothing is refused: at most {n} call at a time. Tick fewer calls."
+msgid_plural ""
+"Nothing is refused: at most {n} calls at a time. Tick fewer calls."
+msgstr[0] ""
+"Rien n’est refusé : au plus {n} appel à la fois. Cochez moins d’appels."
+msgstr[1] ""
+"Rien n’est refusé : au plus {n} appels à la fois. Cochez moins d’appels."
+msgstr[2] ""
+"Rien n’est refusé : au plus {n} appels à la fois. Cochez moins d’appels."
+
+#, python-brace-format
+msgid ""
+"{n} ticked call cannot be refused: it waits no more, or you may not decide "
+"it."
+msgid_plural ""
+"{n} ticked calls cannot be refused: they wait no more, or you may not decide "
+"them."
+msgstr[0] ""
+"{n} appel coché ne peut pas être refusé : il n’attend plus, ou vous ne "
+"pouvez pas le décider."
+msgstr[1] ""
+"{n} appels cochés ne peuvent pas être refusés : ils n’attendent plus, ou "
+"vous ne pouvez pas les décider."
+msgstr[2] ""
+"{n} appels cochés ne peuvent pas être refusés : ils n’attendent plus, ou "
+"vous ne pouvez pas les décider."
+
+msgid "One click refuses these calls for good. The agent gets only the reason."
+msgstr "Un clic refuse ces appels pour de bon. L’agent ne reçoit que le motif."
+
+msgid ""
+"Read by the requesters and by the persons who can open these calls, with "
+"your name."
+msgstr ""
+"Lue par les demandeurs et par les personnes qui peuvent ouvrir ces appels, "
+"avec votre nom."
+
+msgid "Every call to this tool."
+msgstr "Tout appel à cet outil."
+
+#, python-format
+msgid "is exactly %(a)s"
+msgstr "est exactement %(a)s"
+
+#, python-format
+msgid "is at most %(a)s"
+msgstr "est au plus %(a)s"
+
+#, python-format
+msgid "is at least %(a)s"
+msgstr "est au moins %(a)s"
+
+#, python-format
+msgid "is between %(a)s and %(b)s"
+msgstr "est entre %(a)s et %(b)s"
+
+#, python-format
+msgid "ends with %(a)s"
+msgstr "finit par %(a)s"
+
+#, python-format
+msgid "ends with %(a)s or %(b)s"
+msgstr "finit par %(a)s ou %(b)s"
+
+#, python-format
+msgid "ends with %(head)s or %(last)s"
+msgstr "finit par %(head)s ou %(last)s"
+
+#, python-format
+msgid "does not end with %(a)s"
+msgstr "ne finit pas par %(a)s"
+
+#, python-format
+msgid "ends with neither %(a)s nor %(b)s"
+msgstr "ne finit ni par %(a)s ni par %(b)s"
+
+#, python-format
+msgid "ends with neither %(head)s nor %(last)s"
+msgstr "ne finit ni par %(head)s, ni par %(last)s"
+
+msgctxt "separator in a list of what a text does not end with"
+msgid ", "
+msgstr ", ni par "
+
+#, python-format
+msgid ""
+"reststroke looked only at the newest %(newest)s calls to this tool during "
+"the trial. The table shows those that the rule matched or could not compare, "
+"and that you may open."
+msgstr ""
+"reststroke n’a regardé que les %(newest)s derniers appels à cet outil "
+"pendant l’essai. Le tableau montre ceux que la règle a concernés ou n’a pas "
+"pu comparer, et que vous pouvez ouvrir."
+
+msgid "The numbers and the table hold only the calls that you may open."
+msgstr ""
+"Les chiffres et le tableau ne comptent que les appels que vous pouvez ouvrir."
+
+msgid ""
+"The total counts the calls of every person to this tool, not only those that "
+"the rule covers."
+msgstr ""
+"Le total compte les appels de toutes les personnes à cet outil, pas "
+"seulement ceux que la règle couvre."
+
+#, python-format
+msgid "On trial from %(start)s"
+msgstr "À l’essai à partir du %(start)s"
+
+#, python-format
+msgid "On trial since %(start)s"
+msgstr "À l’essai depuis le %(start)s"
+
+msgid "This trial has ended."
+msgstr "Cet essai est terminé."
+
+#, python-format
+msgid "On trial from %(start)s to %(end)s"
+msgstr "À l’essai du %(start)s au %(end)s"
+
+msgid "Not decided yet"
+msgstr "Pas encore décidé"
+
+msgid "Rule on trial"
+msgstr "Règle à l’essai"
+
+#, python-format
+msgid "Accept %(tool)s"
+msgstr "Accepter %(tool)s"
+
+#, python-format
+msgid "Refuse %(tool)s"
+msgstr "Refuser %(tool)s"
+
+#, python-format
+msgid "Ask a person before %(tool)s"
+msgstr "Demander à une personne avant %(tool)s"
+
+#, python-format
+msgid "Ask %(needed)s persons before %(tool)s"
+msgstr "Demander à %(needed)s personnes avant %(tool)s"
+
+#, python-format
+msgid "%(rule)s when %(condition)s"
+msgstr "%(rule)s quand %(condition)s"
+
+msgid ", only for the calls of one person"
+msgstr ", seulement pour les appels d’une personne"
+
+msgid ", for all calls"
+msgstr ", pour tous les appels"
+
+msgctxt "rule on trial, at the start of a sentence"
+msgid "It"
+msgstr "Elle"
+
+msgctxt "rule on trial, in a sentence"
+msgid "it"
+msgstr "elle"
+
+msgctxt "rule on trial, at the start of a sentence"
+msgid "A rule on trial"
+msgstr "Une règle à l’essai"
+
+msgctxt "rule on trial, in a sentence"
+msgid "a rule on trial"
+msgstr "une règle à l’essai"
+
+#, python-format
+msgid "%(subject)s would have refused %(n)s call."
+msgid_plural "%(subject)s would have refused %(n)s calls."
+msgstr[0] "%(subject)s aurait refusé %(n)s appel."
+msgstr[1] "%(subject)s aurait refusé %(n)s appels."
+msgstr[2] "%(subject)s aurait refusé %(n)s appels."
+
+#, python-format
+msgid "%(subject)s would have refused %(n)s of %(total)s call."
+msgstr "%(subject)s aurait refusé %(n)s appel sur %(total)s."
+
+#, python-format
+msgid "%(subject)s would have refused %(n)s of %(total)s calls."
+msgid_plural "%(subject)s would have refused %(n)s of %(total)s calls."
+msgstr[0] "%(subject)s aurait refusé %(n)s appel sur %(total)s."
+msgstr[1] "%(subject)s aurait refusé %(n)s appels sur %(total)s."
+msgstr[2] "%(subject)s aurait refusé %(n)s appels sur %(total)s."
+
+#, python-format
+msgid "On its own, %(subject)s would have accepted %(n)s call."
+msgid_plural "On its own, %(subject)s would have accepted %(n)s calls."
+msgstr[0] "À elle seule, %(subject)s aurait accepté %(n)s appel."
+msgstr[1] "À elle seule, %(subject)s aurait accepté %(n)s appels."
+msgstr[2] "À elle seule, %(subject)s aurait accepté %(n)s appels."
+
+#, python-format
+msgid "On its own, %(subject)s would have accepted %(n)s of %(total)s call."
+msgstr "À elle seule, %(subject)s aurait accepté %(n)s appel sur %(total)s."
+
+#, python-format
+msgid "On its own, %(subject)s would have accepted %(n)s of %(total)s calls."
+msgid_plural ""
+"On its own, %(subject)s would have accepted %(n)s of %(total)s calls."
+msgstr[0] "À elle seule, %(subject)s aurait accepté %(n)s appel sur %(total)s."
+msgstr[1] ""
+"À elle seule, %(subject)s aurait accepté %(n)s appels sur %(total)s."
+msgstr[2] ""
+"À elle seule, %(subject)s aurait accepté %(n)s appels sur %(total)s."
+
+#, python-format
+msgid "On its own, %(subject)s would have asked for a person on %(n)s call."
+msgid_plural ""
+"On its own, %(subject)s would have asked for a person on %(n)s calls."
+msgstr[0] ""
+"À elle seule, %(subject)s aurait demandé une personne pour %(n)s appel."
+msgstr[1] ""
+"À elle seule, %(subject)s aurait demandé une personne pour %(n)s appels."
+msgstr[2] ""
+"À elle seule, %(subject)s aurait demandé une personne pour %(n)s appels."
+
+#, python-format
+msgid ""
+"On its own, %(subject)s would have asked for a person on %(n)s of %(total)s "
+"call."
+msgstr ""
+"À elle seule, %(subject)s aurait demandé une personne pour %(n)s appel sur "
+"%(total)s."
+
+#, python-format
+msgid ""
+"On its own, %(subject)s would have asked for a person on %(n)s of %(total)s "
+"calls."
+msgid_plural ""
+"On its own, %(subject)s would have asked for a person on %(n)s of %(total)s "
+"calls."
+msgstr[0] ""
+"À elle seule, %(subject)s aurait demandé une personne pour %(n)s appel sur "
+"%(total)s."
+msgstr[1] ""
+"À elle seule, %(subject)s aurait demandé une personne pour %(n)s appels sur "
+"%(total)s."
+msgstr[2] ""
+"À elle seule, %(subject)s aurait demandé une personne pour %(n)s appels sur "
+"%(total)s."
+
+#, python-format
+msgid ""
+"On its own, %(subject)s would have asked for %(needed)s persons on %(n)s "
+"call."
+msgid_plural ""
+"On its own, %(subject)s would have asked for %(needed)s persons on %(n)s "
+"calls."
+msgstr[0] ""
+"À elle seule, %(subject)s aurait demandé %(needed)s personnes pour %(n)s "
+"appel."
+msgstr[1] ""
+"À elle seule, %(subject)s aurait demandé %(needed)s personnes pour %(n)s "
+"appels."
+msgstr[2] ""
+"À elle seule, %(subject)s aurait demandé %(needed)s personnes pour %(n)s "
+"appels."
+
+#, python-format
+msgid ""
+"On its own, %(subject)s would have asked for %(needed)s persons on %(n)s of "
+"%(total)s call."
+msgstr ""
+"À elle seule, %(subject)s aurait demandé %(needed)s personnes pour %(n)s "
+"appel sur %(total)s."
+
+#, python-format
+msgid ""
+"On its own, %(subject)s would have asked for %(needed)s persons on %(n)s of "
+"%(total)s calls."
+msgid_plural ""
+"On its own, %(subject)s would have asked for %(needed)s persons on %(n)s of "
+"%(total)s calls."
+msgstr[0] ""
+"À elle seule, %(subject)s aurait demandé %(needed)s personnes pour %(n)s "
+"appel sur %(total)s."
+msgstr[1] ""
+"À elle seule, %(subject)s aurait demandé %(needed)s personnes pour %(n)s "
+"appels sur %(total)s."
+msgstr[2] ""
+"À elle seule, %(subject)s aurait demandé %(needed)s personnes pour %(n)s "
+"appels sur %(total)s."
+
+#, python-format
+msgid "%(subject)s has matched no call yet."
+msgstr "%(subject)s n’a encore concerné aucun appel."
+
+#, python-format
+msgid ""
+"A person accepted %(n)s of the %(decided)s that a person already decided."
+msgid_plural ""
+"A person accepted %(n)s of the %(decided)s that a person already decided."
+msgstr[0] ""
+"Une personne en a accepté %(n)s, sur %(decided)s déjà décidé par une "
+"personne."
+msgstr[1] ""
+"Une personne en a accepté %(n)s, sur les %(decided)s déjà décidés par une "
+"personne."
+msgstr[2] ""
+"Une personne en a accepté %(n)s, sur les %(decided)s déjà décidés par une "
+"personne."
+
+#, python-format
+msgid ""
+"A person refused %(n)s of the %(decided)s that a person already decided."
+msgid_plural ""
+"A person refused %(n)s of the %(decided)s that a person already decided."
+msgstr[0] ""
+"Une personne en a refusé %(n)s, sur %(decided)s déjà décidé par une personne."
+msgstr[1] ""
+"Une personne en a refusé %(n)s, sur les %(decided)s déjà décidés par une "
+"personne."
+msgstr[2] ""
+"Une personne en a refusé %(n)s, sur les %(decided)s déjà décidés par une "
+"personne."
+
+msgid "Its daily budget is not counted."
+msgstr "Son budget du jour n’est pas compté."
+
+#, python-format
+msgid ""
+"For %(n)s other, on its own, it would have left the decision to a person, "
+"because of the tool, the requester or the agent."
+msgid_plural ""
+"For %(n)s others, on its own, it would have left the decision to a person, "
+"because of the tool, the requester or the agent."
+msgstr[0] ""
+"Pour %(n)s autre, à elle seule, elle aurait laissé une personne décider, à "
+"cause de l’outil, du demandeur ou de l’agent."
+msgstr[1] ""
+"Pour %(n)s autres, à elle seule, elle aurait laissé une personne décider, à "
+"cause de l’outil, du demandeur ou de l’agent."
+msgstr[2] ""
+"Pour %(n)s autres, à elle seule, elle aurait laissé une personne décider, à "
+"cause de l’outil, du demandeur ou de l’agent."
+
+#, python-format
+msgid "A person refused %(refused)s of them."
+msgstr "Une personne en a refusé %(refused)s."
+
+#, python-format
+msgid ""
+"On %(n)s call, it could not compare %(arg)s: on its own, it would have left "
+"it to a person."
+msgid_plural ""
+"On %(n)s calls, it could not compare %(arg)s: on its own, it would have left "
+"them to a person."
+msgstr[0] ""
+"Pour %(n)s appel, elle n’a pas pu comparer %(arg)s : à elle seule, elle "
+"l’aurait laissé à une personne."
+msgstr[1] ""
+"Pour %(n)s appels, elle n’a pas pu comparer %(arg)s : à elle seule, elle les "
+"aurait laissés à une personne."
+msgstr[2] ""
+"Pour %(n)s appels, elle n’a pas pu comparer %(arg)s : à elle seule, elle les "
+"aurait laissés à une personne."
+
+msgid ""
+"The numbers are not given: reststroke cannot check fast enough which calls "
+"you may open."
+msgstr ""
+"Les chiffres ne sont pas donnés : reststroke ne peut pas vérifier assez vite "
+"quels appels vous pouvez ouvrir."
+
+msgid ""
+"A rule on trial: its numbers are not given, because reststroke cannot check "
+"fast enough which calls you may open."
+msgstr ""
+"Une règle à l’essai : ses chiffres ne sont pas donnés, car reststroke ne "
+"peut pas vérifier assez vite quels appels vous pouvez ouvrir."
+
+msgid ""
+"The number of calls to the tool during this trial is not known: the record "
+"of its end is gone."
+msgstr ""
+"Le nombre d’appels à l’outil pendant cet essai n’est pas connu : la trace de "
+"sa fin a disparu."
+
+msgctxt "what a rule on trial alone would have done"
+msgid "Refused"
+msgstr "Refusé"
+
+msgctxt "what a rule on trial alone would have done"
+msgid "Accepted"
+msgstr "Accepté"
+
+msgid "Accepted, but a person would still have decided"
+msgstr "Accepté, mais une personne aurait quand même décidé"
+
+msgid "Cannot compare: a person decides"
+msgstr "Comparaison impossible : une personne décide"
+
+#, python-format
+msgid "A person decides, level %(level)s"
+msgstr "Une personne décide, niveau %(level)s"
+
+msgid "A person decides"
+msgstr "Une personne décide"
+
+#, python-format
+msgid "%(needed)s persons decide, level %(level)s"
+msgstr "%(needed)s personnes décident, niveau %(level)s"
+
+#, python-format
+msgid "%(needed)s persons decide"
+msgstr "%(needed)s personnes décident"
+
+msgid "Accepted by a person, the opposite of the rule"
+msgstr "Accepté par une personne, l’inverse de la règle"
+
+msgid "Refused by a person, the opposite of the rule"
+msgstr "Refusé par une personne, l’inverse de la règle"
 
 msgid "First day"
 msgstr "Premier jour"
@@ -1492,42 +2735,13 @@ msgstr "Le dernier jour est trop tardif."
 msgid "The first day is after the last day."
 msgstr "Le premier jour est après le dernier jour."
 
-msgid ""
-"The rule is written in observation mode. Its text waits for a second person "
-"to activate it in the admin."
-msgstr ""
-"La règle est écrite en mode observation. Son texte attend qu’une seconde "
-"personne l’active dans l’admin."
-
-msgid ""
-"Some earlier calls to this tool are above your sensitivity level, so no rule "
-"is written."
-msgstr ""
-"Des appels antérieurs à cet outil dépassent votre niveau de sensibilité : "
-"aucune règle n’est écrite."
-
-msgid "This proposal no longer holds, so no rule is written."
-msgstr "Cette proposition ne tient plus : aucune règle n’est écrite."
-
 msgctxt "call status"
 msgid "Pending"
 msgstr "En attente"
 
 msgctxt "call status"
-msgid "Accepted"
-msgstr "Accepté"
-
-msgctxt "call status"
 msgid "Forwarded"
 msgstr "Transmis"
-
-msgctxt "call status"
-msgid "Refused"
-msgstr "Refusé"
-
-msgctxt "call status"
-msgid "Expired"
-msgstr "Expiré"
 
 #, python-format
 msgid ""
@@ -1553,41 +2767,27 @@ msgstr ""
 "n’a pas la nouvelle clé. Ses appels en attente et acceptés sont refusés "
 "définitivement : son programme peut les renvoyer avec la nouvelle clé."
 
+msgid "Error: "
+msgstr "Erreur : "
+
 msgid "Home"
 msgstr "Accueil"
 
-msgctxt "decision"
-msgid "Accept"
-msgstr "Accepter"
+msgid "Change your mind and refuse"
+msgstr "Changer d’avis et refuser"
 
-msgctxt "decision"
 msgid "Refuse"
 msgstr "Refuser"
 
-#, python-format
-msgid ""
-"Agent %(agent)s · requester %(requester)s (%(proof)s) · arrived on %(time)s"
-msgstr ""
-"Agent %(agent)s · demandeur %(requester)s (%(proof)s) · arrivé le %(time)s"
-
-msgid "Do not ask me again for this tool"
-msgstr "Ne plus me demander pour cet outil"
-
-msgid ""
-"This makes a rule that accepts your own calls to this tool. It acts only "
-"after a second person activates it; until then your calls wait for a "
-"decision. Do not tick it unless you will accept every later call unread."
-msgstr ""
-"Cela crée une règle qui accepte vos propres appels à cet outil. Elle n’agit "
-"qu’après l’activation par une seconde personne ; d’ici là, vos appels "
-"attendent une décision. Ne la cochez que si vous acceptez chaque appel "
-"suivant sans le lire."
+msgid "Accept"
+msgstr "Accepter"
 
 #, python-format
-msgid "The scheduled job %(command)s has had no successful run since %(time)s."
+msgid ""
+"Since %(time)s, the scheduled job %(command)s has had no successful run."
 msgstr ""
-"La tâche planifiée %(command)s n’a eu aucun passage réussi depuis le "
-"%(time)s."
+"Depuis le %(time)s, la tâche planifiée %(command)s n’a eu aucun passage "
+"réussi."
 
 #, python-format
 msgid "The scheduled job %(command)s has had no successful run yet."
@@ -1595,14 +2795,6 @@ msgstr "La tâche planifiée %(command)s n’a encore eu aucun passage réussi."
 
 msgid "See its runs"
 msgstr "Voir ses passages"
-
-#, python-format
-msgid ""
-"This text was written by %(author)s. It decides no call until you activate "
-"it."
-msgstr ""
-"Ce texte a été écrit par %(author)s. Il ne décide aucun appel tant que vous "
-"ne l’avez pas activé."
 
 #, python-format
 msgid ""
@@ -1618,6 +2810,14 @@ msgid ""
 msgstr ""
 "Cette règle décide les appels à l’outil %(name)s du serveur %(server)s."
 
+#, python-format
+msgid ""
+"This text was written by %(author)s. It decides no call until you activate "
+"it."
+msgstr ""
+"Ce texte a été écrit par %(author)s. Il ne décide aucun appel tant que vous "
+"ne l’avez pas activé."
+
 msgid "You activate this rule alone; the audit records it."
 msgstr "Vous activez cette règle seul ; l’audit le consigne."
 
@@ -1627,9 +2827,9 @@ msgid ""
 "that it covers, and this text can lower it, because it changes: %(fields)s. "
 "Only a superuser can activate it."
 msgstr ""
-"Cette règle donne un niveau de sensibilité ou un nombre d’approbations aux "
-"appels qu’elle couvre, et ce texte peut le baisser, car il change : "
-"%(fields)s. Seul un superutilisateur peut activer ce texte."
+"Cette règle donne un niveau de sensibilité ou un nombre d’accords aux appels "
+"qu’elle couvre, et ce texte peut le baisser, car il change : %(fields)s. "
+"Seul un superutilisateur peut activer ce texte."
 
 #, python-format
 msgid ""
@@ -1651,10 +2851,10 @@ msgid ""
 "approvals, they wait until their deadline. This is a notice: it blocks "
 "nothing."
 msgstr ""
-"Les appels que ce texte couvre demandent %(approvals)s approbations, mais "
-"aucune personne ne peut les décider (superutilisateurs non comptés) : sauf "
-"si des superutilisateurs donnent les approbations qui manquent, ils "
-"attendent jusqu’à leur date limite. C’est un avis : il ne bloque rien."
+"Les appels que ce texte couvre demandent %(approvals)s accords, mais aucune "
+"personne ne peut les décider (superutilisateurs non comptés) : sauf si des "
+"superutilisateurs donnent les accords qui manquent, ils attendent jusqu’à "
+"leur date limite. C’est un avis : il ne bloque rien."
 
 #, python-format
 msgid ""
@@ -1670,29 +2870,42 @@ msgid_plural ""
 "person who is in several groups counts once. This is a notice: it blocks "
 "nothing."
 msgstr[0] ""
-"Les appels que ce texte couvre demandent %(approvals)s approbations, mais "
-"seule %(persons)s personne peut les décider (superutilisateurs non "
-"comptés) : sauf si des superutilisateurs donnent les approbations qui "
-"manquent, ils attendent jusqu’à leur date limite. Une personne qui est dans "
-"plusieurs groupes compte une fois. C’est un avis : il ne bloque rien."
+"Les appels que ce texte couvre demandent %(approvals)s accords, mais seule "
+"%(persons)s personne peut les décider (superutilisateurs non comptés) : sauf "
+"si des superutilisateurs donnent les accords qui manquent, ils attendent "
+"jusqu’à leur date limite. Une personne qui est dans plusieurs groupes compte "
+"une fois. C’est un avis : il ne bloque rien."
 msgstr[1] ""
-"Les appels que ce texte couvre demandent %(approvals)s approbations, mais "
-"seules %(persons)s personnes peuvent les décider (superutilisateurs non "
-"comptés) : sauf si des superutilisateurs donnent les approbations qui "
-"manquent, ils attendent jusqu’à leur date limite. Une personne qui est dans "
-"plusieurs groupes compte une fois. C’est un avis : il ne bloque rien."
+"Les appels que ce texte couvre demandent %(approvals)s accords, mais seules "
+"%(persons)s personnes peuvent les décider (superutilisateurs non comptés) : "
+"sauf si des superutilisateurs donnent les accords qui manquent, ils "
+"attendent jusqu’à leur date limite. Une personne qui est dans plusieurs "
+"groupes compte une fois. C’est un avis : il ne bloque rien."
 msgstr[2] ""
-"Les appels que ce texte couvre demandent %(approvals)s approbations, mais "
-"seules %(persons)s personnes peuvent les décider (superutilisateurs non "
-"comptés) : sauf si des superutilisateurs donnent les approbations qui "
-"manquent, ils attendent jusqu’à leur date limite. Une personne qui est dans "
-"plusieurs groupes compte une fois. C’est un avis : il ne bloque rien."
+"Les appels que ce texte couvre demandent %(approvals)s accords, mais seules "
+"%(persons)s personnes peuvent les décider (superutilisateurs non comptés) : "
+"sauf si des superutilisateurs donnent les accords qui manquent, ils "
+"attendent jusqu’à leur date limite. Une personne qui est dans plusieurs "
+"groupes compte une fois. C’est un avis : il ne bloque rien."
+
+msgid "If you activate"
+msgstr "Si vous activez"
+
+msgid "What changes"
+msgstr "Ce qui change"
 
 msgid "In force"
 msgstr "En vigueur"
 
-msgid "Waiting"
-msgstr "En attente"
+msgid "empty"
+msgstr "vide"
+
+msgid "What does not change"
+msgstr "Ce qui ne change pas"
+
+#, python-format
+msgid "Empty: %(fields)s."
+msgstr "Vides : %(fields)s."
 
 msgid "Activate"
 msgstr "Activer"
@@ -1703,7 +2916,7 @@ msgid ""
 "calls until a person reviews it."
 msgstr ""
 "Outil %(name)s du serveur %(server)s. Aucune règle « accepter » ne "
-"s’applique à ses appels tant qu’une personne ne l’a pas revu."
+"s’applique à ses appels tant qu’une personne ne l’a pas relu."
 
 msgid ""
 "Read the whole definition. The tool server wrote it, and the tool can change "
@@ -1716,46 +2929,48 @@ msgstr ""
 "d’après elles."
 
 msgid "Changes since the last review"
-msgstr "Changements depuis la dernière revue"
+msgstr "Changements depuis la dernière relecture"
 
 msgid "No person reviewed this tool before: the whole definition is new."
-msgstr "Personne n’a encore revu cet outil : toute la définition est nouvelle."
+msgstr "Personne n’a encore relu cet outil : toute la définition est nouvelle."
 
 msgid "The definition does not differ from the last review."
-msgstr "La définition ne diffère pas de la dernière revue."
+msgstr "La définition ne diffère pas de la dernière relecture."
 
 msgid "Full definition"
 msgstr "Définition complète"
 
 msgid ""
-"This tool is marked as sending data out: after the review, no \"accept\" "
+"This tool is marked \"may send data out\": after the review, no \"accept\" "
 "rule applies until a person removes the mark."
 msgstr ""
-"Cet outil est marqué « envoie des données vers l’extérieur » : après la "
-"revue, aucune règle « accepter » ne s’applique tant qu’une personne n’a pas "
-"retiré la marque."
+"Cet outil est marqué « peut envoyer des données à l’extérieur » : après la "
+"relecture, aucune règle « accepter » ne s’applique tant qu’une personne n’a "
+"pas retiré la marque."
+
+msgid ""
+"This tool is not marked \"may send data out\": after the review, an "
+"\"accept\" rule can pass its calls with no person, unless a call needs more "
+"than one approval. If the definition shows that the tool can send data out, "
+"set the mark before you mark the tool reviewed."
+msgstr ""
+"Cet outil n’est pas marqué « peut envoyer des données à l’extérieur » : "
+"après la relecture, une règle « accepter » peut laisser passer ses appels "
+"sans personne, sauf si un appel demande plus d’un accord. Si la définition "
+"montre que l’outil peut envoyer des données à l’extérieur, posez la marque "
+"avant de marquer l’outil comme relu."
+
+msgid "I read the definition: mark the tool reviewed"
+msgstr "J’ai lu la définition : marquer l’outil comme relu"
 
 msgid "Back to the tool"
 msgstr "Retour à l’outil"
-
-msgid "I read the definition: mark the tool reviewed"
-msgstr "J’ai lu la définition : marquer l’outil comme revu"
-
-msgid "The call goes as is, with the arguments of the comparison."
-msgstr "L’appel part tel quel, avec les arguments de la comparaison."
-
-msgid "Once the call is accepted, you cannot withdraw your acceptance."
-msgstr ""
-"Une fois l’appel accepté, vous ne pouvez plus retirer votre acceptation."
 
 msgid "Skip to the content"
 msgstr "Aller au contenu"
 
 msgid "Inbox"
 msgstr "Boîte de réception"
-
-msgid "Help"
-msgstr "Aide"
 
 #, python-format
 msgid "Signed in: %(name)s"
@@ -1764,119 +2979,86 @@ msgstr "Connecté : %(name)s"
 msgid "Sign out"
 msgstr "Se déconnecter"
 
-msgid "Marked \"sends data out\""
-msgstr "Marqué « envoie des données à l’extérieur »"
+msgid "Check the copied value"
+msgstr "Vérifier la valeur recopiée"
 
-msgid ""
-"This tool may send data outside your organization. Check which data, and who "
-"receives them."
-msgstr ""
-"Cet outil peut envoyer des données hors de votre organisation. Vérifiez "
-"lesquelles, et qui les reçoit."
+msgid "Final."
+msgstr "Définitif."
 
-msgid "The requester has no right to call this tool themselves."
-msgstr "Le demandeur n’a pas le droit d’appeler cet outil lui-même."
+msgid "It passes this request on in your name:"
+msgstr "Il transmet cette demande en votre nom :"
 
-msgid "Outside the tool list of the agent"
-msgstr "Hors de la liste d’outils de l’agent"
-
-msgid "The tool list of the agent does not hold this tool."
-msgstr "La liste d’outils de l’agent ne contient pas cet outil."
-
-msgid "Content emptied"
-msgstr "Contenu vidé"
-
-msgid ""
-"The content of this call was emptied. An empty text or no argument below "
-"does not mean that the agent sent none."
-msgstr ""
-"Le contenu de cet appel a été vidé. Un texte vide ou l’absence d’argument ci-"
-"dessous ne signifie pas que l’agent n’en a pas envoyé."
-
-msgid "Approvals"
-msgstr "Approbations"
-
-msgid "Why the call waits"
-msgstr "Pourquoi l’appel attend"
+msgid "It passes this request on:"
+msgstr "Il transmet cette demande :"
 
 #, python-format
-msgid "Open rule %(rule)s"
-msgstr "Ouvrir la règle %(rule)s"
+msgid "According to it, %(who)s asks:"
+msgstr "Selon lui, %(who)s demande :"
 
-msgid "Compare the request and the call"
-msgstr "Comparez la demande et l’appel"
+msgid "The reason that the agent gives:"
+msgstr "La raison que donne l’agent :"
 
-msgid "what to check for the tool"
-msgstr "à vérifier pour l’outil"
-
-msgid "Written by an administrator"
-msgstr "Écrit par un administrateur"
-
-msgid "what to check for the kind of work"
-msgstr "à vérifier pour le type de travail"
-
-msgid "Both sides below come from the agent."
-msgstr "Les deux côtés ci-dessous viennent de l’agent."
-
-msgid "Message of the requester, sent by the agent"
-msgstr "Message du demandeur, transmis par l’agent"
-
-msgid "Not verified"
-msgstr "Non vérifié"
+msgid "It quotes this text:"
+msgstr "Il cite ce texte :"
 
 #, python-format
-msgid "Call of the agent · %(tool)s"
-msgstr "Appel de l’agent · %(tool)s"
+msgid ""
+"Agent %(agent)s · Verified sign-in of %(requester)s · arrived on %(time)s"
+msgstr ""
+"Agent %(agent)s · Connexion de %(requester)s vérifiée · arrivé le %(time)s"
 
-msgid "What goes out if you accept"
-msgstr "Ce qui part si vous acceptez"
+#, python-format
+msgid ""
+"Agent %(agent)s · requester %(requester)s (%(proof)s) · arrived on %(time)s"
+msgstr ""
+"Agent %(agent)s · demandeur %(requester)s (%(proof)s) · arrivé le %(time)s"
 
-msgid "No argument."
-msgstr "Aucun argument."
+#, python-format
+msgid "To accept, copy <code>%(name)s</code>"
+msgstr "Pour accepter, recopiez <code>%(name)s</code>"
 
-msgid "Arguments as indented JSON"
-msgstr "Arguments en JSON indenté"
+msgid "This is the value of the call. “Accept” sends your answer."
+msgstr "C’est la valeur de l’appel. « Accepter » envoie votre réponse."
 
-msgid "Earlier calls in this session"
-msgstr "Appels précédents de cette session"
+msgid "Deadline passed"
+msgstr "Date limite passée"
+
+#, python-format
+msgid "Expires on %(date)s, <strong>in %(time)s</strong>"
+msgstr "Expire le %(date)s, <strong>dans %(time)s</strong>"
+
+msgid "Noted by reststroke"
+msgstr "Relevé par reststroke"
+
+msgid "How to check?"
+msgstr "Comment vérifier ?"
+
+#, python-format
+msgid "Ask %(who)s if this is what must go out."
+msgstr "Demandez à %(who)s si c’est bien ce qui doit partir."
 
 msgid ""
-"The agent names the session. A call that it sent under another session "
-"reference does not show here."
+"Here you read only what the agent reports. It can be wrong, or it may have "
+"been tricked."
 msgstr ""
-"L’agent nomme la session. Un appel qu’il a envoyé sous une autre référence "
-"de session n’apparaît pas ici."
-
-msgid "Older calls of this session are not shown."
-msgstr "Les appels plus anciens de cette session ne sont pas affichés."
-
-msgid "decided by"
-msgstr "décidé par"
+"Ici, vous ne lisez que ce que l’agent rapporte. Il peut se tromper, ou avoir "
+"été trompé."
 
 #, python-format
-msgid "requester %(requester)s"
-msgstr "demandeur %(requester)s"
+msgid "If the call is not accepted before %(date)s, it expires."
+msgstr "Si l’appel n’est pas accepté avant le %(date)s, il expire."
 
-msgid "A call that you may not see."
-msgstr "Un appel que vous ne pouvez pas voir."
+msgid "Still in doubt? Refuse: the agent can send a corrected call."
+msgstr "Un doute ? Refusez : l’agent peut envoyer un appel corrigé."
 
-msgid "this call"
-msgstr "cet appel"
-
-msgid "No earlier call in this session."
-msgstr "Aucun appel précédent dans cette session."
-
-msgid "Text of the agent"
-msgstr "Texte de l’agent"
-
-msgid "Written by the agent · not verified"
-msgstr "Écrit par l’agent · non vérifié"
-
-msgid "The agent claims what follows. This text may be false or empty."
-msgstr "L’agent affirme ce qui suit. Ce texte peut être faux ou vide."
+msgid "Details of the call"
+msgstr "Détails de l’appel"
 
 msgid "The agent and who may decide"
 msgstr "L’agent et qui peut décider"
+
+msgid "Written by an administrator"
+msgstr "Écrit par un administrateur"
 
 msgid "No purpose is written for this agent."
 msgstr "Aucun rôle n’est écrit pour cet agent."
@@ -1902,32 +3084,153 @@ msgstr "Un superutilisateur actif peut aussi décider."
 msgid "Only a superuser may decide."
 msgstr "Seul un superutilisateur peut décider."
 
-msgid "Details of the call"
-msgstr "Détails de l’appel"
+#, python-format
+msgid "Stop the agent %(agent)s"
+msgstr "Arrêter l’agent %(agent)s"
+
+msgid "The call"
+msgstr "L’appel"
+
+msgid "Arguments as indented JSON"
+msgstr "Arguments en JSON indenté"
 
 msgid "Earlier refusals of this tool in this session"
 msgstr "Refus précédents de cet outil dans cette session"
 
-msgid "Pages"
-msgstr "Pages"
+msgid ""
+"The agent names the session. It may have sent other calls under another "
+"reference."
+msgstr ""
+"L’agent nomme la session. Il a pu envoyer d’autres appels sous une autre "
+"référence."
 
-msgid "Decided calls"
-msgstr "Appels décidés"
+#, python-format
+msgid "Content emptied on %(date)s."
+msgstr "Contenu vidé le %(date)s."
 
-msgid "The calls that you decided, newest first."
-msgstr "Les appels que vous avez décidés, du plus récent au plus ancien."
+msgid ""
+"Empty here does not mean empty when it was sent. The decision and the "
+"history stay."
+msgstr ""
+"Vide ici ne veut pas dire vide à l’envoi. La décision et l’histoire restent."
 
-msgid "Reason sent back to the agent"
-msgstr "Motif renvoyé à l’agent"
+msgid "reststroke did not keep the arguments."
+msgstr "reststroke n’a pas gardé les arguments."
 
-msgid "You have not decided any call yet."
-msgstr "Vous n’avez encore décidé aucun appel."
+msgid "You did not ask for this?"
+msgstr "Vous n’avez pas demandé cela ?"
 
-msgid "Breadcrumb"
-msgstr "Fil d’Ariane"
+#, python-format
+msgid "Tell the group %(group)s, contact of the agent %(agent)s."
+msgstr "Prévenez le groupe %(group)s, contact de l’agent %(agent)s."
+
+#, python-format
+msgid "Tell an administrator: the agent %(agent)s has no contact."
+msgstr "Prévenez un administrateur : l’agent %(agent)s n’a pas de contact."
+
+msgid "As long as the call waits, a person who decides it can still refuse it."
+msgstr ""
+"Tant que l’appel attend, une personne qui le décide peut encore le refuser."
+
+msgid "No argument."
+msgstr "Aucun argument."
+
+#, python-format
+msgid "End of <code>%(arg)s</code>."
+msgstr "Fin de <code>%(arg)s</code>."
+
+msgid "Do not ask me again for this tool"
+msgstr "Ne plus me demander pour cet outil"
+
+msgid ""
+"This makes a rule that accepts your own calls to this tool. It acts only "
+"after another person activates it; until then your calls wait for a "
+"decision. Do not tick it unless you will accept every later call unread."
+msgstr ""
+"Cela crée une règle qui accepte vos propres appels à cet outil. Elle n’agit "
+"qu’après l’activation par une autre personne ; d’ici là, vos appels "
+"attendent une décision. Ne la cochez que si vous acceptez chaque appel "
+"suivant sans le lire."
+
+#, python-format
+msgid "Session named by the agent: %(n)s other call"
+msgid_plural "Session named by the agent: %(n)s other calls"
+msgstr[0] "Session nommée par l’agent : %(n)s autre appel"
+msgstr[1] "Session nommée par l’agent : %(n)s autres appels"
+msgstr[2] "Session nommée par l’agent : %(n)s autres appels"
+
+msgid "Older calls are not shown."
+msgstr "Des appels plus anciens ne sont pas montrés."
+
+msgid "This call"
+msgstr "Cet appel"
+
+msgid "Later calls are not shown."
+msgstr "Des appels plus récents ne sont pas montrés."
+
+#, python-format
+msgid "requester %(requester)s"
+msgstr "demandeur %(requester)s"
+
+msgid "A call that you may not see."
+msgstr "Un appel que vous ne pouvez pas voir."
+
+msgid "Description written by an administrator"
+msgstr "Phrase écrite par un administrateur"
+
+msgid "Nobody described what this tool does: an administrator can."
+msgstr ""
+"Aucune phrase ne dit ce que fait cet outil : un administrateur peut l’écrire."
+
+msgid "Outside the tool list of the agent"
+msgstr "Hors de la liste d’outils de l’agent"
+
+msgid "The agent says"
+msgstr "L’agent dit"
+
+msgid "not verified"
+msgstr "non vérifié"
+
+msgid "Content emptied"
+msgstr "Contenu vidé"
+
+msgid "What goes out if you accept"
+msgstr "Ce qui part si vous acceptez"
 
 msgid "Your decision"
 msgstr "Votre décision"
+
+msgid "Decision and result"
+msgstr "Décision et résultat"
+
+msgid "To check, written by an administrator"
+msgstr "À vérifier, écrit par un administrateur"
+
+msgid "Check which data goes out, and who receives it."
+msgstr "Vérifiez quelles données partent, et qui les reçoit."
+
+msgid "You accepted"
+msgstr "Vous avez accepté"
+
+#, python-format
+msgid "Without enough approvals before %(date)s, the call expires."
+msgstr "Sans assez d’accords avant le %(date)s, l’appel expire."
+
+msgid "You decide"
+msgstr "Vous décidez"
+
+msgid "The request again, not verified"
+msgstr "Rappel de la demande, non vérifiée"
+
+msgid "What goes out, again"
+msgstr "Rappel de ce qui part"
+
+#, python-format
+msgid "Open rule %(rule)s"
+msgstr "Ouvrir la règle %(rule)s"
+
+msgid "Tool with no description and no main argument"
+msgstr "Outil sans phrase ni argument principal"
 
 msgid "deadline passed"
 msgstr "date limite passée"
@@ -1936,329 +3239,53 @@ msgstr "date limite passée"
 msgid "%(time)s left"
 msgstr "reste %(time)s"
 
-msgid ""
-"If the call is not accepted by then, it expires: it does not go to its tool."
-msgstr ""
-"Si l’appel n’est pas accepté d’ici là, il expire : il ne part pas vers son "
-"outil."
+#, python-format
+msgid "by %(who)s"
+msgstr "par %(who)s"
+
+msgid "Result pages"
+msgstr "Pages de résultats"
+
+#, python-format
+msgid "signed in, through %(agent)s"
+msgstr "connecté, par %(agent)s"
+
+#, python-format
+msgid "named by %(agent)s"
+msgstr "nommé par %(agent)s"
+
+msgid "Breadcrumb"
+msgstr "Fil d’Ariane"
+
+#, python-format
+msgid "Call %(n)s"
+msgstr "Appel %(n)s"
+
+#, python-format
+msgid "step 3 of 5: one approval is missing"
+msgid_plural "step 3 of 5: %(n)s approvals are missing"
+msgstr[0] "étape 3 sur 5 : il manque un accord"
+msgstr[1] "étape 3 sur 5 : il manque %(n)s accords"
+msgstr[2] "étape 3 sur 5 : il manque %(n)s accords"
+
+msgid "step 3 of 5: you decide"
+msgstr "étape 3 sur 5 : vous décidez"
+
+msgid "Skip"
+msgstr "Passer"
 
 msgid "Next call"
 msgstr "Appel suivant"
 
-#, python-format
-msgid "requester %(requester)s · deadline passed"
-msgstr "demandeur %(requester)s · date limite passée"
+msgid "Back to the list"
+msgstr "Revenir à la liste"
 
 #, python-format
-msgid "requester %(requester)s · %(time)s left"
-msgstr "demandeur %(requester)s · reste %(time)s"
+msgid "Follow-up, %(title)s"
+msgstr "Suivi, %(title)s"
 
-msgid "Stop the agent"
-msgstr "Arrêter l’agent"
-
-#, python-format
-msgid "Stop the agent %(agent)s"
-msgstr "Arrêter l’agent %(agent)s"
-
-msgid "Back to the calls to decide"
-msgstr "Retour aux appels à décider"
-
-msgid "Judge a call"
-msgstr "Juger un appel"
-
-msgid ""
-"Read first what the call does: who receives what, what changes, and how "
-"much. The request and the call can agree and both be wrong, because the "
-"agent sent both. When a mistake would do harm, check in your own tools."
-msgstr ""
-"Lisez d’abord ce que fait l’appel : qui reçoit quoi, ce qui change, et en "
-"quelle quantité. La demande et l’appel peuvent concorder et être faux tous "
-"les deux, car l’agent a envoyé les deux. Si une erreur peut faire du tort, "
-"vérifiez dans vos propres outils."
-
-msgid "Be careful when:"
-msgstr "Méfiez-vous quand :"
-
-msgid ""
-"the call has a recipient, a quantity or a content that the request does not "
-"name;"
-msgstr ""
-"l’appel a un destinataire, une quantité ou un contenu que la demande ne "
-"mentionne pas ;"
-
-msgid "the agent says that it is urgent, or that somebody already agreed;"
-msgstr ""
-"l’agent dit que c’est urgent, ou que quelqu’un a déjà donné son accord ;"
-
-msgid ""
-"the agent sends a refused call again and did not correct what was wrong."
-msgstr "l’agent renvoie un appel refusé sans corriger ce qui n’allait pas."
-
-msgid ""
-"In doubt, do not accept. Ask the requester, the contact group of the agent "
-"or an administrator. If the doubt stays, refuse: the agent can send a "
-"corrected call."
-msgstr ""
-"Dans le doute, n’acceptez pas. Posez la question au demandeur, au groupe de "
-"contact de l’agent ou à un administrateur. Si le doute reste, refusez : "
-"l’agent peut envoyer un appel corrigé."
-
-msgid ""
-"A useful reason says what is wrong and what you would accept. For example: "
-"\"The request names one recipient, the call has three. Send it only to that "
-"one.\""
-msgstr ""
-"Un motif utile dit ce qui ne va pas et ce que vous accepteriez. Par "
-"exemple : « La demande nomme un destinataire, l’appel en a trois. Envoyez-le "
-"à celui-là seulement. »"
-
-msgid "A call in your name"
-msgstr "Un appel à votre nom"
-
-#, python-format
-msgid ""
-"A call can name you as its requester. Report a call that you did not ask "
-"for, also when it was refused: the agent may be misled, or somebody may use "
-"it in your name. \"%(mine)s\" says whom to tell."
-msgstr ""
-"Un appel peut vous désigner comme demandeur. Signalez un appel que vous "
-"n’avez pas demandé, même refusé : l’agent est peut-être trompé, ou quelqu’un "
-"s’en sert à votre nom. « %(mine)s » dit qui prévenir."
-
-msgid "A missing tab"
-msgstr "Un onglet qui manque"
-
-#, python-format
-msgid ""
-"If you need \"%(to_decide)s\" and do not see it, ask an administrator for "
-"the right to decide."
-msgstr ""
-"S’il vous manque « %(to_decide)s », demandez le droit de décider à un "
-"administrateur."
-
-#, python-format
-msgid "History of %(tool_name)s"
-msgstr "Historique de %(tool_name)s"
-
-msgid "The calls to this tool, newest first, and what decided them."
-msgstr ""
-"Les appels à cet outil, du plus récent au plus ancien, et ce qui les a "
-"décidés."
-
-msgid "No call to this tool yet."
-msgstr "Aucun appel à cet outil pour l’instant."
-
-#, python-format
-msgid "Rules in observation on %(tool_name)s"
-msgstr "Règles en observation sur %(tool_name)s"
-
-msgid ""
-"What each rule in observation alone would have given on a call to this tool, "
-"newest first. The status is the one of the call now."
-msgstr ""
-"Ce que chaque règle en observation aurait donné à elle seule sur un appel à "
-"cet outil, du plus récent au plus ancien. Le statut est celui de l’appel "
-"maintenant."
-
-msgid "the rule alone would have given"
-msgstr "ce que la règle seule aurait donné"
-
-msgid "status of the call now"
-msgstr "statut de l’appel maintenant"
-
-msgid "No rule in observation matched a call to this tool yet."
-msgstr "Aucune règle en observation n’a encore reconnu un appel à cet outil."
-
-#, python-format
-msgid "Proposed rules for %(tool_name)s"
-msgstr "Règles proposées pour %(tool_name)s"
-
-msgid ""
-"Each proposal is a rule that the repeated decisions of persons on this tool "
-"could support. A proposal decides no call: it is computed now from the calls "
-"that persons decided, and nothing is stored."
-msgstr ""
-"Chaque proposition est une règle que les décisions répétées des personnes "
-"sur cet outil pourraient justifier. Une proposition ne décide aucun appel : "
-"elle est calculée maintenant à partir des appels que des personnes ont "
-"décidés, et rien n’est enregistré."
-
-msgid ""
-"Some earlier calls to this tool are above your sensitivity level, so no "
-"proposal is shown."
-msgstr ""
-"Des appels antérieurs à cet outil dépassent votre niveau de sensibilité : "
-"aucune proposition n’est affichée."
-
-#, python-format
-msgid "%(effect)s: the calls whose argument %(argument)s is exactly %(value)s"
-msgstr ""
-"%(effect)s : les appels dont l’argument %(argument)s est exactement %(value)s"
-
-#, python-format
-msgid "%(effect)s: every call"
-msgstr "%(effect)s : tous les appels"
-
-msgid "Warning:"
-msgstr "Attention :"
-
-msgid "this rule would accept every value of the other arguments."
-msgstr "cette règle accepterait toutes les valeurs des autres arguments."
-
-#, python-format
-msgid "These differed among the calls: %(names)s."
-msgstr "Ces arguments différaient d’un appel à l’autre : %(names)s."
-
-msgid "this rule would accept every call to the tool."
-msgstr "cette règle accepterait tous les appels à l’outil."
-
-#, python-format
-msgid "%(total)s call"
-msgid_plural "%(total)s calls"
-msgstr[0] "%(total)s appel"
-msgstr[1] "%(total)s d’appels"
-msgstr[2] "%(total)s appels"
-
-#, python-format
-msgid "(the %(shown)s newest are shown)"
-msgstr "(les %(shown)s plus récents sont affichés)"
-
-msgid "Write this rule"
-msgstr "Écrire cette règle"
-
-msgid "No proposal for this tool now."
-msgstr "Aucune proposition pour cet outil pour l’instant."
-
-msgid ""
-"The tools whose calls you may decide or whose rules you write. Open the "
-"history of a tool to see its calls and what decided them, or its rules in "
-"observation."
-msgstr ""
-"Les outils dont vous pouvez décider les appels ou dont vous écrivez les "
-"règles. Ouvrez l’historique d’un outil pour voir ses appels et ce qui les a "
-"décidés, ou ses règles en observation."
-
-msgid "rules in observation"
-msgstr "règles en observation"
-
-msgid "proposed rules"
-msgstr "règles proposées"
-
-#, python-format
-msgid "%(counter)s call waits for your decision."
-msgid_plural "%(counter)s calls wait for your decision."
-msgstr[0] "%(counter)s appel attend votre décision."
-msgstr[1] "%(counter)s d’appels attendent votre décision."
-msgstr[2] "%(counter)s appels attendent votre décision."
-
-msgid "The pending calls that you may decide."
-msgstr "Les appels en attente que vous pouvez décider."
-
-msgid ""
-"The headers that are links sort the table. A second click reverses the order."
-msgstr ""
-"Les en-têtes qui sont des liens trient le tableau. Un second clic inverse "
-"l’ordre."
-
-msgid "Request"
-msgstr "Demande"
-
-msgid "No call waits for your decision."
-msgstr "Aucun appel n’attend votre décision."
-
-msgid ""
-"The calls that name you as the requester, newest first, and what was decided."
-msgstr ""
-"Les appels qui vous désignent comme demandeur, du plus récent au plus "
-"ancien, et ce qui en a été décidé."
-
-msgid ""
-"If you did not ask for one of these calls, tell the contact group of its "
-"agent, or an administrator if it has none. You cannot cancel a call on this "
-"page. While a call waits, a person who may decide it can refuse it."
-msgstr ""
-"Si vous n’avez pas demandé l’un de ces appels, prévenez le groupe de contact "
-"de son agent, ou un administrateur si l’agent n’en a pas. Vous ne pouvez pas "
-"annuler un appel sur cette page. Tant qu’un appel attend, une personne qui "
-"peut en décider peut le refuser."
-
-msgid "reason for the refusal"
-msgstr "motif du refus"
-
-#, python-format
-msgid "contact group %(group)s"
-msgstr "groupe de contact %(group)s"
-
-msgid "No call names you as the requester."
-msgstr "Aucun appel ne vous désigne comme demandeur."
-
-msgid ""
-"The events for which a person who may decide a call wants a message. Your "
-"organization sends the messages, and only for the events that it set up. A "
-"choice changes who gets a message and nothing else: no call, no right and no "
-"deadline."
-msgstr ""
-"Les événements pour lesquels une personne qui peut décider d’un appel veut "
-"un message. Votre organisation envoie les messages, et seulement pour les "
-"événements qu’elle a mis en place. Un choix change qui reçoit un message et "
-"rien d’autre : ni appel, ni droit, ni date limite."
-
-msgid "Your choice"
-msgstr "Votre choix"
-
-#, python-format
-msgid "Choice of %(name)s"
-msgstr "Choix de %(name)s"
-
-msgid "Or only these events"
-msgstr "Ou seulement ces événements"
-
-msgid "A refused call, by reason"
-msgstr "Un appel refusé, selon le motif"
-
-msgid "Save the choice"
-msgstr "Enregistrer le choix"
-
-msgid "Other persons"
-msgstr "Autres personnes"
-
-msgid ""
-"The rules that you made with the box \"Do not ask me again\". A rule decides "
-"your calls to its tool only after a second person activates it. Remove a "
-"rule, waiting or in force, and your next calls to the tool go by its other "
-"rules, and wait for a person when no rule decides them."
-msgstr ""
-"Les règles que vous avez faites avec la case « Ne plus me demander ». Une "
-"règle décide vos appels à son outil seulement après l’activation par une "
-"seconde personne. Supprimez une règle, en attente ou en vigueur, et vos "
-"prochains appels à l’outil suivent ses autres règles, et attendent une "
-"personne quand aucune règle ne les décide."
-
-msgid "made at"
-msgstr "faite le"
-
-msgid "remove"
-msgstr "supprimer"
-
-msgid "Remove the rule"
-msgstr "Supprimer la règle"
-
-msgid "You have no personal rule."
-msgstr "Vous n’avez aucune règle personnelle."
-
-msgid ""
-"The agent stops at once: its next calls are refused at entry. All its open "
-"calls are refused for good, also the calls that you cannot see, and the "
-"agent cannot send them again until it is restarted. Only an administrator "
-"restarts an agent."
-msgstr ""
-"L’agent s’arrête aussitôt : ses prochains appels sont refusés à l’entrée. "
-"Tous ses appels ouverts sont refusés pour de bon, y compris les appels que "
-"vous ne voyez pas, et l’agent ne peut pas les renvoyer tant qu’il n’est pas "
-"redémarré. Seul un administrateur redémarre un agent."
-
-msgid "Back to the call"
-msgstr "Retour à l’appel"
+msgid "Calls to show"
+msgstr "Appels à montrer"
 
 msgid ""
 "The calls that each person of your teams accepted and refused over a period. "
@@ -2283,19 +3310,322 @@ msgstr "refusés"
 msgid "No person of your teams decided a call in this period."
 msgstr "Aucune personne de vos équipes n’a décidé d’appel sur cette période."
 
-msgid "Show the call as it is now"
-msgstr "Afficher l’appel dans son état actuel"
+msgid "No."
+msgstr "N°"
+
+msgid "Decision"
+msgstr "Décision"
+
+msgid "Tool"
+msgstr "Outil"
+
+msgid "Date"
+msgstr "Date"
+
+msgid "Tool:"
+msgstr "Outil :"
+
+msgid "You have not decided any call yet."
+msgstr "Vous n’avez encore décidé aucun appel."
+
+msgid ""
+"These calls carry your name. If you did not ask for one of them, open it: it "
+"says whom to tell."
+msgstr ""
+"Ces appels portent votre nom. Si vous n’avez pas demandé l’un d’eux, ouvrez-"
+"le : il dit qui prévenir."
+
+#, python-format
+msgid "Request passed on by %(agent)s, %(when)s"
+msgstr "Demande transmise par %(agent)s, %(when)s"
+
+#, python-format
+msgid "%(n)s other call in your name, accepted by a rule"
+msgid_plural "%(n)s other calls in your name, accepted by a rule"
+msgstr[0] "%(n)s autre appel à votre nom, accepté par une règle"
+msgstr[1] "%(n)s autres appels à votre nom, acceptés par une règle"
+msgstr[2] "%(n)s autres appels à votre nom, acceptés par une règle"
+
+#, python-format
+msgid "No. %(n)s: "
+msgstr "N° %(n)s : "
+
+#, python-format
+msgid ", %(status)s, %(when)s"
+msgstr ", %(status)s, %(when)s"
+
+msgid "No call names you as the requester."
+msgstr "Aucun appel ne vous nomme comme demandeur."
+
+msgid "Pages of proposed rules"
+msgstr "Pages des règles proposées"
+
+msgid "No call to this tool yet."
+msgstr "Aucun appel à cet outil pour l’instant."
+
+msgid "Kind of work"
+msgstr "Type de travail"
+
+msgid "Start with the most urgent"
+msgstr "Commencer par le plus urgent"
+
+#, python-format
+msgid "It expires in %(time)s."
+msgstr "Il expire dans %(time)s."
+
+msgid "Sort by"
+msgstr "Trier par"
+
+msgid "Tick to refuse"
+msgstr "Cocher pour refuser"
+
+#, python-format
+msgid "in %(time)s"
+msgstr "dans %(time)s"
+
+msgid "Refuse the ticked calls"
+msgstr "Refuser les appels cochés"
+
+msgid ""
+"Nothing is refused before the next page. Calls are accepted one at a time."
+msgstr ""
+"Rien n’est refusé avant la page suivante. Accepter se fait un appel à la "
+"fois."
+
+#, python-format
+msgid "At most %(n)s call in one refusal."
+msgid_plural "At most %(n)s calls in one refusal."
+msgstr[0] "Au plus %(n)s appel par refus."
+msgstr[1] "Au plus %(n)s appels par refus."
+msgstr[2] "Au plus %(n)s appels par refus."
+
+msgid "No call of this kind waits for your decision."
+msgstr "Aucun appel de ce type n’attend votre décision."
+
+msgid "See all the calls"
+msgstr "Voir tous les appels"
+
+msgid "All done."
+msgstr "C’est fini."
+
+#, python-format
+msgid ""
+"No call waits for your decision. The next one will be in the list "
+"“%(to_decide)s”."
+msgstr ""
+"Aucun appel n’attend votre décision. Le prochain sera dans la liste "
+"« %(to_decide)s »."
+
+msgid "Change my messages"
+msgstr "Changer mes messages"
+
+msgid "Your decisions today"
+msgstr "Vos décisions d’aujourd’hui"
+
+msgid "When do you want a message?"
+msgstr "Quand voulez-vous un message ?"
+
+msgid "For the calls that you may decide."
+msgstr "Pour les appels que vous avez le droit de décider."
+
+#, python-format
+msgid "When %(name)s gets a message"
+msgstr "Quand %(name)s reçoit un message"
+
+msgid "For the calls that this person may decide."
+msgstr "Pour les appels que cette personne a le droit de décider."
+
+msgid "Choose one by one"
+msgstr "Choisir un par un"
+
+msgid "Save"
+msgstr "Enregistrer"
+
+msgid "What happens"
+msgstr "Ce qui se passe"
+
+msgid ""
+"Your organization sends the messages, and only those that it set up: "
+"reststroke sends none."
+msgstr ""
+"Votre organisation envoie les messages, et seulement ceux qu’elle a mis en "
+"place : reststroke n’en envoie aucun."
+
+msgid "A choice changes no call, no right and no deadline."
+msgstr "Un choix ne change ni appel, ni droit, ni date limite."
+
+msgid "Back to my choice"
+msgstr "Revenir à mon choix"
+
+msgid "The persons of your teams"
+msgstr "Les personnes de vos équipes"
+
+msgid "Proposed rule"
+msgstr "Règle proposée"
+
+msgid "Decides nothing"
+msgstr "Ne décide rien"
+
+msgid ""
+"Some earlier calls to this tool are above your sensitivity level, so no "
+"proposal is shown."
+msgstr ""
+"Des appels antérieurs à cet outil dépassent votre niveau de sensibilité : "
+"aucune proposition n’est affichée."
+
+msgid "Decided"
+msgstr "Décidé le"
+
+#, python-format
+msgid "The %(shown)s newest of %(total)s."
+msgstr "Les %(shown)s plus récents sur %(total)s."
+
+msgid "What it would do"
+msgstr "Ce qu’elle ferait"
+
+msgid "It will start on trial, once another person activates it, in the admin."
+msgstr ""
+"Elle commencera à l’essai, après l’activation par une autre personne, dans "
+"l’admin."
+
+msgid "Write this rule"
+msgstr "Écrire cette règle"
+
+msgid "Write nothing"
+msgstr "Ne rien écrire"
+
+msgid ""
+"Nothing is written. The proposal stays on the page of the tool while these "
+"decisions stand."
+msgstr ""
+"Rien n’est écrit. La proposition reste sur la page de l’outil tant que ces "
+"décisions tiennent."
+
+msgid "This proposal is gone"
+msgstr "Cette proposition n’existe plus"
+
+msgid ""
+"The calls that it came from changed, or a rule now holds the same text. "
+"Nothing is written."
+msgstr ""
+"Les appels dont elle venait ont changé, ou une règle a maintenant le même "
+"texte. Rien n’est écrit."
+
+msgid "Refuse several calls"
+msgstr "Refuser plusieurs appels"
+
+#, python-format
+msgid "Refuse this call?"
+msgid_plural "Refuse these %(n)s calls?"
+msgstr[0] "Refuser cet appel ?"
+msgstr[1] "Refuser ces %(n)s appels ?"
+msgstr[2] "Refuser ces %(n)s appels ?"
+
+#, python-format
+msgid "Call %(n)s, arrived %(date)s"
+msgstr "Appel %(n)s, arrivé le %(date)s"
+
+msgid "step 3 of 5: a person decides"
+msgstr "étape 3 sur 5 : une personne décide"
+
+#, python-format
+msgid "Agent %(agent)s · arrived on %(time)s"
+msgstr "Agent %(agent)s · arrivé le %(time)s"
+
+msgid "Arrival"
+msgstr "Arrivée"
+
+msgid "The rule alone"
+msgstr "La règle seule"
+
+msgid "What happened"
+msgstr "Ce qui s’est passé"
+
+msgid "The rule alone:"
+msgstr "La règle seule :"
+
+msgid "No call to show yet."
+msgstr "Aucun appel à montrer pour l’instant."
+
+msgid ""
+"A rule on trial decides nothing. reststroke notes what it would have "
+"answered."
+msgstr ""
+"Une règle à l’essai ne décide rien. reststroke note ce qu’elle aurait "
+"répondu."
+
+msgid "A person makes it active in the admin."
+msgstr "Une personne la rend active dans l’admin."
+
+msgid "They accept your own calls, once another person activates them."
+msgstr ""
+"Elles acceptent vos propres appels, après l’activation par une autre "
+"personne."
+
+#, python-format
+msgid "Made on %(date)s"
+msgstr "Faite le %(date)s"
+
+msgid "Remove this rule"
+msgstr "Retirer cette règle"
+
+msgid "You have no personal rule."
+msgstr "Vous n’avez aucune règle personnelle."
+
+msgid ""
+"Remove a rule, waiting or in force: your next calls to its tool go by its "
+"other rules, or wait for a person."
+msgstr ""
+"Retirez une règle, en attente ou en vigueur : vos prochains appels à son "
+"outil suivent ses autres règles, ou attendent une personne."
+
+msgid "Stop the agent"
+msgstr "Arrêter l’agent"
+
+msgid "Its open calls are refused."
+msgstr "Ses appels ouverts sont refusés."
+
+msgid ""
+"That includes the calls that you cannot see and the accepted calls that did "
+"not leave. The refusals are final."
+msgstr ""
+"Cela comprend les appels que vous ne voyez pas et les appels acceptés qui ne "
+"sont pas partis. Les refus sont définitifs."
+
+msgid "Every new call is refused at entry."
+msgstr "Tout nouvel appel est refusé à l’entrée."
+
+msgid "Only an administrator can start it again."
+msgstr "Seul un administrateur peut le relancer."
+
+#, python-format
+msgid "Back to call %(n)s"
+msgstr "Revenir à l’appel %(n)s"
+
+msgid "See the call as it is now"
+msgstr "Voir l’appel tel qu’il est maintenant"
+
+msgid "Why?"
+msgstr "Pourquoi ?"
+
+#, python-format
+msgid "<code>%(name)s</code> is wrong"
+msgstr "<code>%(name)s</code> est faux"
+
+#, python-format
+msgid "Your choice: %(reason)s. Nothing is sent."
+msgstr "Votre choix : %(reason)s. Rien n’est envoyé."
 
 msgid "This sign-in way does not open these pages"
 msgstr "Ce mode de connexion n’ouvre pas ces pages"
 
 msgid ""
-"You signed in in a way that this site does not allow for the pages of "
-"reststroke. Sign out, then sign in again in an allowed way."
+"You signed in in a way that this organization does not allow for the pages "
+"of reststroke. Sign out, then sign in again in an allowed way."
 msgstr ""
-"Vous vous êtes connecté d’une manière que ce site n’autorise pas pour les "
-"pages de reststroke. Déconnectez-vous, puis reconnectez-vous d’une manière "
-"autorisée."
+"Vous vous êtes connecté d’une manière que cette organisation n’autorise pas "
+"pour les pages de reststroke. Déconnectez-vous, puis reconnectez-vous d’une "
+"manière autorisée."
 
 msgid ""
 "The declaration has U+0000 or a surrogate code point, which cannot be stored."

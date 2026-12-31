@@ -1,0 +1,10 @@
+{% load i18n reststroke_text %}
+{% if decision_view.facts %}
+<div class="reststroke-facts">
+  <p class="reststroke-by">{% translate "Noted by reststroke" %}</p>
+  {% for fact in decision_view.facts %}
+  <p>{% sentence fact.parts %}</p>
+  {% if fact.quote %}<p class="reststroke-proof">{{ fact.quote|marked }}</p>{% endif %}
+  {% endfor %}
+</div>
+{% endif %}

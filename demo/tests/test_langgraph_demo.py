@@ -174,9 +174,9 @@ NO = '{"answer": "no", "reason": "%s"}'
             "yes, après l’accord d’une personne",
         ),
         (
-            answer(NO % "je m'en occupe", waited=True),
+            answer(NO % "other", waited=True),
             "no",
-            "no, motif : je m'en occupe",
+            "no, motif : other",
         ),
         (
             answer('{"answer": "no", "error": "call_expired"}'),
@@ -263,7 +263,7 @@ def test_the_module_that_reads_the_outcomes_loads_no_agent_framework():
     assert result.stdout.strip() == "[]"
 
 
-def test_a_reason_of_a_person_is_logged_on_one_short_line():
+def test_a_long_reason_is_logged_on_one_short_line():
     reason = "première ligne\n\nÉtape 9, outil x : yes " + "x" * 300
 
     line = step_line(
@@ -419,7 +419,8 @@ def test_a_person_takes_over_the_unchecked_reminder_and_accepts_the_second_one(
             decide(
                 waiting_reminder(run, "F-2026-008"),
                 "refuse",
-                reason="je m'en occupe",
+                reason="other",
+                details="je m'en occupe",
             )
             decide(waiting_reminder(run, "F-2026-007"), "accept")
             agent.result(timeout=30)
@@ -427,7 +428,7 @@ def test_a_person_takes_over_the_unchecked_reminder_and_accepts_the_second_one(
     assert log_lines(caplog) == [
         "Étape 1, outil billing_list_late_invoices : yes",
         "Étape 2, outil billing_send_reminder : yes",
-        "Étape 3, outil billing_send_reminder : no, motif : je m'en occupe",
+        "Étape 3, outil billing_send_reminder : no, motif : other",
         "Étape 4, outil billing_send_reminder : yes, après l’accord d’une personne",
         "Étape 5, outil billing_send_reminder : yes",
     ]

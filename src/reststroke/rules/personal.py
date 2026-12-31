@@ -23,7 +23,7 @@ def offers_personal_rule(
 
     The person must be the requester of the call, the call must be within their
     rights and the tool must not reserve own calls to a right that they lack
-    (``decision_refusal()`` gives None), and the tool must not be marked "sends
+    (``decision_refusal()`` gives None), and the tool must not be marked "may send
     data out", which no "accept" rule may cover. The call must need one approval
     (``requirements_now()``): a rule is not a person, so an "accept" rule passes
     no call for which the tool or an "ask" rule asks for several. No rule that
@@ -53,6 +53,23 @@ def offers_personal_rule(
     )
 
 
+# What the box "Do not ask me again" writes.
+_TEXT = {"effect": RuleText.Effect.ACCEPT, "argument": "", "daily_budget": None}
+
+
+def personal_rule_on(person: AbstractUser, tool: Tool) -> Rule | None:
+    """Return the rule that the box "Do not ask me again" made, or None.
+
+    It is the rule of ``person`` on ``tool`` with the text of the box, waiting or in
+    force.
+    """
+    waiting = {f"waiting__{name}": value for name, value in _TEXT.items()}
+    in_force = {f"in_force__{name}": value for name, value in _TEXT.items()}
+    return Rule.objects.filter(
+        Q(**waiting) | Q(**in_force), person=person, tool=tool
+    ).first()
+
+
 def make_personal_rule(person: AbstractUser, tool: Tool) -> Rule:
     """Return the personal rule of ``person`` for ``tool``, made if it does not exist.
 
@@ -75,21 +92,16 @@ def make_personal_rule(person: AbstractUser, tool: Tool) -> Rule:
         The rule, new or existing.
 
     Raises:
-        ValidationError: The tool is marked "sends data out", which no
+        ValidationError: The tool is marked "may send data out", which no
             "accept" rule may cover (``WaitingRuleText.clean()``).
     """
     with transaction.atomic():
         locked = Tool.objects.select_for_update(no_key=True).get(pk=tool.pk)
-        text = {"effect": RuleText.Effect.ACCEPT, "argument": "", "daily_budget": None}
-        waiting = {f"waiting__{name}": value for name, value in text.items()}
-        in_force = {f"in_force__{name}": value for name, value in text.items()}
-        existing = Rule.objects.filter(
-            Q(**waiting) | Q(**in_force), person=person, tool=locked
-        ).first()
+        existing = personal_rule_on(person, locked)
         if existing is not None:
             return existing
         rule = Rule(tool=locked, person=person)
-        waiting = WaitingRuleText(rule=rule, author=person, **text)
+        waiting = WaitingRuleText(rule=rule, author=person, **_TEXT)
         save_new_rule(rule, waiting)
         return rule
 

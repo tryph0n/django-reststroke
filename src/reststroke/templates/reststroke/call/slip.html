@@ -1,0 +1,46 @@
+{% load i18n reststroke_text %}
+{% comment %}
+The sheet of a call: what the agent says, what goes out, and the decision.
+
+  {% templatetag openblock %} include "reststroke/call/slip.html" with controls="reststroke/inbox/decision_controls.html" {% templatetag closeblock %}
+
+"controls" is the template of what the reader can press while the call waits: each page
+has its own. The rest comes from reststroke.pages.call_page.
+{% endcomment %}
+<article class="reststroke-slip reststroke-way{% if decision_view.has_long_value %} reststroke-tall{% endif %}">
+  <header class="reststroke-effect">
+    {% if decision_view.tool_what_it_does %}
+    <h1>{{ decision_view.tool_what_it_does }}</h1>
+    <p class="reststroke-tool"><code>{{ decision_view.call_name }}</code> <span class="reststroke-by">{% translate "Description written by an administrator" %}</span></p>
+    {% else %}
+    <h1><code>{{ decision_view.call_name }}</code></h1>
+    <p class="reststroke-tool"><span class="reststroke-by">{% translate "Nobody described what this tool does: an administrator can." %}</span></p>
+    {% endif %}
+    {% if decision_view.sends_data_out or decision_view.above_rights or decision_view.tool_outside_list %}
+    <ul class="reststroke-marks">
+      {% if decision_view.sends_data_out %}<li>{% translate "May send data out" %}</li>{% endif %}
+      {% if decision_view.above_rights %}<li>{{ decision_view.above_rights }}</li>{% endif %}
+      {% if decision_view.tool_outside_list %}<li>{% translate "Outside the tool list of the agent" %}</li>{% endif %}
+    </ul>
+    {% endif %}
+  </header>
+  <div class="reststroke-heard">
+    <section class="reststroke-agent">
+      <div class="reststroke-step"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="agent" %}</span><h2>{% translate "The agent says" %} <span class="reststroke-by">{% translate "not verified" %}</span></h2></div>
+      {% if decision_view.content_emptied %}
+      <div class="reststroke-gone"><p class="reststroke-strong">{% translate "Content emptied" %}</p></div>
+      {% else %}
+      {% include "reststroke/call/agent_says.html" %}
+      {% endif %}
+    </section>
+    {% include "reststroke/call/session.html" %}
+  </div>
+  <section class="reststroke-goes">
+    <div class="reststroke-step"><span class="reststroke-ring">{% include "reststroke/sign.html" with name="parcel" %}</span><h2>{% if pending and not reader_accepted and not content_changed %}{% translate "What goes out if you accept" %}{% else %}{{ steps.goes }}{% endif %} <span class="reststroke-by">{{ steps.goes_note }}</span></h2></div>
+    {% include "reststroke/call/values.html" %}
+  </section>
+  <section class="reststroke-you" aria-label="{% if pending %}{% translate "Your decision" %}{% else %}{% translate "Decision and result" %}{% endif %}">
+    {% include "reststroke/call/you.html" %}
+  </section>
+  {% if own_call %}{% include "reststroke/call/not_asked.html" with agent=call.agent.name|visible contact=decision_view.agent_contact pending=pending only %}{% endif %}
+</article>

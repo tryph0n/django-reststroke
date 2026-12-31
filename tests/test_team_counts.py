@@ -17,7 +17,7 @@ pytestmark = pytest.mark.django_db
 
 ACCEPTED = Decision.Outcome.ACCEPTED
 REFUSED = Decision.Outcome.REFUSED
-URL = reverse("reststroke_inbox:team_counts")
+URL = reverse("reststroke_inbox:follow_up_view", args=["counts"])
 
 
 @pytest.fixture(autouse=True)
@@ -75,7 +75,7 @@ def rows_of(reader, **period):
         pytest.param("False", id="text-false"),
     ],
 )
-def test_with_the_setting_not_true_a_superuser_and_a_manager_get_not_found_and_no_tab(
+def test_with_the_setting_not_true_a_superuser_and_a_manager_get_not_found(
     value, settings, boss, call
 ):
     if value is None:
@@ -86,16 +86,12 @@ def test_with_the_setting_not_true_a_superuser_and_a_manager_get_not_found_and_n
 
     for reader in (boss, admin):
         assert shown(reader).status_code == 404
-        tabs = client_of(reader).get(reverse("reststroke_inbox:mine")).context["tabs"]
-        assert URL not in [tab.url for tab in tabs]
 
 
-def test_a_reader_who_manages_no_team_gets_not_found_and_no_tab_even_as_a_member(team):
+def test_a_reader_who_manages_no_team_gets_not_found_and_no_page_even_as_a_member(team):
     member = person("member", groups=[team])
 
     assert shown(member).status_code == 404
-    tabs = client_of(member).get(reverse("reststroke_inbox:mine")).context["tabs"]
-    assert URL not in [tab.url for tab in tabs]
 
 
 @pytest.mark.parametrize("kind", ["manager", "superuser"])
@@ -108,8 +104,8 @@ def test_a_manager_and_an_active_superuser_get_the_page_and_its_current_tab(
     page = shown(reader).content.decode()
 
     assert re.search(
-        rf'<a class="reststroke-tab" href="{URL}" aria-current="page">'
-        r"Decision counts</a>",
+        rf'<a class="reststroke-tab" href="{reverse("reststroke_inbox:follow_up")}"'
+        r' aria-current="page">Follow-up</a>',
         page,
     )
 
@@ -158,7 +154,8 @@ def test_a_period_of_several_days_includes_both_days(boss, team, call):
 @pytest.mark.parametrize(
     "period",
     [
-        pytest.param({"first": "2026-03-10"}, id="no-period-or-last-day"),
+        pytest.param({"first": "", "last": ""}, id="sent-empty"),
+        pytest.param({"first": "2026-03-10"}, id="no-last-day"),
         pytest.param({"first": "yesterday", "last": "2026-03-10"}, id="unparsable"),
         pytest.param({"first": "2026-03-11", "last": "2026-03-10"}, id="reversed"),
         pytest.param(
@@ -180,6 +177,16 @@ def test_a_missing_bad_or_reversed_period_gives_the_form_with_an_error_and_no_fi
     assert "errorlist" in response.content.decode()
 
 
+def test_the_form_that_nobody_sent_shows_no_error_and_no_figure(boss, team, call):
+    decide_at(person("ann", groups=[team]), call, timezone.now())
+
+    response = client_of(boss).get(URL)
+
+    assert response.status_code == 200
+    assert response.context["rows"] == []
+    assert "errorlist" not in response.content.decode()
+
+
 def test_a_user_name_shows_its_hidden_characters_as_visible_escapes(boss, team, call):
     decide_at(
         person("a" + chr(0x202E) + "b", groups=[team]), call, paris(2026, 3, 10, 12)
@@ -187,7 +194,7 @@ def test_a_user_name_shows_its_hidden_characters_as_visible_escapes(boss, team, 
 
     page = shown(boss).content.decode()
 
-    assert "<td>a\\u202eb</td>" in page
+    assert '<th scope="row" role="rowheader">a\\u202eb</th>' in page
 
 
 def test_the_number_of_queries_does_not_grow_with_the_number_of_persons(

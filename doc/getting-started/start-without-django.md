@@ -63,7 +63,7 @@ You need Python 3.12 or later, Git, and Docker for PostgreSQL. Run the commands 
    python agent.py --requester <your user name>
    ```
 
-9. Open `http://127.0.0.1:8000/inbox/`, open the call and click "Accept this call". The agent program prints `Line added to notes.txt: Hello from the agent`, and the file `notes.txt` holds that line.
+9. Open `http://127.0.0.1:8000/inbox/`, open the call and click "Accept". The agent program prints `Line added to notes.txt: Hello from the agent`, and the file `notes.txt` holds that line.
 
 ## In detail
 

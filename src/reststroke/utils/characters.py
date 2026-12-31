@@ -16,6 +16,7 @@ PATTERN BLANK, a symbol that shows as a blank (``_BLANK_SYMBOLS``). ``kind_of()`
 does not flag it, so a text argument that holds it is still accepted.
 """
 
+import re
 import unicodedata
 from bisect import bisect_right
 
@@ -97,6 +98,10 @@ def is_hidden(character: str) -> bool:
     return category in ("Co", "Cs", "Cn") or (category == "Zs" and character != " ")
 
 
+# What ``show_hidden`` writes for one character, to find it again in a shown text.
+SHOWN_ESCAPE = re.compile(r"\\u[0-9a-f]{4}|\\U[0-9a-f]{8}")
+
+
 def show_hidden(text: str) -> str:
     """Return ``text`` with each hidden character as a visible escape.
 
@@ -125,3 +130,12 @@ def show_lines(text: str) -> list[str]:
         One string for each line, with no line feed in it.
     """
     return [show_hidden(line) for line in text.split("\n")]
+
+
+def show_text(text: str) -> str:
+    """Return ``text`` with each hidden character as a visible escape.
+
+    A line feed stays a line feed, so a page can show it as a line break
+    (``show_lines()``).
+    """
+    return "\n".join(show_lines(text))

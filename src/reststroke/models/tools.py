@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from reststroke.models.base import _AppendOnlyModel
-from reststroke.utils.declaration import declaration_errors
+from reststroke.utils.declaration import declaration_errors, is_target
 from reststroke.utils.fingerprint import tool_fingerprint
 
 
@@ -17,7 +17,7 @@ class KindOfWork(models.Model):
     """A kind of work that a tool can have, such as "Fetch data" or "Pay".
 
     An administrator writes the list of kinds and gives one to each tool, so
-    that the calls to decide show their kind and sort by it. A kind gives no right and
+    that a person can see the calls to decide of one kind. A kind gives no right and
     changes no answer of the gate. The name is unique ignoring case, because
     the administrator picks a kind from a list. A kind that a tool has cannot be
     deleted (``PROTECT``): a delete would move the tools to "no kind" with no
@@ -86,6 +86,14 @@ class Tool(models.Model):
     does not make the tool to review. Nothing fills it from the definition that
     the tool server serves, because that definition is untrusted, and the
     fingerprint of a call does not cover it.
+
+    The optional ``what_it_does`` is one sentence that says what a call does,
+    and the optional ``main_argument`` names the declared argument that matters
+    most. Both follow the rules of ``what_to_check``: an administrator writes
+    them, nothing fills them from the served definition, and a change of
+    either leaves the tool reviewed, because neither is part of the definition.
+    A change of the main argument that the check uses is recorded in a
+    ``ToolMainArgumentEntry``.
     """
 
     server = models.CharField(_("server"), max_length=255)
@@ -96,7 +104,7 @@ class Tool(models.Model):
         _("declaration of the arguments"), default=dict, blank=True
     )
     sends_data_out = models.BooleanField(
-        _("sends data out"),
+        _("may send data out"),
         default=True,
         help_text=_(
             'A call to a marked tool never passes by an "accept" rule: a person '
@@ -131,6 +139,27 @@ class Tool(models.Model):
         help_text=_(
             "What to check before you accept a call to this tool. "
             "The person who decides a call reads it."
+        ),
+    )
+    what_it_does = models.CharField(
+        _("what it does"),
+        max_length=300,
+        blank=True,
+        help_text=_(
+            "One sentence that says what a call to this tool does, in the "
+            "language of the persons who decide."
+        ),
+    )
+    # The name of one declared argument, or empty. It may stop being declared
+    # when a new declaration drops it: ``main_argument_in_force`` then reads it
+    # as empty, and the stored name stays so that the change is seen.
+    main_argument = models.CharField(
+        _("main argument"),
+        max_length=255,
+        blank=True,
+        help_text=_(
+            "The argument that matters most when a person decides a call. "
+            "Choose it among the declared arguments."
         ),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
@@ -223,6 +252,26 @@ class Tool(models.Model):
         """Whether no person reviewed the current definition of the tool."""
         return self.reviewed_fingerprint != self.definition_fingerprint()
 
+    @property
+    def main_argument_in_force(self) -> str:
+        """Return the main argument when the declaration holds it, else "".
+
+        The pages of the calls read the main argument here, so that a
+        declaration that dropped it leaves no page failing and no row marked.
+        The admin page of the tool reads the stored name, and says that it is
+        no longer declared.
+        """
+        declared = self.arguments if isinstance(self.arguments, dict) else {}
+        if not self.main_argument or self.main_argument not in declared:
+            return ""
+        return self.main_argument
+
+    @property
+    def main_argument_is_target(self) -> bool:
+        """Whether the main argument in force is declared as a ``target``."""
+        name = self.main_argument_in_force
+        return bool(name) and is_target(self.arguments[name])
+
     def clean(self) -> None:
         """Refuse a broken declaration of the arguments, with what breaks it."""
         errors = declaration_errors(self.arguments)
@@ -231,7 +280,7 @@ class Tool(models.Model):
 
 
 class ToolMarkEntry(_AppendOnlyModel):
-    """An entry that records who set or removed the mark "sends data out".
+    """An entry that records who set or removed the mark "may send data out".
 
     Entries are only added: the model refuses a change and a deletion, except in the purge.
     The entry copies the names of the tool, so it stays readable
@@ -257,7 +306,7 @@ class ToolMarkEntry(_AppendOnlyModel):
         verbose_name=_("actor"),
     )
     # The new value: true when the mark is set, false when it is removed.
-    sends_data_out = models.BooleanField(_("sends data out"))
+    sends_data_out = models.BooleanField(_("may send data out"))
 
     class Meta:
         ordering = ("created_at", "pk")
@@ -302,6 +351,52 @@ class ToolApprovalsEntry(_AppendOnlyModel):
         ordering = ("created_at", "pk")
         verbose_name = _("tool approvals entry")
         verbose_name_plural = _("tool approvals entries")
+
+    def __str__(self) -> str:
+        return f"#{self.pk}"
+
+
+class ToolMainArgumentEntry(_AppendOnlyModel):
+    """An entry that records a change of the main argument that the check uses.
+
+    Entries are only added: the model refuses a change and a deletion, except
+    in the purge. It is the record of ``ToolApprovalsEntry`` for the main
+    argument in force (``Tool.main_argument_in_force``): a person who empties
+    the choice, picks another argument, or saves a declaration that drops it,
+    brings it back or marks it as ``target`` or not leaves a trace. The old
+    and the new argument are the ones that the check really uses: "" when the
+    tool has none, also when a name is stored but no longer declared. The entry
+    copies the names of the tool, so it stays readable when the tool is deleted
+    (the tool link empties), and PROTECT keeps the entries when a user is
+    deleted. The admin of the tool writes it in the same transaction as the
+    save; a change outside the admin writes none.
+    """
+
+    created_at = models.DateTimeField(_("time"), default=timezone.now)
+    tool = models.ForeignKey(
+        Tool,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="main_argument_entries",
+        verbose_name=_("tool"),
+    )
+    server_name = models.CharField(_("server"), max_length=255)
+    tool_name = models.CharField(_("name"), max_length=255)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="reststroke_tool_main_argument_entries",
+        verbose_name=_("actor"),
+    )
+    old_argument = models.CharField(_("old main argument"), max_length=255, blank=True)
+    old_is_target = models.BooleanField(_("old argument is a target"))
+    new_argument = models.CharField(_("new main argument"), max_length=255, blank=True)
+    new_is_target = models.BooleanField(_("new argument is a target"))
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        verbose_name = _("tool main argument entry")
+        verbose_name_plural = _("tool main argument entries")
 
     def __str__(self) -> str:
         return f"#{self.pk}"

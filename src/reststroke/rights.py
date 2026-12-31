@@ -2,13 +2,30 @@
 
 import copy
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from enum import Enum
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import (
+    BooleanField,
+    Count,
+    ExpressionWrapper,
+    F,
+    Func,
+    Max,
+    Min,
+    Q,
+    QuerySet,
+    TextField,
+    Value,
+)
+from django.db.models.functions import Coalesce
+from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from reststroke.models import (
@@ -22,8 +39,16 @@ from reststroke.models import (
     RuleRight,
     Tool,
 )
-from reststroke.rules.in_force import requirements_now, rules_in_force
+from reststroke.rules.evaluation import call_requirements
+from reststroke.rules.in_force import (
+    arguments_of_levels,
+    levels_given,
+    requirements_now,
+    rules_in_force,
+)
+from reststroke.utils.days import day_of
 from reststroke.utils.declaration import target_arguments, target_values
+from reststroke.utils.json_text import argument_json_text
 from reststroke.utils.log_fields import (
     Event,
     log_fields,
@@ -52,17 +77,17 @@ TOOL_REMOVED = "tool_removed"
 # The declaration of the tool changed after the acceptance and the arguments of
 # the call no longer match it, so its targets cannot be checked.
 DECLARATION_CHANGED = "declaration_changed"
-# The requester of a call within their rights lost the right to make calls to
+# The requester of a call within their rights lost the right to use
 # the tool after the acceptance.
 REQUESTER_RIGHT_LOST = "requester_right_lost"
 
 # The codes below are facts that an audit entry keeps, not refusals: the rights
 # and the superuser status of a user can change later, so the facts of a step
 # cannot be found again from the rights of today.
-# Only the superuser status gave the requester the right to make calls to the
+# Only the superuser status gave the requester the right to use the
 # tool: without it, the call was above their rights.
 SUPERUSER_ONLY_CALL_RIGHT = "superuser_only_call_right"
-# The requester had the right to make calls to the tool only from the right to
+# The requester had the right to use the tool only from the right to
 # decide them (``can_make_call()``), with no ``CallRight``.
 CALL_RIGHT_FROM_DECISION_RIGHT = "call_right_from_decision_right"
 # Only the superuser status gave the person who decided the call the right to
@@ -137,8 +162,9 @@ def call_visibility(user: AbstractUser) -> Callable[[Call], bool]:
     permission ``reststroke.view_call`` or ``reststroke.change_call``
     (``may_view_calls()``: the admin shows them every call). The answer goes by
     tool, not by sensitivity level: a user whose right does not cover the level
-    of an earlier call sees its time, its status, who decided it and the reason,
-    but not its arguments, because its decision page does not open for them.
+    of an earlier call of another person sees its time, its status, who decided it
+    and the reason, but not its arguments nor the details of a refusal by a person,
+    because the call does not open for them (``call_access()``).
 
     The tools that the user may decide are read once, with one query, and the
     staff test once, so that the returned test makes no query for a call.
@@ -164,7 +190,7 @@ def call_visibility(user: AbstractUser) -> Callable[[Call], bool]:
 
 
 def can_make_call(user: AbstractUser, tool: Tool) -> bool:
-    """Return whether the user has the right to make calls to the tool.
+    """Return whether the user has the right to use the tool.
 
     Same order as ``can_decide()``. A member of a group with a ``CallRight`` on
     the tool can, and so can anyone who can decide the calls to the tool: the
@@ -394,19 +420,25 @@ def target_fact(
     return None if refusal is None else SUPERUSER_ONLY_TARGET
 
 
-def can_decide_own_call(user: AbstractUser, tool: Tool) -> bool:
-    """Return whether the user may decide their own call to the tool.
+def _tools_reserving_own_calls(
+    user: AbstractUser, tool_ids: Collection[int | None]
+) -> set[int]:
+    """Return the tools on which the user may not decide their own calls.
 
-    A superuser may. A tool with no ``OwnCallRight`` row reserves nothing: the
-    answer is True. Else the user needs a group with such a row. This does not
-    check the right to decide the calls to the tool: the callers check it first.
+    A superuser may on every tool. A tool with no ``OwnCallRight`` row reserves
+    nothing. Else the user needs a group with such a row. This does not check
+    the right to decide the calls to the tool. One query, whatever the number of
+    tools.
     """
     if user.is_superuser:
-        return True
-    rows = OwnCallRight.objects.filter(tool=tool)
-    if not rows.exists():
-        return True
-    return rows.filter(group__in=user.groups.all()).exists()
+        return set()
+    return set(
+        OwnCallRight.objects.filter(tool__in=tool_ids)
+        .values("tool")
+        .annotate(held=Count("pk", filter=Q(group__in=user.groups.all())))
+        .filter(held=0)
+        .values_list("tool", flat=True)
+    )
 
 
 def covering_rights(
@@ -429,8 +461,9 @@ def covering_rights(
 def rights_covering(tool_id: int | None, level: int) -> QuerySet[DecisionRight]:
     """Return the rights to decide on the tool whose level is at least ``level``.
 
-    The only comparison of a right with a sensitivity level. A
-    removed tool (``None``) has none.
+    A removed tool (``None``) has none. ``decision_refusals()`` makes the same
+    comparison for one person and many calls, on the highest level that the
+    person holds on each tool.
     """
     return DecisionRight.objects.filter(tool=tool_id, level__gte=level)
 
@@ -486,16 +519,9 @@ def decision_refusal(
 ) -> str | None:
     """Return the reason code that bars the user from deciding the call, or None.
 
-    ``NO_RIGHT_TO_DECIDE`` when the user is inactive, when the tool of the call
-    was removed, or when no group of the user has a right that covers the tool
-    and the level of the call (``covering_rights()``); a superuser needs no
-    right and decides every level. Else, when the user is the requester,
-    ``OWN_CALL_ABOVE_RIGHTS`` for a call that arrived above their rights (a
-    right to decide that they got after the arrival does not change the class),
-    or ``OWN_CALL_RESERVED`` when the tool reserves the decision of one's
-    own call to a right that they lack. The status and the fingerprint of the
-    call are not checked here. ``decide()``, the forward, the inbox and the
-    admin all use this, so what a page shows is what the decision allows.
+    It is ``decision_refusals()`` for one call. ``decide()``, the forward, the
+    inbox and the admin all use this, so what a page shows is what the decision
+    allows.
 
     The rules and the rights are read at each call, with no cache. ``decide()``
     and the forward ask after they took the lock of the call, and each statement
@@ -510,21 +536,328 @@ def decision_refusal(
             ``None`` reads them now. The stored level of the call counts in both
             cases, so it takes rules and not a level.
     """
-    if not user.is_active or call.tool is None:
-        return NO_RIGHT_TO_DECIDE
-    if (
-        not user.is_superuser
-        and not covering_rights(call, rules)
-        .filter(group__in=user.groups.all())
-        .exists()
-    ):
-        return NO_RIGHT_TO_DECIDE
-    if call.requester_id == user.pk:
+    rules_of_tools = None if rules is None else {call.tool_id: rules}
+    return decision_refusals(user, [call], rules_of_tools)[call.pk]
+
+
+def decision_refusals(
+    user: AbstractUser,
+    calls: Collection[Call],
+    rules_of_tools: Mapping[int | None, Sequence[Rule]] | None = None,
+) -> dict[int, str | None]:
+    """Return, for each call, the code that bars the user from deciding it, or None.
+
+    ``NO_RIGHT_TO_DECIDE`` when the user is inactive, when the tool of the call
+    was removed, or when no group of the user has a right that covers the tool
+    and the level of the call (``covering_rights()``); a superuser needs no
+    right and decides every level. Else, when the user is the requester,
+    ``OWN_CALL_ABOVE_RIGHTS`` for a call that arrived above their rights (a
+    right to decide that they got after the arrival does not change the class),
+    or ``OWN_CALL_RESERVED`` when the tool reserves the decision of one's
+    own call to a right that they lack. The status and the fingerprint of the
+    call are not checked here.
+
+    It runs at most three queries, whatever the number of calls: the rules in
+    force of their tools, the rights of the user, and the tools that reserve the
+    decision of one's own call when a call is the user's own. No cache.
+    ``decidable_calls_of()`` gives the same rule to a query over calls that are too
+    many to load: a change here needs the same change there.
+
+    Args:
+        user: The person who would decide.
+        calls: The calls, as stored. It reads their ``tool``: a list of calls
+            loads it with ``select_related("tool")``.
+        rules_of_tools: The rules in force of the tools of the calls, when the
+            caller already loaded them (``rules_in_force()``); ``None`` reads
+            them now.
+
+    Returns:
+        The code or None, by pk of the call.
+    """
+    if not user.is_active:
+        return {call.pk: NO_RIGHT_TO_DECIDE for call in calls}
+    covered = _covered_calls(user, calls, rules_of_tools)
+    own_tools = {call.tool_id for call in calls if call.requester_id == user.pk}
+    reserved = _tools_reserving_own_calls(user, own_tools) if own_tools else set()
+
+    def refusal(call: Call) -> str | None:
+        if call.pk not in covered:
+            return NO_RIGHT_TO_DECIDE
+        if call.requester_id != user.pk:
+            return None
         if call.rights_class == Call.RightsClass.ABOVE:
             return OWN_CALL_ABOVE_RIGHTS
-        if not can_decide_own_call(user, call.tool):
-            return OWN_CALL_RESERVED
-    return None
+        return OWN_CALL_RESERVED if call.tool_id in reserved else None
+
+    return {call.pk: refusal(call) for call in calls}
+
+
+def _highest_levels(user: AbstractUser, tool_ids: Collection[int]) -> dict[int, int]:
+    """Return the highest level that the rights of the user cover, by tool.
+
+    A tool on which the user has no right is absent. The superuser status plays
+    no part: a superuser needs no right.
+    """
+    return dict(
+        DecisionRight.objects.filter(tool__in=tool_ids, group__in=user.groups.all())
+        .values("tool")
+        .annotate(highest=Max("level"))
+        .values_list("tool", "highest")
+    )
+
+
+def _covered_calls(
+    user: AbstractUser,
+    calls: Collection[Call],
+    rules_of_tools: Mapping[int | None, Sequence[Rule]] | None,
+) -> set[int]:
+    """Return the pks of the calls whose tool and level a right of the user covers.
+
+    The level is the one of ``requirements_now()``. A superuser covers each call
+    whose tool is not removed.
+    """
+    with_tool = [call for call in calls if call.tool_id is not None]
+    if user.is_superuser:
+        return {call.pk for call in with_tool}
+    tool_ids = {call.tool_id for call in with_tool}
+    if rules_of_tools is None:
+        rules_of_tools = rules_in_force(tool_ids)
+    highest = _highest_levels(user, tool_ids)
+    return {
+        call.pk
+        for call in with_tool
+        if call.tool_id in highest
+        and requirements_now(call, rules_of_tools[call.tool_id]).level
+        <= highest[call.tool_id]
+    }
+
+
+@dataclass(frozen=True)
+class DecidableCalls:
+    """The calls of some tools that a person may decide, for a query over many calls.
+
+    It gives the answer of ``decision_refusals()`` for calls that are too many to
+    load. A call is one that the person may decide when it is in ``stored`` and
+    ``covers()`` is True for its tool and its arguments. The two parts are apart
+    because the database holds the level of a call at its arrival, and only the
+    rules in force give the one of today (``requirements_now()``).
+
+    Attributes:
+        stored: The calls that the person may decide by what the database holds:
+            their tool, their level at the arrival, and the limits on one's own
+            calls. No status is checked.
+        closing_rules: For each tool, the rules that decide today and give a level
+            above the right of the person. A tool with none is absent: each of
+            its calls in ``stored`` is then one that the person may decide.
+        today: The day on which the rules decide.
+    """
+
+    stored: QuerySet[Call]
+    closing_rules: Mapping[int, Sequence[Rule]]
+    today: date
+
+    def arguments_read(self, tool_id: int) -> list[str]:
+        """Return the arguments that ``covers()`` needs for the tool, each once."""
+        rules = self.closing_rules.get(tool_id, ())
+        return sorted({rule.in_force.argument for rule in rules} - {""})
+
+    def covers(self, tool_id: int, arguments: dict[str, object]) -> bool:
+        """Return whether no rule in force puts such a call above the right.
+
+        Args:
+            tool_id: The tool of the call.
+            arguments: The arguments of the call, at least those of
+                ``arguments_read()`` that it has.
+        """
+        rules = self.closing_rules.get(tool_id, ())
+        found = call_requirements(rules, arguments, self.today, tool_approvals=1)
+        return found.level == 0
+
+
+def decidable_calls_of(
+    user: AbstractUser,
+    tool_ids: Collection[int],
+    rules_of_tools: Mapping[int | None, Sequence[Rule]] | None = None,
+) -> DecidableCalls:
+    """Return the calls of the tools that the user may decide, not loaded.
+
+    It is the rule of ``decision_refusals()`` in a form that a query can use: a
+    change of one of the two needs the same change in the other. It runs at most
+    three queries, whatever the number of calls: the rules in force of the tools,
+    the rights of the user, and the tools that reserve the decision of one's own
+    call. No cache.
+
+    Args:
+        user: The person who would decide.
+        tool_ids: The pks of the tools.
+        rules_of_tools: The rules in force of the tools, when the caller already
+            loaded them (``rules_in_force()``); ``None`` reads them now.
+    """
+    today = day_of(timezone.now())
+    if not user.is_active:
+        return DecidableCalls(Call.objects.none(), {}, today)
+    closing: dict[int, list[Rule]] = {}
+    if user.is_superuser:
+        covered = Q(tool__in=tool_ids)
+    else:
+        highest = _highest_levels(user, tool_ids)
+        covered = Q(pk__in=[])
+        for level in set(highest.values()):
+            tools = [tool_id for tool_id, held in highest.items() if held == level]
+            covered |= Q(tool__in=tools, level__lte=level)
+        if rules_of_tools is None:
+            rules_of_tools = rules_in_force(highest)
+        for tool_id, held in highest.items():
+            above = [
+                rule
+                for rule in rules_of_tools[tool_id]
+                if any(level > held for level in levels_given([rule], today))
+            ]
+            if above:
+                closing[tool_id] = above
+    barred = Q(rights_class=Call.RightsClass.ABOVE) | Q(
+        tool__in=_tools_reserving_own_calls(user, tool_ids)
+    )
+    stored = Call.objects.filter(covered).exclude(barred, requester=user)
+    return DecidableCalls(stored, closing, today)
+
+
+class CallAccess(Enum):
+    """The right by which a person may open a call (``call_access()``).
+
+    Attributes:
+        DECIDES: The decision page of the call opens for the person.
+        REQUESTER: The person made the call, and may not decide it: a page that
+            decides nothing opens for them, whatever the level of the call.
+        STAFF: The person is staff who may view the calls in the admin, and has
+            neither right above.
+    """
+
+    DECIDES = "decides"
+    REQUESTER = "requester"
+    STAFF = "staff"
+
+
+def call_access(
+    user: AbstractUser,
+    calls: Collection[Call],
+    rules_of_tools: Mapping[int | None, Sequence[Rule]] | None = None,
+) -> dict[int, CallAccess | None]:
+    """Return, for each call, the right by which the user may open it, or None.
+
+    The one answer to "may this person open this call". A person who may open a
+    call reads what it sends and the details that a person wrote with a refusal. A
+    requester who may not decide it reads no more than the page that is made for them
+    (``reststroke.pages.requester_page``).
+    ``call_visibility()`` answers another question: it goes by tool, and shows
+    that a call exists to a person who may not open it.
+
+    The first right that holds is the answer, in the order of ``CallAccess``:
+    the user may decide the call with the level in force now
+    (``decision_refusals()``), or is its requester, or may view the calls in the
+    admin (``may_view_calls()``). A page about what a person may decide needs
+    only the first one. An inactive user opens no call. The status of the call
+    plays no part.
+
+    The queries are those of ``decision_refusals()`` and the permissions of the
+    user, whatever the number of calls. No cache of its own.
+
+    Args:
+        user: The reader.
+        calls: The calls, as stored, with their ``tool`` loaded.
+        rules_of_tools: The one of ``decision_refusals()``.
+
+    Returns:
+        The right or None, by pk of the call.
+    """
+    if not user.is_active:
+        return {call.pk: None for call in calls}
+    refusals = decision_refusals(user, calls, rules_of_tools)
+    other = CallAccess.STAFF if may_view_calls(user) else None
+
+    def access(call: Call) -> CallAccess | None:
+        if refusals[call.pk] is None:
+            return CallAccess.DECIDES
+        return CallAccess.REQUESTER if call.requester_id == user.pk else other
+
+    return {call.pk: access(call) for call in calls}
+
+
+def opens_in_inbox(access: CallAccess | None) -> bool:
+    """Return whether the page of a call opens in the inbox for this right.
+
+    A person who may decide the call and its requester each get their page at the one
+    address of the call. Staff who only view the calls in the admin read the call
+    there, not in the inbox, so a list gives them no link.
+
+    Args:
+        access: The right of the reader to the call (``call_access()``).
+    """
+    return access in (CallAccess.DECIDES, CallAccess.REQUESTER)
+
+
+def calls_open_to(
+    user: AbstractUser, tool: Tool, *, most_groups: int
+) -> QuerySet[Call] | None:
+    """Return the calls to the tool that the user may open, for a query over many calls.
+
+    The answer is the one of ``call_access()``, which decides here too. It reads
+    few facts of a call that can close it: its stored level, whether the user is
+    its requester, and the arguments that a rule reads today to give a level above
+    the one that the user covers (``arguments_of_levels()``). Staff who may view
+    the calls open each of them, so no argument counts for them. The class of a
+    call changes the right by which its requester opens it, not whether it opens.
+    So this groups the calls by these facts, asks ``call_access()`` for one call
+    of each group, and keeps the groups that open. When one more fact of a call
+    can close it, the fact goes in the groups too. A call that arrives after the
+    groups were read is left out when its facts are in none of them.
+
+    The number of queries does not grow with the calls. The time grows with the
+    number of groups, so with the different values of an argument that such a
+    rule reads: an amount can make one group for each call.
+
+    Args:
+        user: The reader.
+        tool: The tool.
+        most_groups: The number of groups above which it gives up.
+
+    Returns:
+        The calls, or None when there are more groups than ``most_groups``.
+    """
+    # One read of the rules: with a second one, a rule activated in between could
+    # give a level by an argument that the groups do not hold.
+    rules_of_tools = rules_in_force([tool.pk])
+    names = []
+    if not may_view_calls(user):
+        names = arguments_of_levels(
+            rules_of_tools[tool.pk],
+            day_of(timezone.now()),
+            above=_highest_levels(user, [tool.pk]).get(tool.pk, 0),
+        )
+    # One line for each fact: a JSON array of the facts takes twice the time. The
+    # line of an argument that the call lacks is empty: concat_ws() drops a NULL.
+    facts = Func(
+        Value("\n"),
+        F("level"),
+        ExpressionWrapper(Q(requester=user.pk), BooleanField()),
+        *(Coalesce(argument_json_text(name), Value("")) for name in names),
+        function="concat_ws",
+        output_field=TextField(),
+    )
+    calls = Call.objects.filter(tool=tool)
+    groups = calls.annotate(facts=facts).order_by().values("facts")
+    examples_of = groups.annotate(pk=Min("pk")).values_list("pk", "facts")
+    facts_of = dict(examples_of[: most_groups + 1])
+    if len(facts_of) > most_groups:
+        return None
+    examples = calls.filter(pk__in=facts_of).defer(
+        "requester_message", "justification", "evidence"
+    )
+    for call in examples:
+        call.tool = tool
+    access = call_access(user, examples, rules_of_tools)
+    opened = [facts_of[pk] for pk, right in access.items() if right is not None]
+    return calls.alias(facts=facts).filter(facts__in=opened)
 
 
 def may_stop_agent(user: AbstractUser, call: Call) -> bool:
@@ -628,7 +961,7 @@ def rule_tools(user: AbstractUser) -> QuerySet[Tool]:
 
 
 def history_tools(user: AbstractUser) -> QuerySet[Tool]:
-    """Return the tools that the user reads in the tab "History".
+    """Return the tools that the user reads in the view "By tool" of "Follow-up".
 
     The tools whose calls the user can decide and the tools on which the user
     can write rules (``decision_tools()`` and ``rule_tools()``).

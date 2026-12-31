@@ -57,7 +57,7 @@ value, no text of the agent and no requester, so a receiver that copies what it
 gets into a message sends none of them out. Each place that ends a call with
 "no" sends it once, after the commit: the arrival (a refusal at entry, with its
 stored code, or a rule, with ``refused_by_rule``), a person (the fixed code
-``refused_by_person``, never the text that the person wrote), the check before
+``refused_by_person``, never the reason that the person gave), the check before
 the forward (for example ``requester_right_lost``), the stop of an agent (one
 signal for each open call, with ``agent_disabled``, ``agent_key_changed`` or
 ``requester_left_list``) and the command ``expire_calls`` (``deadline_passed``,
@@ -70,9 +70,10 @@ refused before a call exists sends ``request_refused``, not this signal; a refus
 or is accepted send none. It is sent with
 ``send_robust()``: a receiver that raises an error changes no call, stops no
 other receiver, and the error goes to the log ``django.dispatch``. Each of
-these places waits for each receiver: move slow work out of it. The setting
-``RESTSTROKE_REFUSAL_SIGNAL = False`` turns it off. To get the persons who may
-decide a call, see ``reststroke.rights.deciders_of()``.
+these places waits for each receiver: move slow work out of it. A refusal of
+several calls waits for them once for each call, up to 100 times in one request.
+The setting ``RESTSTROKE_REFUSAL_SIGNAL = False`` turns it off. To get the
+persons who may decide a call, see ``reststroke.rights.deciders_of()``.
 """
 
 request_refused = Signal()

@@ -1,11 +1,11 @@
 # Write and activate rules
 
-A {term}`rule` accepts, refuses or leaves to a person the calls to one tool. You write its text in the admin, and a second person activates it before it decides a call.
+A {term}`rule` accepts, refuses or leaves to a person the calls to one tool. You write its text in the admin, and another person activates it before it decides a call.
 
 ## Before you start
 
 - A tool with its rights: [Add a tool](add-a-tool.md), steps 1 to 6.
-- For you and for the second person: the model permissions on rules, and a {py:class}`~reststroke.models.RuleRight` on the tool ([Give the rights](add-a-tool.md#6-give-the-rights)). A superuser needs neither.
+- For you and for the other person: the model permissions on rules, and a {py:class}`~reststroke.models.RuleRight` on the tool ([Give the rights](add-a-tool.md#6-give-the-rights)). A superuser needs neither.
 - What a rule compares and what the admin refuses: [Rules](../reference/rules.md).
 
 ## 1. Write the text of the rule
@@ -26,15 +26,15 @@ The waiting text ({py:class}`~reststroke.models.WaitingRuleText`) has these fiel
 | --- | --- | --- |
 | "effect" | "Accept", "Refuse" or "Ask a person" | Each rule |
 | "argument name" | The name of an argument of the call, or empty | Each rule |
-| {term}`"comparison" <comparison>` | One of the five [comparisons](../reference/rules.md#the-comparisons); "Is exactly the value" by default | A rule with an argument name |
-| "argument value" | A text | "Is exactly the value" |
-| "texts" | Texts, one on each line | "Ends with one of the texts" |
-| "does not match" | A box | "Ends with one of the texts" |
-| "lower bound" | A number | "Is at least the lower bound", "Is between the two bounds" |
-| "upper bound" | A number | "Is at most the upper bound", "Is between the two bounds" |
+| {term}`"comparison" <comparison>` | One of the five [comparisons](../reference/rules.md#the-comparisons); "Is exactly" by default | A rule with an argument name |
+| "argument value" | A text | "Is exactly" |
+| "texts" | Texts, one on each line | "Ends with" |
+| "does not match" | A box | "Ends with" |
+| "lower bound" | A number | "Is at least", "Is between" |
+| "upper bound" | A number | "Is at most", "Is between" |
 | {term}`"daily budget" <daily budget>` | A number of calls, or empty for no limit | "Accept" |
 | "start date", "end date" | A day, or empty | Each rule |
-| "mode" | "Active", by default, or "Observation" ({term}`rule in observation`) | Each rule |
+| "mode" | "Active", by default, or "On trial" ({term}`rule on trial`) | Each rule |
 | {term}`"kind of work" <kind of work>` | A kind, or empty for the kind of the tool | Each rule |
 | {term}`"sensitivity level" <sensitivity level>` | A whole number from 0, 0 by default | "Ask a person" |
 | {term}`"approvals needed" <approvals needed>` | A whole number from 1, 1 by default | "Ask a person", for a number above 1 |
@@ -47,21 +47,23 @@ A {term}`personal rule` comes from the inbox, not from this form, and has its ow
 
 The inbox shows {term}`proposed rules <proposed rule>`, from the decisions that persons repeated on a tool. Write one of them as a waiting text:
 
-1. In the inbox, open the tab "History", then the link "proposed rules" next to the tool.
-2. Read the proposal: its effect, its argument, its calls and, for "accept", its warning.
-3. Press "Write this rule" under the proposal.
+1. In the inbox, open "Follow-up", then "By tool", and the tool. Its page lists each proposal as a sentence, for example "Refuse docs/search when q is exactly x", 100 at a time, with the links to the other pages. Open the one that you want.
+2. Read the page of the proposal: the rule as a sentence, the calls that it comes from, and what it would do.
+3. Press "Write this rule", or follow "Write nothing" to go back to the tool. "Write nothing" stores nothing: the proposal stays on the page of the tool while the decisions that it comes from stand.
 
-The button writes a rule for every requester, with you as the author of its waiting text. The text has the effect, the argument name and the text of the proposal, the comparison "Is exactly the value" and the mode "Observation".
+The page says before the press: "It will start on trial, once another person activates it, in the admin." After it: "The rule is written. Another person must activate it, in the admin." The press sends the address of the proposal and nothing else: no argument and no text come back from the browser, and reststroke reads the proposal again.
+
+The button writes a rule for every requester, with you as the author of its waiting text. The text has the effect, the argument name and the text of the proposal, the comparison "Is exactly" and the mode "On trial".
 
 :::{note}
-The activation keeps the mode "Observation", so the rule still decides no call. To make it decide, set its mode to "Active" on its change page, and have that text activated (step 3).
+The activation keeps the mode "On trial", so the rule still decides no call. To make it decide, set its mode to "Active" on its change page, and have that text activated (step 3).
 :::
 
 ### What a proposal holds
 
-A proposal is "accept" for calls that persons accepted, and "refuse" for calls that they refused. It covers every call to the tool, or the calls whose one argument is exactly one text. It shows its number of calls and the newest 20 of them, each with the time of its decision.
+A proposal is "accept" for calls that persons accepted, and "refuse" for calls that they refused. It covers every call to the tool, or the calls whose one argument is exactly one text. Its page shows its number of calls and the newest 20 of them, each with the time of its decision. The address of the page holds no part of the argument or of the text: it holds a keyed hash of them, made with the secret key of the host (`SECRET_KEY`), so the logs of the web server and the history of the browser do not keep them. A new secret key makes the old addresses lead to the page "This proposal is gone".
 
-An "accept" proposal warns that the rule would accept every value of the other arguments, and names those that differed. With no argument, it warns that the rule would accept every call to the tool. A proposal decides no call, is computed at each load, is stored nowhere, and names no requester and no person who decided.
+The page says what the rule would do. For an "accept" proposal on one argument it adds what the past calls had in their other arguments, because the rule does not look at them: the names that changed from call to call, or that the other values were always the same, and nothing when the calls have no other argument. For an "accept" proposal with no argument, it says that nobody would read these calls any more. A proposal decides no call, is computed at each load, is stored nowhere, and names no requester and no person who decided.
 
 :::{dropdown} Which calls a proposal counts
 - A proposal needs at least 2 calls, and all the decisions on its calls have one outcome.
@@ -69,7 +71,7 @@ An "accept" proposal warns that the rule would accept every value of the other a
 - A call does not count when its sensitivity level is now above 0, or when it arrived before the last review of the tool. It does not count either when a person accepted values that it no longer has. A person's decision on such a call still blocks the proposal of the other effect.
 - A call that needs more than one approval counts for a "refuse" proposal only.
 - The argument name and its text are plain texts of 1 to 255 characters.
-- No proposal shows for a {term}`tool to review`, and no "accept" proposal for a tool marked "sends data out". No proposal shows that a rule for every requester already holds, waiting or in force.
+- No proposal shows for a {term}`tool to review`, and no "accept" proposal for a tool marked "may send data out". No proposal shows that a rule for every requester already holds, waiting or in force.
 :::
 
 ### Who sees the proposals
@@ -78,16 +80,16 @@ What the page shows depends on your rights on the tool:
 
 | Your rights on the tool | The page |
 | --- | --- |
-| The {term}`right to decide` its calls and the right to write its rules | The proposals, and the link "proposed rules" in the tab "History" |
+| The {term}`right to decide` its calls and the right to write its rules | The page of each proposal, and its link on the page of the tool in "By tool" |
 | These two rights and the model permission to add a rule | Each proposal with the button "Write this rule" |
 | These two rights, with a right to decide below the highest sensitivity level of the calls that persons decided on the tool | One sentence and no proposal: a missing proposal would tell something about a call that you may not see. A superuser is never below |
-| One of the two rights only, or none | The answer of a page that does not exist (404) |
+| One of the two rights only, or none | The answer of a page that does not exist (404), for any address |
 
-A press reads your rights and the proposals again before it writes. When the proposal no longer holds, the page says "This proposal no longer holds, so no rule is written." Examples: a decision of the other outcome, a rule that now holds the same text, or a tool now marked "sends data out".
+A press reads your rights and the proposals again before it writes. When the proposal no longer holds, the page of the tool says "This proposal no longer holds, so no rule is written." and nothing is written. Examples: a decision of the other outcome, a rule that another person (or a second press) wrote with the same text, or a tool now marked "may send data out". When you lost one of the two rights or the permission, the answer is the page that does not exist (404). When your level fell below the calls that the proposals read, the page says "Some earlier calls to this tool are above your sensitivity level, so no rule is written."
 
 ## 3. Activate the waiting text
 
-A second person puts the text in force.
+The other person activates the text:
 
 ```{clip} second-person
 a second person activates the text that the first one wrote.
@@ -97,19 +99,17 @@ What the clip shows: a rule accepts small credit notes, and Bob wrote a new limi
 
 Dave signs in, reads the two limits and activates the text. The state is "Active", and the limit is 50.
 
-The steps of the second person:
-
 1. In the admin, open the change page of the rule.
 2. In the field "activation", follow the link "Activate the waiting text".
-3. Read the notices, then the table "In force" and "Waiting".
+3. Read the notices, then the page. Under "What changes", each line whose value changes has the columns "In force" and "If you activate"; a field that loses its value, or gets one, shows there too, with "empty" on the side with no value. Then "What does not change" lists the lines with the same value, and one line "Empty: ..." names the fields that are empty in both texts. All the lines stay on the page, because you activate the whole text. A rule with no text in force shows only the values "If you activate", with no title about a change.
 4. Press "Activate".
 
-The page says "The text is activated." and gives the state of the rule after the activation ("Active", "In observation", "Not yet in force" or "Ended"): the activation keeps the mode and the dates of the text. The text becomes a new version in force, and a {py:class}`~reststroke.models.RuleActivation` records who activated it ({py:func}`~reststroke.rules.activations.activate_rule`).
+The page says "The text is activated." and gives the state of the rule after the activation ("Active", "On trial", "Not yet in force" or "Ended"): the activation keeps the mode and the dates of the text. The text becomes a new version in force, and a {py:class}`~reststroke.models.RuleActivation` records who activated it ({py:func}`~reststroke.rules.activations.activate_rule`).
 
 These rules hold at the activation:
 
 - The author of the text cannot activate it. A superuser may activate a text that they wrote, and the record marks it "activated by a superuser alone".
-- The second person needs the change permission on rules and the right to write rules on the tool.
+- The other person needs the change permission on rules and the right to write rules on the tool.
 - If the waiting text changed after the page loaded, the press activates nothing: "The waiting text changed. Read it again before you activate it."
 - A weaker text needs a superuser. The page names its weaker fields and shows the button to a superuser only (`weaker_fields()` in `rules/weakening.py`).
 
@@ -145,12 +145,12 @@ On the page "Rules", the column "state" gives the state of each rule today:
 | --- | --- |
 | "Waits for activation" | Has no text in force, and decides no call |
 | "Active" | Decides calls today |
-| "In observation" | Decides no call; the audit records what it would have done ([Reason codes](../reference/reason-codes.md#a-rule-decides-or-observes-a-call)) |
+| "On trial" | Decides no call; the audit records what it would have done ([Reason codes](../reference/reason-codes.md#a-rule-decides-or-observes-a-call)) |
 | "Not yet in force" | Decides no call before its start date |
 | "Ended" | Decides no call after its end date |
 | "{state}, a change waits" | Has a text in force in one of the four states above, and a waiting text |
 
-The date states come before observation: a rule in observation after its end date shows "Ended". The day is the day of the time zone of the project, the day that decides the calls.
+The date states come before "On trial": a rule on trial after its end date shows "Ended". The day is the day of the time zone of the project, the day that decides the calls.
 
 ## Remove a rule
 
@@ -205,16 +205,20 @@ approvals needed
 Accept
 Refuse
 Ask a person
-Is exactly the value
-Ends with one of the texts
-Is at most the upper bound
-Is at least the lower bound
-Is between the two bounds
+Is exactly
+Ends with
+Is at most
+Is at least
+Is between
 Active :: rule
-Observation
-History
-proposed rules
+On trial
+By tool
+Proposed rule
+Decides nothing
+What it would do
+This proposal is gone
 Write this rule
+Write nothing
 This proposal no longer holds, so no rule is written.
 activation
 Activate the waiting text
@@ -226,7 +230,6 @@ activated by a superuser alone
 The waiting text changed. Read it again before you activate it.
 state
 Waits for activation
-In observation
 Not yet in force
 Ended
 {state}, a change waits

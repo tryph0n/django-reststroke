@@ -62,6 +62,26 @@ def test_decisions_that_repeat_give_a_proposal_for_every_call_and_for_each_text(
     assert found[0].varied == ()
 
 
+@pytest.mark.parametrize(
+    ("other_arguments", "varied", "has_others"),
+    [
+        pytest.param([{"k": 1}, {"k": 2}], ("k",), True, id="one differs"),
+        pytest.param([{"k": 1}, {"k": 1}], (), True, id="none differs"),
+        pytest.param([{}, {}], (), False, id="no other argument"),
+    ],
+)
+def test_an_accept_proposal_tells_none_differed_from_no_other_argument(
+    tool, other_arguments, varied, has_others
+):
+    for minutes, other in enumerate(other_arguments):
+        decided_call(tool, {"q": "a", **other}, ACCEPT, minutes=minutes * 10)
+
+    found = {(p.argument, p.value): p for p in read_proposals(tool).proposals}
+
+    assert (found["q", "a"].varied, found["q", "a"].has_others) == (varied, has_others)
+    assert not found["", ""].has_others
+
+
 def test_a_group_with_an_accepted_and_a_refused_call_gives_none_but_the_others_stay(
     tool,
 ):
@@ -358,7 +378,7 @@ def test_no_module_that_decides_a_call_imports_the_proposals():
         *(
             p
             for p in (source / "rules").glob("*.py")
-            if p.name not in ("proposals.py", "from_proposal.py")
+            if p.name not in ("proposals.py", "proposal_address.py", "from_proposal.py")
         ),
         source / "views.py",
         source / "pages" / "inbox.py",

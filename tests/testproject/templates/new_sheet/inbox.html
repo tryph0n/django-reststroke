@@ -1,0 +1,9 @@
+{% extends "reststroke/base.html" %}
+{% block title %}New sheet{% endblock %}
+{% block messages %}
+<ul class="reststroke-messages">
+  <li class="reststroke-banner reststroke-banner-success" role="status">Call 12 accepted.</li>
+  <li class="reststroke-banner reststroke-banner-error" role="alert">This call was already decided.</li>
+</ul>
+{% endblock %}
+{% block content %}{% include "new_sheet/blocks.html" %}{% endblock %}

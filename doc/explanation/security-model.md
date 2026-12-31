@@ -25,6 +25,17 @@ This page lists what reststroke does not protect: read it before you use reststr
 
 **Host.** It writes [a text "What to check"](../how-to/add-a-tool.md#give-the-tool-a-kind-of-work) for each tool and {term}`kind of work`, and sets that limit.
 
+### Several calls refused at once
+
+**Risk.** A person can refuse [several calls with one click](../how-to/decide-calls-in-the-inbox.md#refuse-several-calls), and so refuse one that they did not read.
+
+**reststroke.** Only a refusal can be grouped. An acceptance lets a call out, so a person reads each call on its own page and accepts it there; no address accepts more than one. A refusal lets nothing out: the agent gets the reason and can send a corrected call. The page shows each call before the click, and refuses at most 100. Each call has its own decision, audit entry and signal, and needs the {term}`fingerprint` of what the page showed: a call that changed is not refused.
+
+- The page shows at most two values of a call. The others are on the page of the call.
+- The result gives one count for the calls that do not exist and those that the person may not decide, so it does not show that a call exists. The time of the answer can still differ: reststroke does more work for a call that exists.
+- Each requester reads the same details. A detail about one call also reaches the requesters of the others.
+- A server that stops in the middle leaves the first calls refused and the others waiting, with no result page. The list shows what still waits.
+
 ### One person decides alone
 
 **Risk.** A person who may accept a call can accept it with no second look.
@@ -48,8 +59,9 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 | No running total | Each call is read alone: an amount split under a threshold passes at the lower level. |
 | One argument for each rule | A rule reads one top-level argument, so none reads an amount with its currency. |
 | Sign and unit | "At least 1000" matches neither -5000 nor 10 in a tool that counts in thousands. |
-| Earlier calls | The tool history and the decision view show a call above the reader's level: its time, status, requester, decider and reason, not its arguments. |
-| Rules | "Rules in observation" and the History tell which rule a call above the reader's level matched. An "ask" rule can then tell one argument's value. |
+| Earlier calls | The page of the tool in "By tool" and the decision view show a call above the reader's level: its time, decision, requester, decider and reason, not its arguments nor the details that a person wrote with a refusal. Its requester and active staff who may view the calls can read both. |
+| Call in the name of the reader | Its page opens for its requester at every level, read only, with the message, the exact arguments, the decision and the result. It does not give the level, nor what set it. |
+| Rules | The page of the tool tells which rule decided a call above the reader's level, so the rule can tell one argument's value. The page of a rule on trial tells a person who only decides nothing of such a call. A person who writes the rules of the tool reads there its number, its arrival, what the rule alone would have done and what happened, with no link. They read who decided and the reason only if they also decide the tool. |
 | Admin | The admin pages of the calls ignore the level: active staff who may view or change calls see each call and its arguments. |
 | {term}`Own calls <own call>` | A requester may decide their own call at each level of their right, unless it is above their rights or the tool reserves own calls. |
 | Call that a rule accepted | It is {term}`forwarded <forward>` even if a rule that gives it a level is activated before the forward: no right of a person is compared. |
@@ -59,13 +71,30 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 **Host.** It chooses the sign and the unit of each bound. No rule reserves own calls above a value: the host reserves all own calls of the tool ({py:class}`~reststroke.models.OwnCallRight`), or asks for more approvals.
 
 :::{dropdown} What a person learns of a call above their level
-- The history of the tool and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the {term}`status <status of a call>`, who decided and the reason.
-- The history also shows the requester. So does the section on the earlier calls, when the requester differs from that of the open call. The decision page of the hidden call answers "not found".
-- The page of the proposed rules groups the arguments of the decided calls, so a missing proposal can tell that a hidden call differs. It shows proposals only to a superuser, or to a person who may write the rules and decide the highest level of those calls. Another person with both rights reads one sentence.
-- The page "Rules in observation" of a tool lists each call that a {term}`rule in observation` matched, with its number, the rule and the level. The History names the rule that decided a call, so the reader learns that the call matched its argument test.
+- The page of a tool in "By tool" and the sections on the earlier calls and refusals go by tool, not by level. A person who may decide calls to the tool sees there the time, the {term}`status <status of a call>`, who decided and the reason.
+- The details that a person wrote with a refusal need the right to open that call: a right to decide that covers its level now, the place of its requester, or the right of active staff to view the calls in the admin. In their place, a person without that right reads "Only the persons who can open this call read the details.", with or without details. This holds also for the person who wrote them. A refusal by a rule has no details.
+- The page of a tool also shows the requester. So does the section on the earlier calls, when the requester differs from that of the open call. The page of the hidden call answers "not found" in the inbox, unless the reader is its requester.
+- "Your decisions today" shows a call that no longer opens in the inbox for the person who decided it: the name of its tool, the decision and what the tool did. It gives neither the reason nor the details.
+- The page of a proposed rule and the list of proposals on the page of a tool group the arguments of the decided calls, so a missing proposal can tell that a hidden call differs. They show proposals only to a superuser, or to a person who may write the rules and decide the highest level of those calls. Another person with both rights reads one sentence, the same for any address. The address of a proposal holds a keyed hash and no argument or text.
+- The page of a {term}`rule on trial` lists the calls that a person who only decides the tool may open, with their number and what the rule alone would have done. It counts only those calls: it gives no number of a call above their level, and no number at all when reststroke cannot check fast enough which calls they may open. A person who writes the rules of the tool reads each call of the rule there, with its number, its arrival, what the rule alone would have done and what happened, and with no link for a call that they may not open. For such a call, they read who decided and the reason only if they also decide the tool. The page of the tool names the rule that decided a call, so the reader learns that the call matched its argument test.
+- The block "Noted by reststroke" on the page of a call gives the condition of each rule on trial that would have refused the call (the argument, the comparison and its values). It shows to the persons who may decide the call, level included, and reads the condition from the stored version of the rule. So a person who may decide a call but not write the rules of its tool now reads the condition of a rule on trial, as the person who writes it does. The condition tells them nothing about the call, which they can already open.
+- The sentences on precedents ("none accepted before this call arrived had this value", "Already accepted ... call N") count only the calls that the reader may decide, level included, so they tell nothing of a call above the level of the reader. They show only to a person who may decide the open call.
+- To accept a call to a tool that may send data out, the person copies the main argument when no call that they may decide had this value. `decide()` checks the copy under the lock of the call, so the inbox, the admin and any other caller are bound by it, and a caller that gives no text gets a refusal (`value_not_copied`, with an audit entry that never holds the typed text). The check fails closed: a call that the query gives no answer for is refused. The copy proves that the hand passed on the value, not that the person read it; it does not cover a tool with no main argument, a `target`, or a value that nobody can type well (a list, an object, an empty text, a text of spaces only, several lines). Only the main argument is compared, and an agent that leaves out an optional main argument avoids the copy. The first day has no precedent, so each value that a person can type asks for a copy; a site that often writes to new addresses copies often. A precedent is a call of the same tool with this value that the reader may decide, accepted before the open call arrived, and still with its content: emptying the content fields (`empty_content`) or the purge of the audit removes it, so the value asks for a copy again. A bad call that arrives after a first accepted one has a precedent, and so does a value that only a rule accepted.
 - For an "accept" rule, the entry `observed_accept_waits` also tells that the tool or the call keeps the rule from passing the call. A reader who knows that the tool was reviewed, not marked and needed one approval learns that the requester or the agent lacked a right.
 - A person who may decide the calls to a tool and write its rules sees its "ask" rules in the admin, values and levels included. An "ask" rule on one argument with a level above theirs can then tell the value of that argument in a hidden call.
-- These ways stay, because that reader already holds a trusted role on the tool. Closing them would hide rows of the History or rule numbers, which the persons use each day.
+- These ways stay, because that reader already holds a trusted role on the tool. Closing them would hide rows of the page of the tool or rule numbers, which the persons use each day.
+:::
+
+:::{dropdown} What the requester learns of their own call
+This holds for a requester who may not decide the call. One who may decide it gets the page to decide, with all that it shows.
+
+- The page shows the sentence and the name of the tool, the agent and its contact group, the message passed on in their name, the exact arguments and, while the call waits, the {term}`deadline`.
+- After the decision, it names the persons who decided, with the date, and gives the reason and the details of a refusal. For a rule it says "a rule", with no number.
+- It says whether the tool succeeded, failed or gave no known result. reststroke does not keep what the tool returned.
+- It does not show why the call waits, its level, its rules, the approvals given while it waits, or the groups that may decide: these tell which calls pass.
+- It does not show the facts "Noted by reststroke" or the field of the copy: the rules on trial and the earlier accepted calls tell which values pass, and these calls can be those of other persons.
+- It does not show the justification, the quoted text, the other calls of the session or the earlier refusals: these can hold data of other persons.
+- The reason of a refusal by reststroke can name a right or a level, with no number ([The refusal codes about a person](#the-refusal-codes-about-a-person)).
 :::
 
 ### The sign-in of the persons who decide
@@ -80,7 +109,7 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 
 **Risk.** For an active superuser, [`has_perm()` always returns true](https://docs.djangoproject.com/en/6.1/ref/contrib/auth/#django.contrib.auth.models.User.has_perm). So a superuser decides any call at any level, their own included, but not an own call that arrived above their rights.
 
-**reststroke.** It refuses a superuser signed in a way that the host does not allow. The {term}`audit` keeps the [fact](../reference/reason-codes.md#the-facts-that-an-audit-entry-keeps) `superuser_only_decision` when only that status gave the right.
+**reststroke.** It refuses a superuser signed in in a way that the host does not allow. The {term}`audit` keeps the [fact](../reference/reason-codes.md#the-facts-that-an-audit-entry-keeps) `superuser_only_decision` when only that status gave the right.
 
 **Host.** It gives that status only to persons who may decide every call.
 
@@ -98,9 +127,9 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 
 **Risk.** A {term}`prompt injection` in a document can make the agent call a tool, for example to send data out ([OWASP LLM01](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)). reststroke does not detect it.
 
-**reststroke.** A call to a tool marked {term}`"sends data out"` never passes by a rule alone: a "refuse" rule refuses it, or a person decides. That person reads a {term}`justification` and {term}`evidence` from the agent, which can be false, and can miss an injection.
+**reststroke.** A call to a tool marked {term}`"may send data out"` never passes by a rule alone: a "refuse" rule refuses it, or a person decides. That person reads a {term}`justification` and {term}`quoted text` from the agent, which can be false, and can miss an injection.
 
-**Host.** It [marks each tool](../how-to/add-a-tool.md#4-know-the-mark-sends-data-out) that can send data out.
+**Host.** It [marks each tool](../how-to/add-a-tool.md#4-know-the-mark-may-send-data-out) that can send data out.
 
 ### Text supplied by the model
 
@@ -113,10 +142,10 @@ Without this, a person who edits the tool or its rules and decides its calls cou
 :::{dropdown} The texts that show a hidden character in a visible form
 | Where | The texts |
 |---|---|
-| The decision view, the call | The message of the requester, the justification, the evidence, the arguments, the names of the server, the tool and the kind of work |
+| The decision view, the call | The message of the requester, the justification, the quoted text, the arguments, the names of the server, the tool and the kind of work |
 | The decision view, the rest | The session and origin references; the purpose, contact group, tool list and deciding groups of the agent; the texts "What to check" |
 | The inbox pages and the decide page | Also the agent name, the contact group of the agent and the user names |
-| The pages of reststroke in the admin | The names of servers, tools, kinds of work, agents, groups and users, the session and origin references, and the reason that a person wrote for a decision on the page of a call |
+| The pages of reststroke in the admin | The names of servers, tools, kinds of work, agents, groups and users, the session and origin references, and the details of a refusal on the page of a call |
 
 A line feed shows as a line break. A text input of the admin keeps the raw text, so that a person can remove the character.
 
@@ -129,9 +158,11 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 **Risk.** In {term}`key mode`, the agent names the {term}`requester`, so whoever holds an {term}`agent key` can call for any requester of its list. In {term}`sign-in mode`, the {term}`token` proves a sign-in, not that the person asked for this call: the {term}`agent program` chooses it. Whoever reads a token acts as the user until it expires.
 
-**reststroke.** It checks that the list of the agent names the requester, who must have the rights. In sign-in mode, the requester comes from the token, and the list still applies.
+The requester can open each call in their name, also one that reststroke refused on arrival. So a call made in a wrong name shows its message, its arguments and its outcome to a person who did not ask for it.
 
-**Host.** It uses [sign-in mode](../how-to/gate-and-agent.md#12-connect-an-authorization-server) when an agent key alone must not name the requester.
+**reststroke.** It checks that the list of the agent names the requester, who must have the rights. In sign-in mode, the requester comes from the token, and the list still applies. The page of the call tells its requester [whom to tell](../how-to/decide-calls-in-the-inbox.md#you-did-not-ask-for-this) when they did not ask for it.
+
+**Host.** It uses [sign-in mode](../how-to/gate-and-agent.md#12-connect-an-authorization-server) when an agent key alone must not name the requester. It gives each agent a contact group, so that the requester knows whom to tell.
 
 ### The session
 
@@ -143,9 +174,9 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 ### Data that leave reststroke
 
-**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the evidence can quote data that the requester can read but the person who decides cannot. Through the agent, the refusal reason of a person who sees more can reach the AI provider. The requester also reads it in "Calls in my name", with the name of the person who refused.
+**Risk.** The arguments of an accepted call go to the tool, and its results to the agent and its AI provider. The justification and the quoted text can hold data that the requester can read but the person who decides cannot. The details of a refusal can quote what a person who sees more has read. The requester reads them in "In my name" and on the page of the call, with the name of the person who refused.
 
-**reststroke.** It sends nothing to its maintainers, and [Personal data](../how-to/personal-data.md) details these flows.
+**reststroke.** Of a refusal by a person, the agent gets [one of four codes](../reference/reason-codes.md#a-person-decides-a-call) and never the details. reststroke sends nothing to its maintainers, and [Personal data](../how-to/personal-data.md) gives these flows.
 
 **Host.** It chooses [its AI provider](../how-to/host-advice.md#the-ai-provider) by its own rules.
 
@@ -163,7 +194,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 **Risk.** reststroke checks only the calls through the {term}`gate`. With a tool outside it, a booby-trapped text can make an agent send private data out with no human ([the lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)).
 
-**reststroke.** No "accept" rule applies to a tool marked "sends data out".
+**reststroke.** No "accept" rule applies to a tool marked "may send data out".
 
 **Host.** A tool outside the gate [has no side effect and sends nothing out](../how-to/host-advice.md#tools-that-send-data-out-and-the-system-prompt) of the host. The system prompt holds no secret and no access rule ([OWASP LLM07](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/)).
 
@@ -173,7 +204,7 @@ The header of the admin shows the name of the signed-in person as it is. Its lis
 
 **reststroke.** Django checks the rights, never the agent, as [OWASP LLM06](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) advises.
 
-**Host.** Its tools also [check what the requester may reach](../how-to/host-advice.md#the-tool-refuses-a-target-that-the-requester-cannot-see).
+**Host.** Its tools also [check what the requester may reach](../how-to/host-advice.md#the-tool-refuses-a-target-record-that-the-requester-cannot-see).
 
 ### Requests that reach a tool server
 
@@ -241,6 +272,8 @@ The gate needs the content [to run a call that it no longer keeps](../adr/004-ga
 
 **reststroke.** The agent gets [a code that tells a fact about a person](../reference/gate-interface.md#the-codes-that-the-agent-gets) only when its list names that person, else `not_allowed`. An administrator sees the stored code.
 
+The inbox shows the label of the code that the agent gets, to the requester and to the persons who decide. So some labels tell that a person lost a right, or has none at the level of the call, with no number. When the list does not name each person concerned, the label is "Not allowed, see the audit".
+
 **Host.** Nothing.
 
 ## Rules
@@ -256,9 +289,9 @@ The gate needs the content [to run a call that it no longer keeps](../adr/004-ga
 | The domain in capitals, `x@COMPANY.EXAMPLE` | It is the domain `company.example`, so the rule does not refuse it. `x@OUTSIDE.EXAMPLE` is refused. |
 | A display name, `Name <x@outside.example>` | It ends with `>`, so the rule refuses it, and also `Name <y@company.example>`, an address of the company. |
 
-**reststroke.** A missed call goes on to the other rules, and "ends with" cannot accept. On a tool marked "sends data out", it then waits for a person. The comparison reads the whole text, not the address that a tool reads.
+**reststroke.** A missed call goes on to the other rules, and "ends with" cannot accept. On a tool marked "may send data out", it then waits for a person. The comparison reads the whole text, not the address that a tool reads.
 
-**Host.** It writes each text of "ends with" with its `@`, and marks a tool that sends messages as "sends data out". For exact bounds, its tool takes the amount as a text.
+**Host.** It writes each text of "ends with" with its `@`, and marks a tool that sends messages as "may send data out". For exact bounds, its tool takes the amount as a text.
 
 :::{dropdown} Numbers and dates
 The bounds read the argument as a number ([The reading of a number](../reference/rules.md#the-reading-of-a-number)). A JSON number with a point or an exponent becomes the nearest float, so `0.1000000000000000000001` equals a bound of `0.1`. A rule tests no date, because a tool declaration has no date type.
@@ -280,7 +313,7 @@ The bounds read the argument as a number ([The reading of a number](../reference
 
 **reststroke.** It checks the rights again just before the gate forwards a call, so the window is short. A "refuse" rule activated after the arrival does not stop the call. A person refuses it while it waits, and a stop of the agent refuses it until its forward.
 
-**Host.** Its tool checks [what the requester may reach](../how-to/host-advice.md#the-tool-refuses-a-target-that-the-requester-cannot-see) when it runs the call. No setting shortens the window.
+**Host.** Its tool checks [what the requester may reach](../how-to/host-advice.md#the-tool-refuses-a-target-record-that-the-requester-cannot-see) when it runs the call. No setting shortens the window.
 
 ### At most once
 
@@ -336,13 +369,13 @@ The gate [checks the call](../adr/004-gate-interface.md#the-handle-of-the-gate) 
 
 **Risk.** Without the cron line of `expire_calls`, a pending call past its deadline [keeps its status](../getting-started/install.md#expire-calls-and-send-reminders-every-minute), and a waiting call gets no {term}`reminder`. The open calls of an ended agent key also stay open to a decision.
 
-**reststroke.** The deadline still holds, so the gate answers `call_expired`. An accepted call whose agent comes back after the deadline is not forwarded and keeps "accepted", with no signal `call_refused`. So a person sees "accepted" for a call that never ran.
+**reststroke.** The deadline still holds, so the gate answers `call_expired`. An accepted call whose agent comes back after the deadline is not forwarded and keeps the status "accepted", with no signal `call_refused`. The page of the call, in the inbox and in the admin, says "Accepted, never went out"; the lists, and in the admin the stored status under the sheet, still say "Accepted".
 
 **Host.** It runs [`expire_calls`](../how-to/scheduled-jobs.md#expire_calls) every minute, a mandatory step of the installation.
 
 ### Retention
 
-**Risk.** The content of a call can hold personal data: its arguments, justification, evidence, message of the requester and refusal reason. reststroke sets no duration and deletes nothing by itself.
+**Risk.** The content of a call can hold personal data: its arguments, justification, quoted text, message of the requester and details of a refusal. reststroke sets no duration and deletes nothing by itself.
 
 **reststroke.** The audit keeps only the proof, and the content lives on the call and its decision. After [`RESTSTROKE_CONTENT_RETENTION_DAYS`](../reference/settings.md#reststroke_content_retention_days), [`empty_content`](../how-to/scheduled-jobs.md#empty_content) [empties these fields](../how-to/personal-data.md#empty-the-content-fields), and the audit stays complete.
 

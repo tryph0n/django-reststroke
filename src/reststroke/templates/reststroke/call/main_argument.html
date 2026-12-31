@@ -1,0 +1,5 @@
+{% load reststroke_text %}
+{# The main argument of a call, in large type. A long one is with the other arguments. #}
+{% if main and not main.is_long %}
+<dl class="reststroke-main{% if not main.is_large %} reststroke-plain{% elif main.text|length > 28 %} reststroke-wide{% endif %}"><dt>{{ main.key|marked }}</dt><dd>{{ main.text|marked }}</dd></dl>
+{% endif %}

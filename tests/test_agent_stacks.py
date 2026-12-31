@@ -50,6 +50,7 @@ def accept_the_waiting_call(decider, outcome=Decision.Outcome.ACCEPTED):
         decider,
         outcome,
         fingerprint=call.compute_fingerprint(),
+        reason_code="" if outcome == Decision.Outcome.ACCEPTED else "not_requested",
     )
     return call
 

@@ -345,9 +345,9 @@ def test_the_manager_accepts_a_credit_note_in_the_admin_and_it_passes_once(
     assert admin.login(username="bob@acme.example", password="demo")
     change_page = admin.get(reverse("admin:reststroke_call_change", args=[call.pk]))
     buttons = change_page.content.decode()
-    assert f'<a href="{accept_url}">Accepter</a>' in buttons
+    assert f'href="{accept_url}">Accepter</a>' in buttons
     refuse_url = reverse("admin:reststroke_call_refuse", args=[call.pk])
-    assert f'<a href="{refuse_url}">Refuser</a>' in buttons
+    assert f'href="{refuse_url}">Refuser</a>' in buttons
     page = admin.get(accept_url)
     assert page.status_code == 200
     html = page.content.decode()
@@ -355,8 +355,8 @@ def test_the_manager_accepts_a_credit_note_in_the_admin_and_it_passes_once(
         json.dumps(CREDIT_NOTE, ensure_ascii=False, indent=2, sort_keys=True)
     )
     assert shown in html
-    for text in ("billing", "issue_credit_note", "alice@acme.example"):
-        assert f"<td>{text}</td>" in html
+    assert "billing/issue_credit_note" in html
+    assert "alice@acme.example" in html
     hidden = re.search(r'name="fingerprint" value="([^"]*)"', html)
     assert hidden.group(1) == call.compute_fingerprint()
 

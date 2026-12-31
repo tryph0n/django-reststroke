@@ -1,13 +1,18 @@
 """A session whose sign-in way the host does not name opens no page of the inbox."""
 
 import pytest
+from django.contrib import messages
 from django.contrib.auth.models import Group, Permission
+from django.contrib.messages.storage.session import SessionStorage
 from django.db import connections
-from django.test import Client
+from django.http import HttpResponse
+from django.test import Client, RequestFactory
 from django.urls import reverse
+from django.views.generic import RedirectView
 from inbox_helpers import arrive, url
 from proposal_calls import decided_call
 from requesters import make_known
+from rules import rule_in_force
 from sign_in_checks import (
     IDP,
     LOCAL,
@@ -68,8 +73,14 @@ def barred(settings, decider):
 
 
 def routes():
-    """Yield the name of each route of the inbox and the names of its URL arguments."""
+    """Yield the name and the URL arguments of each route of the inbox that shows a page.
+
+    An old address that only redirects shows nothing: the page that it leads to
+    checks the sign-in.
+    """
     for pattern in reststroke.inbox_urls.urlpatterns:
+        if getattr(pattern.callback, "view_class", None) is RedirectView:
+            continue
         yield pattern.name, sorted(pattern.pattern.converters)
 
 
@@ -81,11 +92,15 @@ def route_url(name, arguments, ids):
 
 
 def ids_of(call, rule, other):
+    on_trial = rule_in_force(call.tool, Rule.Effect.REFUSE, mode=Rule.Mode.OBSERVATION)
     return {
         "call_id": call.pk,
         "tool_id": call.tool_id,
         "rule_id": rule.pk,
+        "version_id": on_trial.in_force_id,
         "person_id": other.pk,
+        "slug": "mine",
+        "token": "0" * 64,
     }
 
 
@@ -110,6 +125,22 @@ def test_the_403_page_shows_no_tab_and_no_data_of_reststroke(reference, call, ot
         call.compute_fingerprint(),
     ):
         assert shown not in reference
+
+
+def test_the_403_page_shows_no_message_that_waits_in_the_session(
+    settings, barred, call
+):
+    settings.MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
+    request = RequestFactory().get("/")
+    request.session = stored = barred.session
+    waiting = SessionStorage(request)
+    waiting.add(messages.SUCCESS, "Kept for later")
+    waiting.update(HttpResponse())
+    stored.save()
+
+    page = barred.get(url("decision", call)).content.decode()
+
+    assert "Kept for later" not in page
 
 
 def test_every_route_of_the_inbox_gives_the_reference_page(
@@ -185,7 +216,7 @@ def proposal_writer(decider, call):
     ("target", "data"),
     [
         ("remove_rule", {}),
-        ("write_proposed_rule", {"effect": "accept", "argument": "q", "value": "a"}),
+        ("write_proposed_rule", {}),
         ("notifications", {"every_event": "on"}),
         ("stop_agent", {}),
     ],
@@ -197,7 +228,7 @@ def test_a_post_that_writes_a_rule_removes_one_or_saves_a_choice_changes_nothing
     rules_before = set(Rule.objects.values_list("pk", flat=True))
     arguments = {
         "remove_rule": [own.pk],
-        "write_proposed_rule": [call.tool_id],
+        "write_proposed_rule": [call.tool_id, "0" * 64],
         "notifications": [],
         "stop_agent": [call.pk],
     }[target]
@@ -217,7 +248,7 @@ def test_a_post_that_writes_a_rule_removes_one_or_saves_a_choice_changes_nothing
     ("holder", "name", "data", "atomic"),
     [
         ("decider", "accept", {"personal_rule": "on"}, False),
-        ("decider", "refuse", {"reason": "No, the query is wrong"}, False),
+        ("decider", "refuse", {"reason": "not_requested"}, False),
         ("stranger", "accept", {"personal_rule": "on"}, False),
         ("decider", "accept", {"personal_rule": "on"}, True),
     ],
@@ -257,16 +288,12 @@ def test_a_decision_from_a_barred_session_changes_nothing_and_is_audited(
     assert (entry.reason_code, entry.person) == (expected, user)
 
 
-@pytest.mark.parametrize(
-    "data",
-    [{}, {SHOW_NEW_CONTENT: "1"}],
-    ids=["no reason", "new content"],
-)
-def test_a_refusal_with_no_valid_reason_and_the_new_content_button_show_no_call(
-    barred, reference, call, data
+def test_the_button_that_asks_for_the_new_content_shows_no_call(
+    barred, reference, call
 ):
     response = barred.post(
-        url("refuse", call), {"fingerprint": call.compute_fingerprint(), **data}
+        url("refuse", call),
+        {"fingerprint": call.compute_fingerprint(), SHOW_NEW_CONTENT: "1"},
     )
 
     assert response.status_code == 403

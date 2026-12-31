@@ -23,7 +23,7 @@ The rows must stay readable and provable after the tool, the rule or the user ch
 
 ### The agents, tools and kinds of work are rows that a person writes
 
-The host or an administrator writes `Agent`, `Tool` and `KindOfWork`. A tool is one row for each server and name pair. No route of the gate writes the declaration of the arguments, the mark {term}`"sends data out"`, the {term}`kind <kind of work>` or the texts "what to check".
+The host or an administrator writes `Agent`, `Tool` and `KindOfWork`. A tool is one row for each server and name pair. No route of the gate writes the declaration of the arguments, the mark {term}`"sends data out" <"may send data out">`, the {term}`kind <kind of work>`, the texts "what to check", the sentence "what it does" or the {term}`main argument`.
 
 The arrival writes the call and its {term}`session`, one for each agent and reference.
 
@@ -51,7 +51,7 @@ Why:
 
 ### A rule or a person decides, not both and not neither
 
-The check constraint `reststroke_decision_by_rule_or_person` allows `rule` with no `decided_by`, or `decided_by` with no `rule`. A call refused at entry gets no decision.
+The check constraint `reststroke_decision_by_rule_or_person` allows `rule` with no `decided_by`, or `decided_by` with no `rule`. A call refused at entry gets no decision. The check constraint `reststroke_decision_code_of_a_person` allows a `reason_code` only on a refusal by a person, because a rule writes its own code in `reason`.
 
 Why:
 
@@ -92,6 +92,7 @@ Why:
 | --- | --- |
 | `ToolMarkEntry` | The mark "sends data out" of a tool |
 | `ToolApprovalsEntry` | The {term}`number of approvals` of a tool |
+| `ToolMainArgumentEntry` | The main argument that the check of a tool uses, and whether it is a `target` |
 | `ToolReview` | The definition of a tool that a person reviewed |
 | `DecisionRightEntry` | A {term}`right to decide` granted or removed |
 | `AgentStateEntry` | A stop or a restart of an agent |
@@ -122,7 +123,7 @@ Why:
 
 ### The content fields can be emptied
 
-`Call.arguments`, `Call.requester_message`, `Call.justification`, `Call.evidence` and `Decision.reason` accept their empty value. The command `empty_content` empties them on old finished calls, and sets `Call.content_emptied_at` ([Empty the content fields](../how-to/personal-data.md#empty-the-content-fields)).
+`Call.arguments`, `Call.requester_message`, `Call.justification`, `Call.evidence` and `Decision.reason` accept their empty value. The command `empty_content` empties them on old finished calls, and sets `Call.content_emptied_at` ([Empty the content fields](../how-to/personal-data.md#empty-the-content-fields)). The code of a refusal by a person, `Decision.reason_code`, is not content and stays.
 
 Why:
 
@@ -166,7 +167,7 @@ Why:
 | --- | --- |
 | The `LogEntry` of Django for the records | Its user key cascades, so a delete of the user removes the proof. |
 | The row number as the identifier that a tool keeps | A restore gives the row numbers again, so a tool would drop a new call. |
-| The values of the {term}`targets <target>` in `Call.target_versions` | They can name a person, and this copy would stay after `empty_content`. |
+| The values of the {term}`targets <target record>` in `Call.target_versions` | They can name a person, and this copy would stay after `empty_content`. |
 
 ## Consequences
 
@@ -178,11 +179,11 @@ Why:
 
 The table [Where the data is](../how-to/personal-data.md#where-the-data-is) gives each personal field, its readers and how to erase it. The audit holds no name and no email of a user.
 
-A call stores no result of a tool and no error trace, only an outcome code (`Call.outcome`). The agent gets only the reason of a refusal.
+A call stores no result of a tool and no error trace, only an outcome code (`Call.outcome`). Of a refusal, the agent gets only a code, never the text that a person wrote ([The codes that the agent gets](004-gate-interface.md#the-codes-that-the-agent-gets)).
 
 ## Evidence
 
 :::{dropdown} The code and the tests
 - Code: `src/reststroke/models/`, `src/reststroke/statuses.py`, `src/reststroke/utils/fingerprint.py`, `src/reststroke/utils/text.py`, `src/reststroke/utils/declaration.py`, `src/reststroke/utils/characters.py`, the folder `src/reststroke/migrations/`.
-- Tests: `tests/test_statuses.py` (the changes that `save()` refuses and allows) and `tests/test_storage.py` (rows made with the ORM, a call read back, the content emptied, the fields of `AuditEntry`, the decision constraint). `tests/test_admin.py` (a call whose tool is removed stays readable). `tests/test_fingerprint.py` (the canonical form). `tests/test_arrival.py` (a text that PostgreSQL cannot store refuses the call and gets its marks). `tests/test_text_arguments.py` and `tests/test_tool_declaration.py` (the declaration). `tests/test_content_emptying.py` (the emptied fields). `tests/test_call_stable_id.py` and `tests/test_call_kind.py` (the values fixed at arrival). `tests/test_tool_mark.py`, `tests/test_tool_approvals_admin.py`, `tests/test_tool_review_admin.py`, `tests/test_decision_right_entries.py`, `tests/test_agent_state_entries.py`, `tests/test_group_membership_entries.py`, `tests/test_person_status_entries.py`, `tests/test_team_manager_entries.py`, `tests/test_audit_protection.py`, `tests/test_rule_removals.py` and `tests/test_rule_removal_races.py` (the records of the changes that cite no call). `tests/test_rule_versions.py`, `tests/test_rule_dates.py` and `tests/test_rule_observation.py` (the versions of a rule). `tests/gate/` (what the tool gets: `test_the_tool_gets_the_exact_call`, `test_after_an_acceptance_the_come_back_forwards_the_exact_call` and `test_the_tool_server_gets_the_requester_the_identifier_and_the_keys_of_the_link_only`).
+- Tests: `tests/test_statuses.py` (the changes that `save()` refuses and allows) and `tests/test_storage.py` (rows made with the ORM, a call read back, the content emptied, the fields of `AuditEntry`, the decision constraint). `tests/test_admin.py` (a call whose tool is removed stays readable). `tests/test_fingerprint.py` (the canonical form). `tests/test_arrival.py` (a text that PostgreSQL cannot store refuses the call and gets its marks). `tests/test_text_arguments.py` and `tests/test_tool_declaration.py` (the declaration). `tests/test_content_emptying.py` (the emptied fields). `tests/test_call_stable_id.py` and `tests/test_call_kind.py` (the values fixed at arrival). `tests/test_tool_mark.py`, `tests/test_tool_approvals_admin.py`, `tests/test_tool_main_argument_entry.py`, `tests/test_tool_review_admin.py`, `tests/test_decision_right_entries.py`, `tests/test_agent_state_entries.py`, `tests/test_group_membership_entries.py`, `tests/test_person_status_entries.py`, `tests/test_team_manager_entries.py`, `tests/test_audit_protection.py`, `tests/test_rule_removals.py` and `tests/test_rule_removal_races.py` (the records of the changes that cite no call). `tests/test_rule_versions.py`, `tests/test_rule_dates.py` and `tests/test_rule_observation.py` (the versions of a rule). `tests/gate/` (what the tool gets: `test_the_tool_gets_the_exact_call`, `test_after_an_acceptance_the_come_back_forwards_the_exact_call` and `test_the_tool_server_gets_the_requester_the_identifier_and_the_keys_of_the_link_only`).
 :::

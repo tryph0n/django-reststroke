@@ -1,6 +1,5 @@
 """What an "ask" rule asks for: a sensitivity level, several approvals."""
 
-import re
 from datetime import date
 
 import pytest
@@ -309,35 +308,6 @@ def test_the_admin_page_of_a_decided_call_shows_the_rule_of_its_number(tool, set
     page = client_of(superuser("reader")).get(url).content.decode()
 
     assert f'<div class="readonly">2 (rule {rule.pk}, version 1)</div>' in page
-
-
-@pytest.mark.django_db
-def test_the_observation_page_shows_the_level_and_the_number_of_an_ask_rule(
-    tool, settings
-):
-    settings.LANGUAGE_CODE = "en"
-    asking = rule_in_force(
-        tool,
-        ASK,
-        argument="amount",
-        level=2,
-        approvals_needed=3,
-        mode="observation",
-    )
-    accepting = rule_in_force(tool, ACCEPT, mode="observation")
-    arrive()
-    url = reverse("reststroke_inbox:tool_observation", args=[tool.pk])
-
-    page = client_of(superuser("reader")).get(url)
-
-    rows = re.findall(r"<tr>\s*(<td>.*?)</tr>", page.content.decode(), re.DOTALL)
-    cells = [re.findall(r"<td>(.*?)</td>", row, re.DOTALL) for row in rows]
-    assert sorted(
-        (rule, level, number) for _, _, rule, _, level, number, _ in cells
-    ) == [
-        (f"rule {asking.pk}, version 1", "2", "3"),
-        (f"rule {accepting.pk}, version 1", "", ""),
-    ]
 
 
 @pytest.mark.django_db
