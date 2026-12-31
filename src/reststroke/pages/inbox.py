@@ -772,13 +772,13 @@ def notification_choices(
         else reverse("reststroke_inbox:person_notifications", args=[target.pk])
     )
     if request.method == "POST":
-        form = NotificationChoiceForm(target, request.POST)
+        form = NotificationChoiceForm(target, request.POST, own=own)
         if form.is_valid():
             form.save()
             messages.success(request, gettext("The notification choice is saved."))
             return HttpResponseRedirect(page_url)
     else:
-        form = NotificationChoiceForm(target)
+        form = NotificationChoiceForm(target, own=own)
     others = allowed.exclude(pk=request.user.pk).order_by(
         get_user_model().USERNAME_FIELD, "pk"
     )

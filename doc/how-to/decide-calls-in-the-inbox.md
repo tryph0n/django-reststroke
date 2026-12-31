@@ -208,7 +208,7 @@ The agent stops at once. All its open calls are refused for good, also the calls
 - "By tool": the tools that you decide or whose rules you write. Open a tool to read its calls, newest first. The page of a tool also gives one line for each {term}`rule on trial <rule on trial>` of the tool, with a first count in a sentence, then the rule as a sentence, which is the link to its page ([The page of a rule on trial](#the-page-of-a-rule-on-trial)), and, if you also write its rules, one link for each of its {term}`proposed rules <proposed rule>`, with the rule as a sentence ([Give the rights](add-a-tool.md#6-give-the-rights)). A proposal decides no call: you can write it as a rule ([Write a rule from a proposal](write-and-activate-rules.md#2-optional-write-a-rule-from-a-proposal)).
 - "In my name": the calls that name you as the requester. Open one to read it ([A call in your name](#a-call-in-your-name)). You cannot cancel a call here: a person who may decide it can refuse it. Under the refusal of a person, the list says to ask the agent to make the call again after a mistake. When a value was wrong, tell the agent which one: it does not know it.
 - "Decisions by person": a view of "Follow-up" that shows only when your host turns it on ([Settings](../reference/settings.md#reststroke_decision_counts)) and you may read the counts of a team.
-- "Notifications": choose the events for which you want a message and press "Save the choice". Your host sends the messages, and only for the events that it set up. The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
+- "Notifications": the page asks "When do you want a message?". Tick the events for which you want one and press "Save". Of the refusals, three have a box of their own (expired, refused by a person, refused by a rule). The others are in four groups: the box of a group chooses every reason in it, and "Choose one by one" opens the reasons. A person who has chosen only some reasons of a group sees the group open, with those reasons ticked. Your host sends the messages, and only those that it set up: reststroke sends none. The choice changes no call, no right and no deadline ([Tell the persons who decide](tell-the-persons-who-decide.md#3-keep-the-persons-who-want-the-event)).
 
 ## The page of a rule on trial
 
@@ -367,7 +367,7 @@ By tool
 Decisions by person
 Rule on trial
 Notifications
-Save the choice
+Save
 You did not ask for this?
 Not allowed, see the audit
 ```

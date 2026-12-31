@@ -2950,3 +2950,102 @@ html:has(.reststroke-admin .reststroke-reasons) {
 .reststroke-admin .reststroke-facts .reststroke-proof {
   font-weight: 400;
 }
+
+/* A page of boxes to choose: the question, the boxes in rows, a group that opens, the
+   button that saves. "reststroke-beside" puts a column of explanations next to the
+   form, and under it on a narrow screen. A row holds one box, with or without a group
+   of reasons inside. "reststroke-tick" and "reststroke-note" are drawn above. */
+.reststroke-inbox .reststroke-beside {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 0 56px;
+  align-items: start;
+  max-width: 80rem;
+  padding-top: 20px;
+}
+
+.reststroke-inbox .reststroke-beside h1 + .reststroke-note {
+  margin-top: 4px;
+}
+
+.reststroke-inbox .reststroke-beside > section {
+  padding-top: 8px;
+}
+
+.reststroke-inbox .reststroke-beside > section > p {
+  margin-top: 6px;
+}
+
+.reststroke-inbox .reststroke-beside .reststroke-apart {
+  margin-top: 28px;
+}
+
+.reststroke-inbox .reststroke-beside > section a {
+  display: inline-block;
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-choices {
+  max-width: 47.5rem;
+  margin-top: 14px;
+}
+
+.reststroke-inbox .reststroke-choices .reststroke-button {
+  margin-top: 18px;
+}
+
+.reststroke-inbox .reststroke-choice {
+  border-bottom: 1px solid var(--reststroke-rule);
+}
+
+.reststroke-inbox .reststroke-choice > .reststroke-tick {
+  min-height: 44px;
+  font-size: 1rem;
+}
+
+.reststroke-inbox .reststroke-choice > .reststroke-tick b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-choice details {
+  padding: 0 0 10px 27px;
+}
+
+.reststroke-inbox .reststroke-choice summary {
+  padding: 3px 0;
+  color: var(--reststroke-pen);
+  cursor: pointer;
+}
+
+.reststroke-inbox .reststroke-choice summary .reststroke-note {
+  margin-left: 8px;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-choice details .reststroke-tick {
+  align-items: flex-start;
+  min-height: 30px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.reststroke-inbox .reststroke-choice details .reststroke-tick input {
+  margin-top: 2px;
+}
+
+@media (max-width: 56.25em) {
+  .reststroke-inbox .reststroke-beside {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .reststroke-inbox .reststroke-choice details .reststroke-tick {
+    min-height: 44px;
+  }
+
+  .reststroke-inbox .reststroke-choice summary {
+    padding: 10px 0;
+  }
+}

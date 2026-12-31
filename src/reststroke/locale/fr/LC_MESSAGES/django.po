@@ -1582,8 +1582,186 @@ msgstr "Un appel commence à attendre"
 msgid "The deadline of a waiting call is near"
 msgstr "La date limite d’un appel en attente est proche"
 
-msgid "Every event, also a later one"
-msgstr "Chaque événement, aussi un événement futur"
+msgctxt "notification"
+msgid "Everything, even what is added later"
+msgstr "Tout, même ce qui sera ajouté plus tard"
+
+msgctxt "notification"
+msgid "A call waits for your decision"
+msgstr "Un appel attend votre décision"
+
+msgctxt "notification"
+msgid "A call waits for their decision"
+msgstr "Un appel attend sa décision"
+
+msgctxt "notification"
+msgid "Its deadline is near"
+msgstr "Sa date limite approche"
+
+msgctxt "notification"
+msgid "The agent could not send it"
+msgstr "L’agent ne pouvait pas l’envoyer"
+
+msgctxt "notification"
+msgid ""
+"Agent stopped, key changed or ended, requester not on its list, inactive, "
+"over the daily limit or without the right to use the tool"
+msgstr ""
+"Agent arrêté, clé changée ou terminée, demandeur hors de sa liste, inactif, "
+"au-delà de la limite du jour ou sans le droit d’utiliser l’outil"
+
+msgctxt "notification"
+msgid "The call was malformed"
+msgstr "L’appel était mal formé"
+
+msgctxt "notification"
+msgid ""
+"Argument missing, unknown, of the wrong type, too long, unreadable or nested "
+"too deep"
+msgstr ""
+"Argument manquant, inconnu, de mauvais type, trop long, illisible ou "
+"imbriqué trop profond"
+
+msgctxt "notification"
+msgid "Problem with the tool or the target record"
+msgstr "Problème avec l’outil ou le dossier visé"
+
+msgctxt "notification"
+msgid ""
+"Tool removed, changed or declared wrongly, target record missing, hidden, "
+"not declared or changed"
+msgstr ""
+"Outil supprimé, modifié ou mal déclaré, dossier introuvable, caché, non "
+"déclaré ou modifié"
+
+msgctxt "notification"
+msgid "The approval no longer held when the call left"
+msgstr "L’accord ne valait plus au départ"
+
+msgctxt "notification"
+msgid "Right lost, tool to review or approval missing"
+msgstr "Droit perdu, outil à relire ou accord manquant"
+
+msgctxt "notification"
+msgid "Its deadline passed"
+msgstr "Sa date limite est passée"
+
+msgctxt "notification"
+msgid "A person refused it"
+msgstr "Une personne l’a refusé"
+
+msgctxt "notification"
+msgid "A rule refused it"
+msgstr "Une règle l’a refusé"
+
+msgctxt "notification"
+msgid "The agent is disabled"
+msgstr "L’agent est désactivé"
+
+msgctxt "notification"
+msgid "The agent got a new key"
+msgstr "L’agent a reçu une nouvelle clé"
+
+msgctxt "notification"
+msgid "The key of the agent is past its end date"
+msgstr "La clé de l’agent a dépassé sa date de fin"
+
+msgctxt "notification"
+msgid "The agent may not act for the requester"
+msgstr "L’agent n’a pas le droit d’agir pour le demandeur"
+
+msgctxt "notification"
+msgid "The requester left the list of the agent"
+msgstr "Le demandeur a quitté la liste de l’agent"
+
+msgctxt "notification"
+msgid "The requester is an inactive user"
+msgstr "Le demandeur est un utilisateur inactif"
+
+msgctxt "notification"
+msgid "The requester reached the daily limit of calls above their rights"
+msgstr ""
+"Le demandeur a atteint sa limite quotidienne d’appels au-delà de ses droits"
+
+msgctxt "notification"
+msgid "The requester lost the right to use the tool"
+msgstr "Le demandeur a perdu le droit d’utiliser l’outil"
+
+msgctxt "notification"
+msgid "A required argument is missing"
+msgstr "Un argument obligatoire manque"
+
+msgctxt "notification"
+msgid "An argument is not declared by the tool"
+msgstr "Un argument n’est pas déclaré par l’outil"
+
+msgctxt "notification"
+msgid "An argument is not of the declared type"
+msgstr "Un argument n’est pas du type déclaré"
+
+msgctxt "notification"
+msgid "A text is longer than allowed"
+msgstr "Un texte est plus long que permis"
+
+msgctxt "notification"
+msgid "A text holds a hidden character that the tool does not allow"
+msgstr "Un texte contient un caractère caché que l’outil n’autorise pas"
+
+msgctxt "notification"
+msgid "The call holds a character that cannot be stored"
+msgstr "L’appel contient un caractère impossible à enregistrer"
+
+msgctxt "notification"
+msgid "The arguments are nested too deep"
+msgstr "Les arguments sont imbriqués trop profondément"
+
+msgctxt "notification"
+msgid "The declaration of the arguments of the tool is wrong"
+msgstr "La déclaration des arguments de l’outil est erronée"
+
+msgctxt "notification"
+msgid "The tool was removed"
+msgstr "L’outil a été supprimé"
+
+msgctxt "notification"
+msgid "The arguments no longer match the declaration of the tool"
+msgstr "Les arguments ne correspondent plus à la déclaration de l’outil"
+
+msgctxt "notification"
+msgid "The target record does not exist"
+msgstr "Le dossier visé n’existe pas"
+
+msgctxt "notification"
+msgid "The requester cannot see the target record"
+msgstr "Le demandeur ne peut pas voir le dossier visé"
+
+msgctxt "notification"
+msgid "The target record changed since the call arrived"
+msgstr "Le dossier visé a changé depuis l’arrivée de l’appel"
+
+msgctxt "notification"
+msgid "Your site did not say who can see the target record"
+msgstr "Votre site n’a pas dit qui peut voir le dossier visé"
+
+msgctxt "notification"
+msgid "The person has no right to decide this call"
+msgstr "La personne n’a pas le droit de décider cet appel"
+
+msgctxt "notification"
+msgid "The decision on one's own call is reserved"
+msgstr "La décision sur son propre appel est réservée"
+
+msgctxt "notification"
+msgid "The call is above the rights of its requester"
+msgstr "L’appel dépasse les droits de son demandeur"
+
+msgctxt "notification"
+msgid "Nobody read the current definition of the tool"
+msgstr "Personne n’a relu la définition actuelle de l’outil"
+
+msgctxt "notification"
+msgid "The call needs several approvals"
+msgstr "L’appel demande plusieurs accords"
 
 #, python-format
 msgid ""
@@ -3244,35 +3422,43 @@ msgstr "Changer mes messages"
 msgid "Your decisions today"
 msgstr "Vos décisions d’aujourd’hui"
 
-msgid ""
-"The events for which a person who may decide a call wants a message. Your "
-"organization sends the messages, and only for the events that it set up. A "
-"choice changes who gets a message and nothing else: no call, no right and no "
-"deadline."
-msgstr ""
-"Les événements pour lesquels une personne qui peut décider d’un appel veut "
-"un message. Votre organisation envoie les messages, et seulement pour les "
-"événements qu’elle a mis en place. Un choix change qui reçoit un message et "
-"rien d’autre : ni appel, ni droit, ni date limite."
+msgid "When do you want a message?"
+msgstr "Quand voulez-vous un message ?"
 
-msgid "Your choice"
-msgstr "Votre choix"
+msgid "For the calls that you may decide."
+msgstr "Pour les appels que vous avez le droit de décider."
 
 #, python-format
-msgid "Choice of %(name)s"
-msgstr "Choix de %(name)s"
+msgid "When %(name)s gets a message"
+msgstr "Quand %(name)s reçoit un message"
 
-msgid "Or only these events"
-msgstr "Ou seulement ces événements"
+msgid "For the calls that this person may decide."
+msgstr "Pour les appels que cette personne a le droit de décider."
 
-msgid "A refused call, by reason"
-msgstr "Un appel refusé, selon le motif"
+msgid "Choose one by one"
+msgstr "Choisir un par un"
 
-msgid "Save the choice"
-msgstr "Enregistrer le choix"
+msgid "Save"
+msgstr "Enregistrer"
 
-msgid "Other persons"
-msgstr "Autres personnes"
+msgid "What happens"
+msgstr "Ce qui se passe"
+
+msgid ""
+"Your organization sends the messages, and only those that it set up: "
+"reststroke sends none."
+msgstr ""
+"Votre organisation envoie les messages, et seulement ceux qu’elle a mis en "
+"place : reststroke n’en envoie aucun."
+
+msgid "A choice changes no call, no right and no deadline."
+msgstr "Un choix ne change ni appel, ni droit, ni date limite."
+
+msgid "Back to my choice"
+msgstr "Revenir à mon choix"
+
+msgid "The persons of your teams"
+msgstr "Les personnes de vos équipes"
 
 msgid "Proposed rule"
 msgstr "Règle proposée"

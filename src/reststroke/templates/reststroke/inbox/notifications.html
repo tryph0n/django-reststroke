@@ -1,39 +1,54 @@
 {% extends "reststroke/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "Notifications" %}{% endblock %}
+{% block style_sheet %}<link rel="stylesheet" href="{% static 'reststroke/pages.css' %}">{% endblock %}
 {% block content %}
-<h1 id="notifications-title">{% translate "Notifications" %}</h1>
-<p>{% translate "The events for which a person who may decide a call wants a message. Your organization sends the messages, and only for the events that it set up. A choice changes who gets a message and nothing else: no call, no right and no deadline." %}</p>
+<div class="reststroke-beside">
+<div>
 {% if own %}
-<h2>{% translate "Your choice" %}</h2>
+<h1 id="notifications-title">{% translate "When do you want a message?" %}</h1>
+<p class="reststroke-note">{% translate "For the calls that you may decide." %}</p>
 {% else %}
-<h2>{% blocktranslate with name=person_name %}Choice of {{ name }}{% endblocktranslate %}</h2>
+<h1 id="notifications-title">{% blocktranslate with name=person_name %}When {{ name }} gets a message{% endblocktranslate %}</h1>
+<p class="reststroke-note">{% translate "For the calls that this person may decide." %}</p>
 {% endif %}
-<form method="post" action="{{ action }}">
+<form class="reststroke-choices" method="post" action="{{ action }}">
   {% csrf_token %}
   {{ form.non_field_errors }}
-  <p>{{ form.every_event }} <label for="{{ form.every_event.id_for_label }}">{{ form.every_event.label }}</label></p>
-  <fieldset>
-    <legend>{% translate "Or only these events" %}</legend>
-    {% for box in form.waiting_fields %}
-    <p>{{ box }} <label for="{{ box.id_for_label }}">{{ box.label }}</label></p>
+  <fieldset aria-labelledby="notifications-title">
+    {% for box in form.single_fields %}
+    <div class="reststroke-choice"><label class="reststroke-tick">{{ box }} <b>{{ box.label }}</b></label></div>
     {% endfor %}
-    <fieldset>
-      <legend>{% translate "A refused call, by reason" %}</legend>
-      {% for box in form.refusal_fields %}
-      <p>{{ box }} <label for="{{ box.id_for_label }}">{{ box.label }}</label></p>
-      {% endfor %}
-    </fieldset>
+    {% for group in form.groups %}
+    <div class="reststroke-choice">
+      <label class="reststroke-tick">{{ group.box }} <b>{{ group.box.label }}</b></label>
+      <details{% if group.open %} open{% endif %}>
+        <summary>{% translate "Choose one by one" %} <span class="reststroke-note">{{ group.hint }}</span></summary>
+        {% for box in group.boxes %}
+        <label class="reststroke-tick">{{ box }} <span>{{ box.label }}</span></label>
+        {% endfor %}
+      </details>
+    </div>
+    {% endfor %}
+    <div class="reststroke-choice"><label class="reststroke-tick">{{ form.every_event }} <b>{{ form.every_event.label }}</b></label></div>
   </fieldset>
-  <input type="submit" class="reststroke-button" value="{% translate "Save the choice" %}">
+  <button type="submit" class="reststroke-button">{% translate "Save" %}</button>
 </form>
-{% if persons %}
-<h2 id="persons-title">{% translate "Other persons" %}</h2>
-<ul aria-labelledby="persons-title">
-  {% for other in persons %}
-  <li><a href="{{ other.url }}">{{ other.name }}</a></li>
-  {% endfor %}
-</ul>
-{% include "reststroke/inbox/_pages.html" %}
-{% endif %}
+</div>
+<section aria-labelledby="happens-title">
+  <h2 id="happens-title">{% translate "What happens" %}</h2>
+  <p class="reststroke-note">{% translate "Your organization sends the messages, and only those that it set up: reststroke sends none." %}</p>
+  <p class="reststroke-note">{% translate "A choice changes no call, no right and no deadline." %}</p>
+  {% if not own %}<p><a href="{% url "reststroke_inbox:notifications" %}">{% translate "Back to my choice" %}</a></p>{% endif %}
+  {% if persons %}
+  <h2 id="persons-title" class="reststroke-apart">{% translate "The persons of your teams" %}</h2>
+  <ul aria-labelledby="persons-title">
+    {% for other in persons %}
+    <li><a href="{{ other.url }}">{{ other.name }}</a></li>
+    {% endfor %}
+  </ul>
+  {% include "reststroke/inbox/_pages.html" %}
+  {% endif %}
+</section>
+</div>
 {% endblock %}

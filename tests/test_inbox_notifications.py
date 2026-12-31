@@ -9,7 +9,8 @@ from tools import client_of, person, superuser
 
 from reststroke.models import NotificationChoice, TeamManager
 from reststroke.pages.inbox import ROWS_PER_PAGE
-from reststroke.signals import persons_wanting
+from reststroke.pages.notification_reasons import GROUPS
+from reststroke.signals import persons_wanting, refusal_codes, refused_event
 
 pytestmark = pytest.mark.django_db
 
@@ -63,7 +64,7 @@ def test_a_person_with_no_other_person_sees_no_list_and_a_foreign_id_is_not_foun
     foreign = client.get(of(stranger))
 
     assert page.context["persons"] == []
-    assert "Other persons" not in page.content.decode()
+    assert "The persons of your teams" not in page.content.decode()
     assert foreign.status_code == 404
     assert client.get(of(ann)).status_code == 200
 
@@ -138,24 +139,58 @@ def test_a_name_with_a_hidden_character_shows_as_a_visible_escape_and_the_list_i
     assert "\u0007" not in heading
 
 
-@pytest.mark.parametrize(
-    ("language", "legend"),
-    [("en", "A refused call, by reason"), ("fr", "Un appel refusé, selon le motif")],
-)
-def test_the_refusals_are_in_their_own_group_and_the_waiting_events_are_outside_it(
-    settings, language, legend
-):
-    settings.LANGUAGE_CODE = language
+def boxes_of(page):
+    return re.findall(r'<input type="checkbox" name="(\w+)"', page)
+
+
+def test_each_reason_is_on_the_page_once_with_its_group_box_and_the_other_boxes():
     page = client_of(person("ann")).get(OWN).content.decode()
 
-    before, group = page.split(f"<legend>{legend}</legend>")
-    group = group.split("</fieldset>")[0]
-
-    assert re.findall(r'name="(refused_\w+)"', group) == list(
-        re.findall(r'name="(refused_\w+)"', page)
+    boxes = boxes_of(page)
+    assert sorted(boxes) == sorted(
+        ["every_event", "call_waiting", "call_deadline_near"]
+        + ["refused_" + code for code in refusal_codes()]
+        + [group.field for group in GROUPS]
     )
-    assert re.findall(r'name="(call_\w+)"', group) == []
-    assert re.findall(r'name="(call_\w+)"', before) == [
-        "call_waiting",
-        "call_deadline_near",
-    ]
+    assert page.count("<details") == len(GROUPS)
+
+
+def test_the_page_opens_a_group_and_ticks_the_reason_chosen_inside_it():
+    ann = person("ann")
+    NotificationChoice.objects.create(
+        person=ann, events=[refused_event(GROUPS[1].codes[0])]
+    )
+
+    page = client_of(ann).get(OWN).content.decode()
+
+    assert page.count("<details open") == 1
+    assert re.search(rf'name="refused_{GROUPS[1].codes[0]}"[^>]*checked', page)
+
+
+def test_a_person_who_chooses_for_another_person_sees_the_same_groups_and_their_name(
+    settings,
+):
+    settings.LANGUAGE_CODE = "en"
+    manager, (member,) = team_of("manager", "member")
+    client = client_of(manager)
+
+    own = client.get(OWN).content.decode()
+    other = client.get(of(member)).content.decode()
+
+    assert boxes_of(other) == boxes_of(own)
+    assert "When member gets a message" in other
+    assert "A call waits for their decision" in other
+    assert "A call waits for your decision" in own
+    assert reverse("reststroke_inbox:notifications") in other
+
+
+@pytest.mark.parametrize(
+    ("language", "title"),
+    [("en", "When do you want a message?"), ("fr", "Quand voulez-vous un message ?")],
+)
+def test_the_page_asks_its_question_in_both_languages(settings, language, title):
+    settings.LANGUAGE_CODE = language
+
+    page = client_of(person("ann")).get(OWN).content.decode()
+
+    assert f">{title}</h1>" in page

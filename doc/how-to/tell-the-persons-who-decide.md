@@ -78,7 +78,7 @@ Each person chooses the events for which they want a message, their {term}`notif
 
 Before the receiver sends, it passes the persons and the event to {py:func}`~reststroke.signals.persons_wanting`, and sends only to those that it gives. A receiver that does not ask it sends to each person, whatever their choice.
 
-A person sets a choice on the tab "Notifications" of the inbox, staff or not. Each active staff person can also use the admin page "Notification choices", from the admin index, with no permission on the model. These persons may set a choice:
+A person sets a choice on the tab "Notifications" of the inbox, staff or not, with the same groups of refusals for their own choice and for that of another person. Each active staff person can also use the admin page "Notification choices", from the admin index, with no permission on the model, where each refusal has its own box. These persons may set a choice:
 
 | Person | Whose choice they set |
 | --- | --- |
