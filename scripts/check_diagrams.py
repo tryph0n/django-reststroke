@@ -13,12 +13,18 @@ diagram false, and the last list gives the files to watch, from the root of the
 repository. Nothing follows this list in a section. The check calls no git: a
 listed path must be a file on the disk.
 
-Usage: check_diagrams.py [directory]   (default: doc/diagrams)
+With ``--since``, it also names each diagram whose watched files changed in the
+commits of the branch, for a person to read. That alone is no failure, because
+the list knows files, not facts. Changes that it cannot read are a failure.
+
+Usage: check_diagrams.py [directory] [--since BASE]   (default: doc/diagrams)
 """
 
+import argparse
 import os
 import re
 import struct
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 import zlib
@@ -184,10 +190,72 @@ def problems(directory: Path) -> list[str]:
     return messages
 
 
+def git(*args: str) -> str:
+    """Runs git at the root of the repository and returns its output."""
+    done = subprocess.run(
+        ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True
+    )
+    return done.stdout
+
+
+def changed_since(base: str) -> set[str]:
+    """Returns the files that the commits of the branch changed since it left ``base``.
+
+    A renamed file counts under its two names, because the list can still hold
+    the old one.
+
+    Raises:
+        subprocess.CalledProcessError: git does not know ``base``, or the branch
+            has no commit in common with it.
+    """
+    start = git("merge-base", base, "HEAD").strip()
+    names = git("diff", "--name-only", "--no-renames", "-z", start, "HEAD")
+    return set(names.split("\0")) - {""}
+
+
+def to_read(directory: Path, base: str, changed: set[str]) -> str:
+    """Says which diagrams a person must read again, or that there is none."""
+    entries = []
+    for name, false_when, watched in sections(directory):
+        files = [file for file in watched if file in changed]
+        if files:
+            entries.append(
+                f"{directory / (name + '.drawio.png')}\n"
+                f"  changed: {', '.join(files)}\n"
+                f"  false when: {false_when}\n"
+            )
+    if not entries:
+        return f"No watched file of a diagram changed since '{base}'."
+    return (
+        "\n".join(entries)
+        + "\nRead each diagram above. If one is false, correct it in the same pull request."
+    )
+
+
 def main(argv: list[str]) -> int:
     """Prints each problem on stderr; returns 1 when there is one, else 0."""
-    directory = Path(argv[1]) if len(argv) > 1 else ROOT / "doc" / "diagrams"
-    messages = problems(directory)
+    parser = argparse.ArgumentParser(description="Checks the diagrams and their list.")
+    parser.add_argument(
+        "directory", nargs="?", type=Path, default=ROOT / "doc" / "diagrams"
+    )
+    parser.add_argument(
+        "--since",
+        metavar="BASE",
+        help="also name each diagram whose watched files changed since the branch left BASE",
+    )
+    options = parser.parse_args(argv[1:])
+    messages = problems(options.directory)
+    if options.since is not None:
+        try:
+            changed = changed_since(options.since)
+        except subprocess.CalledProcessError as error:
+            reason = error.stderr.strip() or "no commit in common with HEAD"
+            messages.append(
+                f"Cannot read the changes since '{options.since}' ({reason}): fetch it, "
+                "or give another base."
+            )
+        else:
+            print(to_read(options.directory, options.since, changed))
     for message in messages:
         print(message, file=sys.stderr)
     return 1 if messages else 0

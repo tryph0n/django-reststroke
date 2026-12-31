@@ -4,7 +4,7 @@ A pull request that changes how to install, run or check the project also update
 
 A pull request that adds, moves or removes a package of `src/reststroke/` updates [the map of the code](doc/project/code-map.md). No test checks it.
 
-Each diagram is listed in [`doc/diagrams/README.md`](doc/diagrams/README.md), with what makes it false and how to export it. If your change makes one false, correct it in the same pull request.
+Each diagram is listed in [`doc/diagrams/README.md`](doc/diagrams/README.md), with what makes it false and how to export it. Before the merge, run `uv run --no-project python -I scripts/check_diagrams.py --since origin/main` and read each diagram that it names. If one is false, correct it in the same pull request.
 
 A pull request that changes a screen, a label or a demo text of a clip of `doc/clips/` follows [rule 21 of "Write the docs"](doc/project/write-the-docs.md#clips).
 
@@ -185,13 +185,21 @@ The maintainer merges a pull request with a merge commit, so `main` keeps each c
 
 So each commit of the branch is one real change in one part of the code, its message reads alone, and no commit only corrects an earlier one of the same branch:
 
-1. Commit a correction for the commit that it corrects:
+1. Look for a diagram that the branch made false:
+
+   ```sh
+   uv run --no-project python -I scripts/check_diagrams.py --since origin/main
+   ```
+
+   It names each diagram whose watched files changed in the commits of the branch, with these files and what makes the diagram false. Read each one, and correct a false one. A diagram that it names is not a failure. In a clone of a fork (section 10), give `upstream/main`.
+
+2. Commit a correction for the commit that it corrects:
 
    ```sh
    git commit --fixup=<commit>
    ```
 
-2. Before the merge, and each time `main` moves, rebase the branch. The command puts each correction into its commit. In the list that it opens, you can also change the order of the commits, or reword one with `reword`:
+3. Before the merge, and each time `main` moves, rebase the branch. The command puts each correction into its commit. In the list that it opens, you can also change the order of the commits, or reword one with `reword`:
 
    ```sh
    git fetch origin main
@@ -199,14 +207,14 @@ So each commit of the branch is one real change in one part of the code, its mes
    ```
 
    In a clone of a fork (section 10), the remote is `upstream`, not `origin`. Do not merge `main` into the branch: the check "PR" refuses it, and so it refuses the merge commit that the button "Update branch" of GitHub makes by default.
-3. Check the commits as the check "PR" does:
+4. Check the commits as the check "PR" does:
 
    ```sh
    scripts/check-commits.sh origin/main
    ```
 
    Output: `ok: each commit between 'origin/main' and HEAD can reach main.` Else it names each commit to correct.
-4. Push the branch:
+5. Push the branch:
 
    ```sh
    git push --force-with-lease

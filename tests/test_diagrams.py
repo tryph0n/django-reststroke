@@ -163,6 +163,86 @@ def test_a_list_that_is_not_complete_fails_with_the_diagram_or_the_path(
 
 
 @pytest.fixture
+def branch(git, tmp_path, monkeypatch):
+    """The branch "work", on a main with two diagrams that watch one file each."""
+    monkeypatch.setattr(check_diagrams, "ROOT", tmp_path)
+    diagrams = tmp_path / "doc" / "diagrams"
+    diagrams.mkdir(parents=True)
+    text = ""
+    for name, file, reason in (
+        ("path", "gate.py", "a route comes or goes."),
+        ("checks", "rules.py", "a check comes or goes."),
+    ):
+        pair(diagrams, name, SOURCE, png_with(SOURCE.encode()))
+        (tmp_path / file).write_text("start = 1\n")
+        text += (
+            f"## {name}\n\n- **False when:** {reason}\n"
+            f"- **Look at it when these change:**\n  - `{file}`\n\n"
+        )
+    (diagrams / "README.md").write_text(text)
+    git("add", ".")
+    git("commit", "-m", "docs: add the diagrams")
+    git("branch", "--force", "main")
+    return git
+
+
+def change(git, path: Path) -> None:
+    path.write_text("changed = 1\n")
+    git("add", ".")
+    git("commit", "-m", f"fix: change {path.name}")
+
+
+def test_since_names_the_diagram_the_file_and_the_reason_of_a_change_of_the_branch(
+    branch, tmp_path, capsys
+):
+    change(branch, tmp_path / "gate.py")
+    branch("switch", "main")
+    change(branch, tmp_path / "rules.py")
+    branch("switch", "work")
+
+    status = check_diagrams.main(["check_diagrams.py", "--since", "main"])
+
+    shown = capsys.readouterr().out
+    assert status == 0
+    assert "path.drawio.png" in shown
+    assert "changed: gate.py" in shown
+    assert "false when: a route comes or goes." in shown
+    assert "checks.drawio.png" not in shown
+
+
+def test_since_says_that_no_watched_file_changed(branch, tmp_path, capsys):
+    change(branch, tmp_path / "other.py")
+
+    status = check_diagrams.main(["check_diagrams.py", "--since", "main"])
+
+    assert status == 0
+    assert "No watched file of a diagram changed" in capsys.readouterr().out
+
+
+def test_since_names_the_diagram_of_a_file_that_moved_under_its_old_name(
+    branch, capsys
+):
+    branch("mv", "gate.py", "door.py")
+    branch("commit", "-m", "refactor: rename the gate")
+
+    status = check_diagrams.main(["check_diagrams.py", "--since", "main"])
+
+    shown = capsys.readouterr()
+    assert status == 1
+    assert "changed: gate.py" in shown.out
+    assert "path lists gate.py" in shown.err
+
+
+def test_since_fails_when_the_base_is_unknown(branch, capsys):
+    status = check_diagrams.main(["check_diagrams.py", "--since", "nowhere"])
+
+    shown = capsys.readouterr()
+    assert status == 1
+    assert "Cannot read the changes since 'nowhere'" in shown.err
+    assert shown.out == ""
+
+
+@pytest.fixture
 def fake_tools(tmp_path):
     """A folder that is the whole PATH: the tools of scripts/diagrams.sh, no drawio yet."""
     bin_dir = tmp_path / "bin"

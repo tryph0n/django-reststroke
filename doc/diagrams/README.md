@@ -37,6 +37,14 @@ grep -il '<word>' doc/diagrams/*.drawio
 
 Each section below has the name of its diagram as its title. A new diagram gets a section, and a diagram that goes takes its section with it. The last list of a section holds the few files whose change makes the diagram false most often. It names files and not folders, because a folder would name the diagram at almost each change.
 
+This command names each diagram whose watched files changed in the commits of your branch, with what makes it false. Run it before the merge and read each diagram that it names, because it knows files, not facts:
+
+```sh
+uv run --no-project python -I scripts/check_diagrams.py --since origin/main
+```
+
+In a clone of a fork, give `upstream/main`.
+
 ## call-overview
 
 ![The agent, with no tool key, calls the gate, which holds the keys and reaches your tools. The gate asks reststroke if a call may pass.](call-overview.drawio.png)
