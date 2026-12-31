@@ -359,11 +359,12 @@ def _counts_body(request: HttpRequest) -> tuple[str, dict[str, Any]]:
     """Build the view "Decisions by person".
 
     The reader gives a first and a last day in the query (``first`` and ``last``,
-    as ``YYYY-MM-DD``); without a valid period the view shows the form with its
-    errors and no figure. A row shows a person with at least one decision in the
-    period.
+    as ``YYYY-MM-DD``). Without either, nobody sent the form and it shows no error;
+    with a wrong period it shows its errors, and no figure in both cases. A row
+    shows a person with at least one decision in the period.
     """
-    form = PeriodForm(request.GET)
+    sent = "first" in request.GET or "last" in request.GET
+    form = PeriodForm(request.GET if sent else None)
     rows, page, query, period = [], None, "", None
     if form.is_valid():
         period = form.cleaned_data

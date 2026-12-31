@@ -154,7 +154,8 @@ def test_a_period_of_several_days_includes_both_days(boss, team, call):
 @pytest.mark.parametrize(
     "period",
     [
-        pytest.param({"first": "2026-03-10"}, id="no-period-or-last-day"),
+        pytest.param({"first": "", "last": ""}, id="sent-empty"),
+        pytest.param({"first": "2026-03-10"}, id="no-last-day"),
         pytest.param({"first": "yesterday", "last": "2026-03-10"}, id="unparsable"),
         pytest.param({"first": "2026-03-11", "last": "2026-03-10"}, id="reversed"),
         pytest.param(
@@ -174,6 +175,16 @@ def test_a_missing_bad_or_reversed_period_gives_the_form_with_an_error_and_no_fi
     assert response.context["rows"] == []
     assert response.context["period"] is None
     assert "errorlist" in response.content.decode()
+
+
+def test_the_form_that_nobody_sent_shows_no_error_and_no_figure(boss, team, call):
+    decide_at(person("ann", groups=[team]), call, timezone.now())
+
+    response = client_of(boss).get(URL)
+
+    assert response.status_code == 200
+    assert response.context["rows"] == []
+    assert "errorlist" not in response.content.decode()
 
 
 def test_a_user_name_shows_its_hidden_characters_as_visible_escapes(boss, team, call):
